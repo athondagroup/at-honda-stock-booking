@@ -5314,8 +5314,10 @@ const useAtConfig = () => {
   const staffMe = useMemo(() => {
     if (cfg.roster && window.__QWEB) {
       const q = window.__QWEB;
-      if (q.role !== "sales")
-        return null;
+      if (q.role !== "sales") {
+        const c = profiles[viewer.id] || {};
+        return { name: q.name || viewer.name || q.email || "", phone: c.phone || "", line: c.line || "", role: q.role, branch: q.branch || "", active: true };
+      }
       const r = cfg.roster.find((x) => x.name === q.salesName);
       if (!r || r.left)
         return null;

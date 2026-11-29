@@ -272,3 +272,7 @@ rep("            return AT_AVAIL.specs[`${sp.model}|${sp.grade}|${sp.color}`] ||
             const b = {}; Object.entries(a.b || {}).forEach(([k, n]) => { const r = n - ((o.b || {})[k] || 0); if (r > 0) b[k] = r; });
             return { f: Math.max(0, a.f - (o.f || 0)), i: a.i || 0, w: Math.max(0, a.w - (o.w || 0)), ...(Object.keys(b).length ? { b } : {}), tier: 'cur' };""")
 rep("สต็อก AT: ว่าง {av.f} คัน", "สต็อก AT{av.tier === 'old' ? ' (ราคาเดิม)' : av.tier === 'cur' ? ' (ราคาใหม่)' : ''}: ว่าง {av.f} คัน")
+
+# 12. ข้อมูลผู้ขาย (29/11): ผู้บริหาร / ผู้จัดการ / แอดมิน ก็ใช้ชื่อ เบอร์ LINE จาก "ข้อมูลของฉัน" เหมือนเซลล์ → หัวใบเสนอราคาและทุกเอกสาร อัปเดตทันทีที่บันทึก
+rep("                    if (q.role !== 'sales') return null;",
+    "                    if (q.role !== 'sales') { const c = profiles[viewer.id] || {}; return { name: q.name || viewer.name || q.email || '', phone: c.phone || '', line: c.line || '', role: q.role, branch: q.branch || '', active: true }; }")
