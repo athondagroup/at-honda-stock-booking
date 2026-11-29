@@ -276,3 +276,4 @@ rep("สต็อก AT: ว่าง {av.f} คัน", "สต็อก AT{av.
 # 12. ข้อมูลผู้ขาย (29/11): ผู้บริหาร / ผู้จัดการ / แอดมิน ก็ใช้ชื่อ เบอร์ LINE จาก "ข้อมูลของฉัน" เหมือนเซลล์ → หัวใบเสนอราคาและทุกเอกสาร อัปเดตทันทีที่บันทึก
 rep("                    if (q.role !== 'sales') return null;",
     "                    if (q.role !== 'sales') { const c = profiles[viewer.id] || {}; return { name: q.name || viewer.name || q.email || '', phone: c.phone || '', line: c.line || '', role: q.role, branch: q.branch || '', active: true }; }")
+rep("<i className=\"fa-solid fa-lock mr-1\"></i>ข้อมูลผู้ขายตามหลังบ้าน</p>", "<i className=\"fa-solid fa-lock mr-1\"></i>{window.__QWEB ? 'แก้เบอร์ / LINE ที่ปุ่มรูปคน (ข้อมูลของฉัน)' : 'ข้อมูลผู้ขายตามหลังบ้าน'}</p>")
