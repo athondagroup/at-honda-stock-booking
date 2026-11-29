@@ -116,6 +116,8 @@ function qbkTick() {
   qbkPublish();
 }
 setInterval(qbkTick, 1500);
+// the quotation page is for sales, managers and the executive: branch admins (แอดมิน) don't see it (ขอ 29/11)
+function qNav() { return !!window.__WEB && S.role.role !== 'admin'; }
 // ---- "+ ใบจอง AT Honda" on the web: start from the quotation page (recommended, ขอ 29/11) or the old form (keyed by hand, no AI)
 function qbkPickModal(m) {
   const v = m.v || 'quote', o = (id, t, d, tag) => `<label class="flex gap-3 items-start p-3 rounded-lg border cursor-pointer" style="border-color:${v === id ? 'var(--red)' : 'var(--line)'};${v === id ? 'box-shadow:0 0 0 3px var(--red-soft, #fbe7e7)' : ''}">

@@ -78,9 +78,9 @@ function renderChrome(D) {
     }
     const it = item(groupEntry(g), 'nav', groupEntry(g), g.label, g.icon || g.views[0], g.views.includes(S.view), gBadge(g), false);
     // 29/11: หน้าใบเสนอราคา (quote/) ต่อจาก "ใบจอง" · เฉพาะบนเว็บ (ล็อกอินเดียวกัน)
-    return g.id === 'bookg' && window.__WEB ? it + `<a href="quote/" class="flex flex-col items-center gap-0.5 py-2 md:px-3 md:w-32 text-xs font-medium relative" style="color:var(--muted)">${svg('quote', 22)}<span class="text-center leading-tight">เสนอราคา</span></a>` : it;
+    return g.id === 'bookg' && qNav() ? it + `<a href="quote/" class="flex flex-col items-center gap-0.5 py-2 md:px-3 md:w-32 text-xs font-medium relative" style="color:var(--muted)">${svg('quote', 22)}<span class="text-center leading-tight">เสนอราคา</span></a>` : it;
   }).join('');
-  { const n = $('#bottomnav'); if (n) n.style.gridTemplateColumns = window.__WEB ? 'repeat(6, minmax(0, 1fr))' : ''; }
+  { const n = $('#bottomnav'); if (n) n.style.gridTemplateColumns = qNav() ? 'repeat(6, minmax(0, 1fr))' : ''; }
   $('#role-box').innerHTML = roleControls('side');
   $('#mobile-role-label').textContent = `ทดลองเป็น ${roleLabel()}`;
   const modeTxt = {
