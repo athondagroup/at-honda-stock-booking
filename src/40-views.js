@@ -11,6 +11,7 @@ const ICON = {
   flow: '<path d="M4 5h4v4H4V5zm6 1h10v2H10V6zM4 10h4v4H4v-4zm6 1h10v2H10v-2zM4 15h4v4H4v-4zm6 1h10v2H10v-2z"/>',
   receive: '<path d="M9 3l-1.8 2H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3H9zm3 5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/>',
   upload: '<path d="M12 3l5 5h-3v6h-4V8H7l5-5zM5 16h2v3h10v-3h2v5H5v-5z"/>',
+  quote: '<path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm8 1.5V8h4.5L14 3.5zM8 11v2h8v-2H8zm0 4v2h8v-2H8zm0-8v2h4V7H8z"/>',
   more: '<path d="M4 6h16v2H4V6zm0 5h16v2H4v-2zm0 5h16v2H4v-2z"/>'
 };
 const NAV = [
@@ -75,8 +76,11 @@ function renderChrome(D) {
       const desk = deskV.map(([v, l, ic]) => item(v, 'nav', v, l, ic, S.view === v, v === 'datafix' && typeof datafixCount === 'function' ? datafixCount(D) : badges[v] || 0, true)).join('');
       return desk + item(S.view, 'menu', 'more', 'เพิ่มเติม', 'more', on && !(deskIds.includes(S.view) && window.innerWidth >= 768), cnt, false);
     }
-    return item(groupEntry(g), 'nav', groupEntry(g), g.label, g.icon || g.views[0], g.views.includes(S.view), gBadge(g), false);
+    const it = item(groupEntry(g), 'nav', groupEntry(g), g.label, g.icon || g.views[0], g.views.includes(S.view), gBadge(g), false);
+    // 29/11: หน้าใบเสนอราคา (quote/) ต่อจาก "ใบจอง" · เฉพาะบนเว็บ (ล็อกอินเดียวกัน)
+    return g.id === 'bookg' && qNav() ? it + `<a href="quote/" class="flex flex-col items-center gap-0.5 py-2 md:px-3 md:w-32 text-xs font-medium relative" style="color:var(--muted)">${svg('quote', 22)}<span class="text-center leading-tight">เสนอราคา</span></a>` : it;
   }).join('');
+  { const n = $('#bottomnav'); if (n) n.style.gridTemplateColumns = qNav() ? 'repeat(6, minmax(0, 1fr))' : ''; }
   $('#role-box').innerHTML = roleControls('side');
   $('#mobile-role-label').textContent = `ทดลองเป็น ${roleLabel()}`;
   const modeTxt = {

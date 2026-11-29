@@ -8,7 +8,7 @@ function newBookingDraft() {
 }
 S.draft.booking = newBookingDraft();
 const opt = (list, cur, ph) => (ph ? `<option value="">${ph}</option>` : '') + list.map(v => `<option ${v === cur ? 'selected' : ''}>${esc(v)}</option>`).join('');
-const aiReady = () => !!(S.cap.sample && S.cap.images);
+const aiReady = () => false; // ปิด AI อ่านรูป (29/11)
 function photoDrop(kind, label, hint, files, max) {
   const p = perms();
   return `<div class="flex flex-col gap-2">
@@ -87,7 +87,7 @@ function bookingForm(D) {
     ${typeof qbkHead === 'function' ? qbkHead(d) : ''}
     <section class="bg-surface border border-line rounded-lg p-4 md:p-6">
       <h2 class="font-head text-lg font-semibold mb-1">1. แนบใบจองและหลักฐานมัดจำ</h2>
-      <p class="text-sm text-muted mb-4">ต้องมีรูปหน้าใบจองทุกใบ (เหมือนช่อง "หน้าใบจอง" ใน Google Form) · สลิปหรือใบเสร็จมัดจำแนบได้ถ้ามี · AI อ่านข้อมูลมากรอกให้ได้</p>
+      <p class="text-sm text-muted mb-4">ต้องมีรูปหน้าใบจองทุกใบ (เหมือนช่อง "หน้าใบจอง" ใน Google Form) · สลิปหรือใบเสร็จมัดจำแนบได้ถ้ามี · ข้อมูลในข้อ 2 กรอกเองจากใบจอง</p>
       <div class="grid md:grid-cols-2 gap-5">
         ${photoDrop('bk', 'รูปใบจอง', 'ถ่ายให้เห็นทั้งใบ ตัวหนังสือชัด', f.bk, 3)}
         ${photoDrop('slip', 'สลิปโอนหรือใบเสร็จมัดจำ', 'สลิปจากแอปธนาคารหรือใบเสร็จรับเงิน', f.slip, 2)}
@@ -95,7 +95,7 @@ function bookingForm(D) {
       <div class="flex flex-wrap items-center gap-3 mt-4">
         ${aiReady() ? `<button type="button" class="btn btn-dark" data-act="ai-booking" ${!f.bk.length || running || !p.write ? 'disabled' : ''}>${running ? '<span class="spin"></span> AI กำลังอ่าน…' : 'ให้ AI อ่านใบจองและสลิป'}</button>
           ${running ? '<button type="button" class="btn btn-ghost btn-sm" data-act="ai-stop" data-kind="booking">หยุด</button>' : ''}`
-          : `<span class="text-sm" style="color:var(--warn)">${S.mode === 'local' ? 'AI อ่านรูปใช้ได้เมื่อเปิดหน้านี้บน claude.ai ตอนนี้กรอกข้อมูลเองได้' : 'มุมมองนี้ใช้ AI อ่านรูปไม่ได้ กรอกข้อมูลเองได้'}</span>`}
+          : ''}
         <span class="text-sm" role="status">${ai ? (ai.state === 'running' ? 'ใช้เวลาประมาณ 10–60 วินาที' : ai.state === 'done' ? `<span style="color:var(--good)">อ่านแล้ว ช่องที่ AI กรอกมีแถบสีเขียว ตรวจกับรูปก่อนบันทึก</span>` : `<span style="color:var(--bad)">${esc(ai.msg)}</span>`) : ''}</span>
       </div>
     </section>
@@ -107,7 +107,7 @@ function bookingForm(D) {
         ${F('br', 'สาขา', `<select id="b-br" data-draft="booking.br" ${myBranch() ? 'disabled' : ''}>${BRS.map(b => `<option value="${b}" ${d.br === b ? 'selected' : ''}>${BR[b].name} (${b})</option>`).join('')}</select>`, true)}
         ${F('sales', 'ชื่อเซลล์', sel('sales', salesNames(), 'เลือกชื่อเซลล์', S.role.role === 'sales' ? 'disabled' : ''), true)}
         ${F('customer', 'ชื่อ-นามสกุลลูกค้า', inp('customer', 'text', 'autocomplete="off" placeholder="ชื่อ นามสกุล"'), true)}
-        ${d.model_text ? `<div class="sm:col-span-2 lg:col-span-3 text-sm">AI อ่านรุ่นจากใบจองได้ว่า <b>${esc(d.model_text)}</b></div>` : ''}
+        ${d.model_text ? `<div class="sm:col-span-2 lg:col-span-3 text-sm">รุ่นตามใบจอง: <b>${esc(d.model_text)}</b></div>` : ''}
         ${F('model', 'รุ่นรถที่จอง', `<select id="b-model" data-draft="booking.model" class="${isAi('model')}">${modelOpts}</select>`, true, 'แสดงเฉพาะรุ่นปีล่าสุดที่มีในสต็อก Quota หรือใบราคา')}
         ${F('grade', 'เกรด', `<select id="b-grade" data-draft="booking.grade" class="${isAi('grade')}" ${d.model ? '' : 'disabled'}>${opt(grades, d.grade, 'เลือกเกรด')}</select>`, true)}
         ${F('color', 'สี', `<select id="b-color" data-draft="booking.color" class="${isAi('color')}" ${d.grade ? '' : 'disabled'}>${opt(colors, d.color, 'เลือกสี')}</select>`, true)}

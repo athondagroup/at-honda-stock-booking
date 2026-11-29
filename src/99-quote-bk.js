@@ -32,6 +32,10 @@ async function qbkOpen(id) {
   set('customer', g.customer); set('model', g.model); set('grade', g.grade); set('color', g.color);
   set('purchase', g.purchase); set('finance', g.finance); set('deposit', g.deposit); set('discount', g.discount);
   set('insurance', g.insurance); set('insurance_kind', g.insurance_kind); set('foc_total', g.foc_total); set('note', g.note);
+  // แหล่งที่มา / Lead ID / รถเก่าเทิร์น (29/11) · a source this web doesn't list goes to อื่น ๆ
+  if (g.source) { if (SOURCES.includes(g.source)) set('source', g.source); else { set('source', 'อื่น ๆ'); set('source_other', g.source); } }
+  set('lead_id', g.lead_id);
+  if (g.trade === 'no' || g.trade === 'yes') { set('trade', g.trade); if (g.trade === 'yes') { set('t_brand', g.t_brand); set('t_model', g.t_model); set('t_year', g.t_year); set('t_price', g.t_price); set('t_sale', g.t_sale); } }
   if (g.booking_date && g.booking_date <= todayISO()) set('booking_date', g.booking_date);
   if (S.role.role !== 'sales' && g.sales) set('sales', fitSales(g.sales) || g.sales);
   if (!myBranch() && g.br && BR[g.br]) set('br', g.br);
@@ -65,7 +69,7 @@ function qbkPoBox(d) {
   if (!d || !d.quote_id) return '';
   const po = d.quote.po || [];
   return `<fieldset class="p-4 rounded-lg border border-line"><legend class="font-head font-semibold px-1">ใบสั่งแต่งรถ (จากของแถมในใบเสนอราคา)</legend>
-    ${po.length ? `<table class="tbl text-sm"><thead><tr><th>ลำดับ</th><th>รายการ</th><th class="text-right">ทุน FOC</th><th>ลูกค้าชำระ</th></tr></thead><tbody>${po.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.name)}${x.part ? ` <span class="code text-xs">${esc(x.part)}</span>` : ''}</td><td class="num text-right">${x.cpay ? '–' : money(x.cost)}</td><td>${x.cpay ? `ชำระเพิ่ม ${money(x.cprice)}` : ''}</td></tr>`).join('')}</tbody></table>`
+    ${po.length ? `<table class="tbl text-sm"><thead><tr><th>ลำดับ</th><th>รายการ</th><th class="text-right">ทุน FOC</th><th>ลูกค้าชำระ</th></tr></thead><tbody>${po.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.name)}${x.part ? ` <span class="code text-xs">${esc(x.part)}</span>` : ''}${x.vendor ? ` ${chip(/honda/i.test(x.vendor) ? 'Honda' : 'Sub · ' + x.vendor, /honda/i.test(x.vendor) ? 'bad' : 'ink')}` : ''}${x.nofoc ? ' <span class="text-xs" style="color:var(--warn)">ไม่มีในรายการ FOC · ใส่ทุนเอง</span>' : ''}</td><td class="num text-right">${x.cpay ? '–' : money(x.cost)}</td><td>${x.cpay ? `ชำระเพิ่ม ${money(x.cprice)}` : ''}</td></tr>`).join('')}</tbody></table>`
       : '<p class="text-sm text-muted">ใบเสนอราคาไม่มีรายการของแถม</p>'}
     <p class="text-xs text-muted mt-2">บันทึกใบจองแล้ว รายการนี้ขึ้นในใบสั่งแต่งรถของใบจองนี้ให้เลย (แก้เพิ่มได้ที่ขั้น "ใบสั่งแต่งรถ")</p></fieldset>`;
 }
@@ -79,6 +83,15 @@ function qbkAvail(D) {
     const b = {}; Object.entries(s.freeBy || {}).forEach(([br, n]) => { if (n) b[br] = n; });
     out[k] = { f: s.free || 0, i: s.incoming || 0, w: s.waiting || 0, ...(Object.keys(b).length ? { b } : {}) };
   }
+  // ราคาเดิม (29/11): o = the old-price part of the counts (old model code / "ราคาเดิม" in IDS, carOldPrice) · Quota is always the new price
+  const old = {}, od = k => (old[k] ||= { f: 0, n: 0, w: 0, b: {} });
+  for (const c of (D.cars && D.cars.values ? D.cars.values() : [])) {
+    if (!out[c.spec] || !carOldPrice(c)) continue;
+    const o = od(c.spec); o.n++;
+    if (c.status === 'free') { o.f++; o.b[c.br] = (o.b[c.br] || 0) + 1; }
+  }
+  (D.bookings || []).forEach(b => { const r = b.app && b.app.rec; if (b.state === 'waiting' && out[b.spec] && r && (r.price_tier === 'old' || r.price_old)) od(b.spec).w++; });
+  for (const [k, o] of Object.entries(old)) out[k].o = { f: o.f, w: o.w, ...(Object.keys(o.b).length ? { b: o.b } : {}) };
   return out;
 }
 function qbkPublish() {
@@ -103,3 +116,25 @@ function qbkTick() {
   qbkPublish();
 }
 setInterval(qbkTick, 1500);
+// the quotation page is for sales, managers and the executive: branch admins (แอดมิน) don't see it (ขอ 29/11)
+function qNav() { return !!window.__WEB && S.role.role !== 'admin'; }
+// ---- "+ ใบจอง AT Honda" on the web: start from the quotation page (recommended, ขอ 29/11) or the old form (keyed by hand, no AI)
+function qbkPickModal(m) {
+  const v = m.v || 'quote', o = (id, t, d, tag) => `<label class="flex gap-3 items-start p-3 rounded-lg border cursor-pointer" style="border-color:${v === id ? 'var(--red)' : 'var(--line)'};${v === id ? 'box-shadow:0 0 0 3px var(--red-soft, #fbe7e7)' : ''}">
+    <input type="radio" name="bkpick" value="${id}" data-bkpick ${v === id ? 'checked' : ''} class="mt-1"><span><b class="font-head">${t}</b>${tag ? ' <span class="chip" style="background:var(--red);color:#fff">แนะนำ</span>' : ''}<span class="block text-sm text-muted mt-0.5">${d}</span></span></label>`;
+  return `<div class="flex items-start justify-between gap-3 mb-3"><h2 class="font-head text-xl font-semibold">ลงใบจองใหม่</h2><button class="btn btn-ghost btn-sm" data-act="close">ปิด</button></div>
+    <div class="flex flex-col gap-3">
+      ${o('quote', 'ทำจากใบเสนอราคา', 'เลือกรุ่น สี ไฟแนนซ์ ของแถม แหล่งที่มา รถเทิร์น → สร้างใบจอง → ส่งกลับมาแนบสลิป · ของแถมไปใบสั่งแต่งรถเอง', true)}
+      ${o('old', 'ลงใบจองแบบเดิม', 'แนบรูปใบจองกระดาษกับสลิป แล้วกรอกข้อมูลเองทุกช่อง · ใช้เมื่อไม่ได้ทำใบเสนอราคา', false)}
+    </div>
+    <div class="flex flex-wrap gap-2 mt-4"><button class="btn btn-red" data-act="bk-pick-go">${v === 'quote' ? 'ไปหน้าใบเสนอราคา' : 'เปิดฟอร์มใบจอง'}</button><button class="btn btn-ghost" data-act="close">ยกเลิก</button></div>`;
+}
+Object.assign(ACTIONS, {
+  'bk-pick'() { S.modal = { kind: 'bkpick', v: 'quote' }; render(); },
+  'bk-pick-go'() {
+    const v = (S.modal && S.modal.v) || 'quote';
+    if (v === 'quote') { location.href = 'quote/'; return; }
+    S.modal = null; S.sub.book = 'new'; setHash(); render();
+  }
+});
+document.addEventListener('change', ev => { const t = ev.target; if (t && t.dataset && t.dataset.bkpick !== undefined && S.modal && S.modal.kind === 'bkpick') { S.modal.v = t.value; render(); } });

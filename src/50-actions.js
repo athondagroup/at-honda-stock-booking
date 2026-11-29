@@ -5,6 +5,7 @@ function renderModal(D) {
   let body = '', wide = false;
   if (m.kind === 'lock') body = lockModal(m, D);
   else if (m.kind === 'remove') body = removeModal(m, D);
+  else if (m.kind === 'bkpick') body = qbkPickModal(m);
   else if (m.kind === 'special') body = spModal(m, D);
   else if (m.kind === 'quota') body = quotaModal(m, D);
   else if (m.kind === 'rptedit') body = rptEditModal(m, D);
@@ -380,7 +381,7 @@ async function handleReceiveFile(file, batch) {
     S.ai.receive.msg = tag + 'AI กำลังอ่านใบ New Car ใช้เวลาประมาณ 10–60 วินาที'; render();
     try { res = await aiRead(RECEIVE_PROMPT(), [blob], ctl.signal); if (!res || typeof res !== 'object') { res = null; why = 'AI ตอบไม่ครบ'; } }
     catch (e) { if (e && e.code === 'cancelled') { S.ai.receive = null; render(); return null; } why = aiMsg(e); }
-  } else why = 'AI ไม่ได้อ่านรูปนี้ แอดมินต้องกรอกข้อมูลจากรูป';
+  } else why = 'กรอกข้อมูลจากรูปใบ New Car เอง';
   const br = myBranch() || IDS.dealerBr(res?.dealer_code || '') || IDS.dealerBr((String(res?.ship_to || '').match(/D\s*(\d{3,4})/) || [])[1] || '')
     || (S.role.role === 'sales' ? salesBranch(S.role.sales) : null) || S.br || 'PSC';
   const cars = Array.isArray(res?.cars) && res.cars.length ? res.cars.slice(0, 6).map(c => receiveCarFromAi(c, br)) : [{ vin: '', model: '', grade: '', color: '', engine: '', br }];
