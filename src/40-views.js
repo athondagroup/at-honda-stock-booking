@@ -83,7 +83,7 @@ function renderChrome(D) {
     }
     const it = item(groupEntry(g), 'nav', groupEntry(g), g.label, g.icon || g.views[0], g.views.includes(S.view), gBadge(g), false);
     // 29/11: หน้าใบเสนอราคา (quote/) ต่อจาก "ใบจอง" · เฉพาะบนเว็บ (ล็อกอินเดียวกัน)
-    return g.id === 'bookg' && qNav() ? it + `<a href="quote/" class="flex flex-col items-center gap-0.5 py-2 md:px-3 md:w-32 text-xs font-medium relative" style="color:var(--muted)">${svg('quote', 22)}<span class="text-center leading-tight">เสนอราคา</span></a>` : it;
+    return g.id === 'bookg' && qNav() ? it + `<a href="${qUrl()}" ${window.__WEB ? '' : 'target="_blank" rel="noopener"'} class="flex flex-col items-center gap-0.5 py-2 md:px-3 md:w-32 text-xs font-medium relative" style="color:var(--muted)">${svg('quote', 22)}<span class="text-center leading-tight">เสนอราคา</span></a>` : it;
   }).join('');
   { const n = $('#bottomnav'); if (n) n.style.gridTemplateColumns = `repeat(${bottom.length + (qNav() ? 1 : 0)}, minmax(0, 1fr))`; }   // 29/11: ค่าคอม + เสนอราคา
   $('#role-box').innerHTML = roleControls('side');

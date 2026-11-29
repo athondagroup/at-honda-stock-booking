@@ -63,7 +63,7 @@ function qbkHead(d) {
       ${(() => { const p = typeof bookTermsPrice === 'function' ? bookTermsPrice(d) : null; return p && s.price && Math.abs(p.price - s.price) >= 1 ? `<div class="text-sm mt-1" style="color:var(--warn)">ราคารถในใบเสนอราคา <b class="num">${money(s.price)}</b>${s.tier === 'old' ? ' (ราคาเดิม)' : ''} ไม่ตรงกับใบราคาในเว็บ <b class="num">${money(p.price)}</b> · ยอดจัดและค่างวดด้านล่างคิดจากราคาในเว็บ ตรวจก่อนบันทึก</div>` : ''; })()}
       ${d.price_tier === 'old' ? '<div class="text-sm mt-1">ใช้<b>ราคาเดิม</b>ตามรุ่นราคาที่เลือกในใบเสนอราคา</div>' : ''}
       <div class="text-xs text-muted mt-1">ช่องที่มีแถบสีเขียวกรอกจากใบเสนอราคาแล้ว ตรวจอีกครั้ง · ${img ? 'รูปใบจองที่สร้างจากใบเสนอราคาแนบในข้อ 1 แล้ว' : '<span style="color:var(--warn)">ดึงรูปใบจองไม่ได้ แนบรูปเองในข้อ 1</span>'} · แนบสลิปมัดจำ ใส่เลขที่ใบจองแล้วกดบันทึก</div></div>
-      <a class="btn btn-ghost btn-sm" href="quote/">กลับใบเสนอราคา</a></div></div>`;
+      <a class="btn btn-ghost btn-sm" href="${qUrl()}" ${window.__WEB ? '' : 'target="_blank" rel="noopener"'}>กลับใบเสนอราคา</a></div></div>`;
 }
 function qbkPoBox(d) {
   if (!d || !d.quote_id) return '';
@@ -117,7 +117,9 @@ function qbkTick() {
 }
 setInterval(qbkTick, 1500);
 // the quotation page is for sales, managers and the executive: branch admins (แอดมิน) don't see it (ขอ 29/11)
-function qNav() { return !!window.__WEB && S.role.role !== 'admin'; }
+// 30/11: the preview shows the button too and opens the real quote page (same login as the real web) in a new tab
+function qNav() { return S.role.role !== 'admin'; }
+function qUrl() { return window.__WEB ? 'quote/' : 'https://athondagroup.github.io/at-honda-stock-booking/quote/'; }
 // ---- "+ ใบจอง AT Honda" on the web: start from the quotation page (recommended, ขอ 29/11) or the old form (keyed by hand, no AI)
 function qbkPickModal(m) {
   const v = m.v || 'quote', o = (id, t, d, tag) => `<label class="flex gap-3 items-start p-3 rounded-lg border cursor-pointer" style="border-color:${v === id ? 'var(--red)' : 'var(--line)'};${v === id ? 'box-shadow:0 0 0 3px var(--red-soft, #fbe7e7)' : ''}">
@@ -133,7 +135,7 @@ Object.assign(ACTIONS, {
   'bk-pick'() { S.modal = { kind: 'bkpick', v: 'quote' }; render(); },
   'bk-pick-go'() {
     const v = (S.modal && S.modal.v) || 'quote';
-    if (v === 'quote') { location.href = 'quote/'; return; }
+    if (v === 'quote') { if (window.__WEB) location.href = qUrl(); else window.open(qUrl(), '_blank'); return; }
     S.modal = null; S.sub.book = 'new'; setHash(); render();
   }
 });
