@@ -4868,7 +4868,20 @@ const atAvailOf = (uiModel, gradeName, colorName) => {
   const sp = atSpecOf(uiModel, gradeName, colorName);
   if (!sp)
     return null;
-  return AT_AVAIL.specs[`${sp.model}|${sp.grade}|${sp.color}`] || { f: 0, i: 0, w: 0 };
+  const a = AT_AVAIL.specs[`${sp.model}|${sp.grade}|${sp.color}`] || { f: 0, i: 0, w: 0 };
+  const hasOld = Object.values(AT_PRICE_MAP).some((g) => Object.values(g).some((x) => x[0] === sp.model && x[1] === sp.grade && x[3] === "old"));
+  if (!hasOld)
+    return a;
+  const o = a.o || { f: 0, w: 0 }, tier = ((AT_PRICE_MAP[MODEL_MAPPING[uiModel]] || {})[gradeName] || [])[3];
+  if (tier === "old")
+    return { f: o.f || 0, i: 0, w: o.w || 0, ...o.b ? { b: o.b } : {}, tier: "old" };
+  const b = {};
+  Object.entries(a.b || {}).forEach(([k, n]) => {
+    const r = n - ((o.b || {})[k] || 0);
+    if (r > 0)
+      b[k] = r;
+  });
+  return { f: Math.max(0, a.f - (o.f || 0)), i: a.i || 0, w: Math.max(0, a.w - (o.w || 0)), ...Object.keys(b).length ? { b } : {}, tier: "cur" };
 };
 const AT_GRADES_BASE = JSON.parse(JSON.stringify(GRADES_DATA));
 const AT_COLORS_BASE = JSON.parse(JSON.stringify(MODEL_COLORS));
@@ -13447,7 +13460,7 @@ const App = () => {
       className: "font-bold"
     }, /* @__PURE__ */ React.createElement("i", {
       className: "fa-solid fa-warehouse mr-1"
-    }), "สต็อก AT: ว่าง ", av.f, " คัน", br ? ` (${br})` : "", " · Quota กำลังมา ", av.i, " · ใบจองรอรถ ", av.w), /* @__PURE__ */ React.createElement("div", {
+    }), "สต็อก AT", av.tier === "old" ? " (ราคาเดิม)" : av.tier === "cur" ? " (ราคาใหม่)" : "", ": ว่าง ", av.f, " คัน", br ? ` (${br})` : "", " · Quota กำลังมา ", av.i, " · ใบจองรอรถ ", av.w), /* @__PURE__ */ React.createElement("div", {
       className: "opacity-80"
     }, short ? "รถไม่พอคิว ถ้าจองต้องรอ Honda จัดสรรเพิ่ม" : av.f > 0 ? "มีรถว่าง จองแล้วล็อกรถได้" : "ไม่มีรถว่างตอนนี้ รอ Quota ที่กำลังมา", t ? ` · อัปเดต ${t.toLocaleString("th-TH", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : ""));
   })(), /* @__PURE__ */ React.createElement("div", {

@@ -83,6 +83,15 @@ function qbkAvail(D) {
     const b = {}; Object.entries(s.freeBy || {}).forEach(([br, n]) => { if (n) b[br] = n; });
     out[k] = { f: s.free || 0, i: s.incoming || 0, w: s.waiting || 0, ...(Object.keys(b).length ? { b } : {}) };
   }
+  // ราคาเดิม (29/11): o = the old-price part of the counts (old model code / "ราคาเดิม" in IDS, carOldPrice) · Quota is always the new price
+  const old = {}, od = k => (old[k] ||= { f: 0, n: 0, w: 0, b: {} });
+  for (const c of (D.cars && D.cars.values ? D.cars.values() : [])) {
+    if (!out[c.spec] || !carOldPrice(c)) continue;
+    const o = od(c.spec); o.n++;
+    if (c.status === 'free') { o.f++; o.b[c.br] = (o.b[c.br] || 0) + 1; }
+  }
+  (D.bookings || []).forEach(b => { const r = b.app && b.app.rec; if (b.state === 'waiting' && out[b.spec] && r && (r.price_tier === 'old' || r.price_old)) od(b.spec).w++; });
+  for (const [k, o] of Object.entries(old)) out[k].o = { f: o.f, w: o.w, ...(Object.keys(o.b).length ? { b: o.b } : {}) };
   return out;
 }
 function qbkPublish() {

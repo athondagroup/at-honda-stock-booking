@@ -260,3 +260,15 @@ rep('className="hide-in-image no-print flex items-center gap-1 shrink-0">',
                                                                 {!giftAutoKind(r.name) && !atStdGifts().some(t => t.l === r.name.trim()) && (() => { const h = findFocCost(r.name, selectedModelKey); return h ? <span className="inline-flex items-center gap-1 text-[10px] text-gray-400 max-w-[9rem] truncate" title={[h.part, h.vendor].filter(Boolean).join(' · ')}><FocChip t={focTag(h)} /><span className="hidden sm:inline truncate">{h.part || ''}</span></span> : r.name.trim() ? <span className={`text-[10px] font-bold leading-tight text-right ${String(r.cost ?? '').trim() === '' ? 'text-amber-600' : 'text-gray-400'}`} title="ไม่มีในรายการ FOC ของรุ่นนี้ · ใส่ทุนเอง">ไม่มีใน FOC<br />ใส่ทุนเอง</span> : null; })()}''')
 rep(".map(x => ({ name: x.g, cost: x.v })),",
     ".map(x => { const h = findFocCost(x.g, selectedModelKey); return { name: x.g, cost: x.v, ...(h ? { part: h.part || '', vendor: h.vendor || '', cat: h.cat || '', sale: Number(h.sale) || 0 } : { nofoc: true }) }; }),")
+
+# 11. stock แยกราคาเดิม / ราคาใหม่ (29/11): เลือกรุ่นราคาเดิม → นับเฉพาะรถราคาเดิม · ราคาใหม่ → รถที่เหลือ + Quota ทั้งหมด (Quota เป็นราคาใหม่)
+#     สเปกที่ใบราคาไม่มีราคาเดิมแล้ว → แสดงรวมเหมือนเดิม
+rep("            return AT_AVAIL.specs[`${sp.model}|${sp.grade}|${sp.color}`] || { f: 0, i: 0, w: 0 };",
+    """            const a = AT_AVAIL.specs[`${sp.model}|${sp.grade}|${sp.color}`] || { f: 0, i: 0, w: 0 };
+            const hasOld = Object.values(AT_PRICE_MAP).some(g => Object.values(g).some(x => x[0] === sp.model && x[1] === sp.grade && x[3] === 'old'));
+            if (!hasOld) return a;
+            const o = a.o || { f: 0, w: 0 }, tier = ((AT_PRICE_MAP[MODEL_MAPPING[uiModel]] || {})[gradeName] || [])[3];
+            if (tier === 'old') return { f: o.f || 0, i: 0, w: o.w || 0, ...(o.b ? { b: o.b } : {}), tier: 'old' };
+            const b = {}; Object.entries(a.b || {}).forEach(([k, n]) => { const r = n - ((o.b || {})[k] || 0); if (r > 0) b[k] = r; });
+            return { f: Math.max(0, a.f - (o.f || 0)), i: a.i || 0, w: Math.max(0, a.w - (o.w || 0)), ...(Object.keys(b).length ? { b } : {}), tier: 'cur' };""")
+rep("สต็อก AT: ว่าง {av.f} คัน", "สต็อก AT{av.tier === 'old' ? ' (ราคาเดิม)' : av.tier === 'cur' ? ' (ราคาใหม่)' : ''}: ว่าง {av.f} คัน")
