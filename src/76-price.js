@@ -22,13 +22,15 @@ function priceGroups() {
 // tier 'cur' = current price; 'old' = ราคาเดิม (before the campaign adjustment), for cars IDS marks "ราคาเดิม".
 // Prices saved before 14/10 have no tier: they count as current.
 function priceTier(p) { return p.tier === 'old' ? 'old' : 'cur'; }
+// City e:HEV SV ภายในเทาแพลทินัม: CBX / MTX ราคาเท่ากับ CBL / MTG ในใบราคา (30/11)
+const PRICE_COLOR_ALIAS = { CBX: 'CBL', MTX: 'MTG' };
 function priceOf(model, grade, color, year, old) {
   if (!model || !grade) return null;
   const G = priceGroups(), all = G.get('=' + model + '|' + gradeExact(grade)) || G.get(model + '|' + gradeLoose(grade)); if (!all || !all.length) return null;
   const years = [...new Set(all.map(p => p.year || 0))].sort((a, b) => b - a);
   const y = year && years.includes(Number(year)) ? Number(year) : years[0];
   const inY = all.filter(p => (p.year || 0) === y), oldList = inY.filter(p => priceTier(p) === 'old'), curList = inY.filter(p => priceTier(p) === 'cur');
-  const pick = (list, c) => { if (!list.length) return null; const base = Math.min(...list.map(p => p.price)), hit = c && list.find(p => p.color === String(c).toUpperCase()); return { price: hit ? hit.price : base, base, extra: hit ? hit.price - base : 0, exact: !!hit, qd: (hit || list[0]).qd || null }; };
+  const pick = (list, c) => { if (!list.length) return null; const base = Math.min(...list.map(p => p.price)), cc = String(c || '').toUpperCase(), hit = c && (list.find(p => p.color === cc) || list.find(p => p.color === PRICE_COLOR_ALIAS[cc])); return { price: hit ? hit.price : base, base, extra: hit ? hit.price - base : 0, exact: !!hit, qd: (hit || list[0]).qd || null }; };
   const cur = pick(curList.length ? curList : oldList, color), op = pick(oldList, color);
   const main = old && op ? op : cur;
   return { ...main, year: y || null, isOld: !!(old && op), old: op ? op.price : null, cur: cur ? cur.price : null };
