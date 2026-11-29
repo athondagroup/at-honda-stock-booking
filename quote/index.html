@@ -3648,10 +3648,10 @@ const GRADES_DATA = {
 const MODEL_COLORS = {
   "New City": [
     { name: "สีขาวทาฟเฟต้า", grades: ["Turbo S", "e:HEV V"], code: "#F5F5F5", price: 0 },
-    { name: "สีขาวแพลทินัม", grades: ["e:HEV SV (ภายในสีดำ)", "e:HEV SV (ภายในสีเทาแพลทินัม)", "e:HEV RS"], code: "#FFFFFF", price: 1e4 },
+    { name: "สีขาวแพลทินัม", grades: ["e:HEV SV (ภายในสีดำ)", "e:HEV RS"], code: "#FFFFFF", price: 1e4 },
     { name: "สีเทาเมทิเออรอยด์", grades: ["Turbo S", "e:HEV V", "e:HEV SV (ภายในสีดำ)", "e:HEV SV (ภายในสีเทาแพลทินัม)", "e:HEV RS"], code: "#656868", price: 0 },
     { name: "สีดำคริสตัล", grades: ["Turbo S", "e:HEV V", "e:HEV SV (ภายในสีดำ)", "e:HEV SV (ภายในสีเทาแพลทินัม)", "e:HEV RS"], code: "#000000", price: 6000 },
-    { name: "สีน้ำเงินบริลเลียนท์สปอร์ตตี้", grades: ["e:HEV V", "e:HEV SV (ภายในสีดำ)", "e:HEV SV (ภายในสีเทาแพลทินัม)"], code: "#1F3A60", price: 0 },
+    { name: "สีน้ำเงินบริลเลียนท์สปอร์ตตี้", grades: ["e:HEV V", "e:HEV SV (ภายในสีดำ)"], code: "#1F3A60", price: 0 },
     { name: "สีแดงเบลซิง", grades: ["e:HEV RS"], code: "#9E0E1B", price: 6000 },
     { name: "สีเทาเออร์เบิน", grades: ["e:HEV RS"], code: "#787C83", price: 6000 }
   ],
@@ -4859,7 +4859,8 @@ const AT_AVAIL = { specs: null, at: "" };
 const AT_SOURCES = ["Walk-in", "Call", "ลูกค้าแนะนำ", "Online – เซลล์หาเอง", "Lead Bot — รับเคสผ่าน Telegram", "ลูกค้าเก่า", "Service", "Honda SPEAR"];
 const AT_COMPANY = { PSC: "บริษัท เอที ฮอนด้า ออโตโมบิล (ภาษีเจริญ) จำกัด", ATE: "บริษัท เอที ฮอนด้า ออโตโมบิล (เอกชัย-บางบอน) จำกัด", SPH: "บริษัท เอที ฮอนด้า ออโตโมบิล (สามพราน) จำกัด", KPA: "บริษัท เอที ฮอนด้า ออโตโมบิล (กำแพงแสน) จำกัด" };
 const atSpecOf = (uiModel, gradeName, colorName) => {
-  const m = (AT_PRICE_MAP[MODEL_MAPPING[uiModel]] || {})[gradeName], code = atColorCode(colorName);
+  const m = (AT_PRICE_MAP[MODEL_MAPPING[uiModel]] || {})[gradeName], c0 = atColorCode(colorName);
+  const code = /ภายใน.*แพลทินัม|platinum interior/i.test(gradeName || "") ? { CBL: "CBX", MTG: "MTX" }[c0] || c0 : c0;
   return m && code ? { model: m[0], grade: m[1], color: code } : null;
 };
 const atAvailOf = (uiModel, gradeName, colorName) => {
