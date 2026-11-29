@@ -99,6 +99,7 @@ r"""            const [stockBkId, setStockBkId] = useState(null);
             };
             const sendToStock = async (imageUrl) => {
                 const q = window.__QWEB;
+                if (!q && window.__QPREVIEW) { alert('หน้าตัวอย่าง: ในเว็บจริงปุ่มนี้จะเก็บรูปใบจองและเงื่อนไขทั้งหมด แล้วเปิดฟอร์มใบจองในเว็บ AT stock ที่กรอกไว้ให้'); return; }
                 if (!q || !q.uploadImage) return;
                 if (!bookingData) { alert('สร้างใบจองก่อน แล้วค่อยส่งเข้าเว็บ AT stock'); return; }
                 setStockSending('กำลังส่งเข้าเว็บ AT stock…');
@@ -126,7 +127,7 @@ rep("        const ImagePreviewModal = ({ imageUrl, name, onClose, onCreateSales
 _i = s.index("        const BookingFormModal = (")
 _k = s.rindex("                            </div>\n                        </div>\n                    </div>\n                </div>\n            );\n        };", 0, _i)
 s = s[:_k] + """                            </div>
-                            {previewType === 'booking-card' && window.__QWEB && onSendStock && (
+                            {previewType === 'booking-card' && (window.__QWEB || window.__QPREVIEW) && onSendStock && (
                                 <>
                                     <button onClick={() => onSendStock(imageUrl)} disabled={!!sendState} className="w-full flex items-center justify-center py-3 rounded-xl font-bold bg-gray-900 text-white hover:bg-black transition disabled:opacity-60"><i className="fa-solid fa-paper-plane mr-2"></i>{sendState || 'ส่งเข้าเว็บ AT stock (ลงใบจองต่อ)'}</button>
                                     <p className="text-[11px] text-gray-500 text-center leading-relaxed">รุ่น ราคา เงื่อนไขการขาย FOC ของแถม (ไปใบสั่งแต่งรถ) และรูปใบจองนี้ จะกรอกในฟอร์มใบจองของเว็บ AT stock ให้ · แนบสลิปมัดจำ ใส่เลขที่ใบจอง แล้วกดบันทึกที่นั่น</p>

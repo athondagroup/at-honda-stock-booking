@@ -476,8 +476,8 @@ rep("            const carPrice = grade.price;", "            const carPrice = (
 
 
 # ---------- 7h. my profile (ข้อมูลของฉัน): header button on the website; sales fill their phone / LINE themselves
-PROF_BTN = """{window.__QWEB && (
-    <a href="../" title="ไปเว็บ AT stock" className="h-10 px-3 rounded-full bg-gray-100 text-gray-700 hover:bg-gray-200 text-xs sm:text-sm font-bold flex items-center gap-1.5 shrink-0 whitespace-nowrap"><i className="fa-solid fa-warehouse"></i><span className="hidden sm:inline">ไปเว็บ AT stock</span><span className="sm:hidden">AT stock</span></a>
+PROF_BTN = """{(window.__QWEB || window.__QPREVIEW) && (
+    <a href="../" onClick={e => { if (!window.__QWEB) { e.preventDefault(); alert('หน้าตัวอย่าง: ในเว็บจริงปุ่มนี้เปิดเว็บ AT stock'); } }} title="ไปเว็บ AT stock" className="h-10 px-3 rounded-full bg-gray-100 text-gray-700 hover:bg-gray-200 text-xs sm:text-sm font-bold flex items-center gap-1.5 shrink-0 whitespace-nowrap"><i className="fa-solid fa-warehouse"></i><span className="hidden sm:inline">ไปเว็บ AT stock</span><span className="sm:hidden">AT stock</span></a>
 )}
 {window.__QWEB && (
     <button type="button" onClick={() => setShowProfile(true)} title="ข้อมูลของฉัน (เบอร์โทร / LINE)" aria-label="ข้อมูลของฉัน" className={`h-10 w-10 rounded-full flex items-center justify-center shrink-0 ${atCfg.myProfile && atCfg.myProfile.phone ? 'bg-gray-100 text-gray-700' : 'bg-amber-100 text-amber-700 ring-2 ring-amber-300'}`}><i className="fa-solid fa-user"></i></button>
