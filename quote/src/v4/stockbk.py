@@ -281,3 +281,8 @@ rep("<i className=\"fa-solid fa-lock mr-1\"></i>ข้อมูลผู้ข�
 # 13. City e:HEV SV ภายใน 2 สี (30/11): ภายในดำ = CBL / MTG · ภายในเทาแพลทินัม = CBX / MTX (รหัสในสต็อกและใบจอง) · ราคาใช้รหัสเดิมในใบราคา
 rep("            const m = (AT_PRICE_MAP[MODEL_MAPPING[uiModel]] || {})[gradeName], code = atColorCode(colorName);\n            return m && code ? { model: m[0], grade: m[1], color: code } : null;",
     "            const m = (AT_PRICE_MAP[MODEL_MAPPING[uiModel]] || {})[gradeName], c0 = atColorCode(colorName);\n            const code = /ภายใน.*แพลทินัม|platinum interior/i.test(gradeName || '') ? ({ CBL: 'CBX', MTG: 'MTX' }[c0] || c0) : c0;\n            return m && code ? { model: m[0], grade: m[1], color: code } : null;")
+# PMW / BSB มีแต่ภายในดำ (30/11) → ไม่ให้เลือกกับเกรด SV ภายในเทาแพลทินัม
+rep('{ "name": "สีขาวแพลทินัม", "grades": ["e:HEV SV (ภายในสีดำ)", "e:HEV SV (ภายในสีเทาแพลทินัม)", "e:HEV RS"]',
+    '{ "name": "สีขาวแพลทินัม", "grades": ["e:HEV SV (ภายในสีดำ)", "e:HEV RS"]')
+rep('{ "name": "สีน้ำเงินบริลเลียนท์สปอร์ตตี้", "grades": ["e:HEV V", "e:HEV SV (ภายในสีดำ)", "e:HEV SV (ภายในสีเทาแพลทินัม)"]',
+    '{ "name": "สีน้ำเงินบริลเลียนท์สปอร์ตตี้", "grades": ["e:HEV V", "e:HEV SV (ภายในสีดำ)"]')
