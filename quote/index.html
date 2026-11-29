@@ -5314,8 +5314,10 @@ const useAtConfig = () => {
   const staffMe = useMemo(() => {
     if (cfg.roster && window.__QWEB) {
       const q = window.__QWEB;
-      if (q.role !== "sales")
-        return null;
+      if (q.role !== "sales") {
+        const c = profiles[viewer.id] || {};
+        return { name: q.name || viewer.name || q.email || "", phone: c.phone || "", line: c.line || "", role: q.role, branch: q.branch || "", active: true };
+      }
       const r = cfg.roster.find((x) => x.name === q.salesName);
       if (!r || r.left)
         return null;
@@ -13377,7 +13379,7 @@ const App = () => {
     className: "hide-in-image no-print col-span-3 md:text-right text-[10px] text-gray-400"
   }, /* @__PURE__ */ React.createElement("i", {
     className: "fa-solid fa-lock mr-1"
-  }), "ข้อมูลผู้ขายตามหลังบ้าน"))), /* @__PURE__ */ React.createElement("div", {
+  }), window.__QWEB ? "แก้เบอร์ / LINE ที่ปุ่มรูปคน (ข้อมูลของฉัน)" : "ข้อมูลผู้ขายตามหลังบ้าน"))), /* @__PURE__ */ React.createElement("div", {
     className: "grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-6"
   }, /* @__PURE__ */ React.createElement("div", {
     className: "order-1 space-y-2 md:border-r md:border-gray-100 md:pr-5 min-w-0"

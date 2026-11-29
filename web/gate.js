@@ -194,8 +194,20 @@
   }
 
   // ---- Google Form sheet (Edge Function), same call shape as the claude.ai connector
+  // 30/11: a phone that wakes after a long time can still hold an expired login token for a moment — every function then
+  // answers 401 and the page said "ใช้ Google Sheets ไม่ได้". Refresh the token first, and try once more after a refresh.
+  async function freshToken(force) {
+    try { const { data } = await sb.auth.getSession(); const s = data && data.session; if (force || !s || (s.expires_at || 0) * 1000 < Date.now() + 120000) await sb.auth.refreshSession(); } catch (e) { /* the call says */ }
+  }
+  async function pingFn(name) {
+    for (let k = 0; k < 2; k++) {
+      try { const { data, error } = await sb.functions.invoke(name, { body: { ping: true } }); if (!error && data) return data; } catch (e) { /* retry */ }
+      await freshToken(true);
+    }
+    return null;
+  }
   async function makeMcp() {
-    try { const { data } = await sb.functions.invoke('gsheet', { body: { ping: true } }); if (!data || !data.ready) return null; } catch (e) { return null; }
+    const ping = await pingFn('gsheet'); if (!ping || !ping.ready) return null;
     return {
       async callTool(server, tool, input) {
         const { data, error } = await sb.functions.invoke('gsheet', { body: { tool, ...input } });
@@ -247,8 +259,9 @@
         return out;
       }
     };
+    await freshToken(false);
     const [sample, mcp, notify] = await Promise.all([makeSample(), makeMcp(),
-      sb.functions.invoke('booking-notify', { body: { ping: true } }).then(r => r.data || null).catch(() => null)]);
+      pingFn('booking-notify')]);
     // a booking keyed here goes to the Telegram groups and the form's sheet (Edge Function booking-notify)
     window.__WEB.notifyReady = notify && (notify.mgr || notify.sales || notify.sheet) ? notify : null;
     window.__WEB.sheetUpdate = async q => { try { const { data, error } = await sb.functions.invoke('booking-notify', { body: { sheetUpdate: q } }); return error ? { sheet: 'error' } : data; } catch (e) { return { sheet: 'error' }; } };
