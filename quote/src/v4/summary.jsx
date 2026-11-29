@@ -2,7 +2,7 @@
                             หน้าใบเสนอราคา = ใบสรุปชั่วคราว รอผู้จัดการอนุมัติ · ใบอนุมัติเบิกค่าคอม ออกจากเว็บ AT stock หลังผู้จัดการยืนยัน */}
                         {(() => {
                             const mk = MODEL_MAPPING[uiModel];
-                            const money = (v) => { const n = Number(v) || 0; return n < 0 ? `(${formatCurrency(-n)})` : formatCurrency(n); };
+                            const money = (v) => { const n = Math.round(Number(v) || 0); return n < 0 ? `(${formatCurrency(-n)})` : formatCurrency(n); };
                             const dash = (v) => (Number(v) || 0) ? money(v) : '-';
                             const isCash = salesSummaryIsCash;
                             const listPrice = carPrice + colorPriceVal;
@@ -20,9 +20,10 @@
                             const premiums = (INSURANCE_PREMIUMS[mk]?.[insuranceDuration] || []);
                             const others = [
                                 ...(cashDisc > 0 ? [{ code: 'DISC', g: isCash ? 'ส่วนลดเงินสด' : 'ส่วนลดราคารถ / ส่วนลดเงินดาวน์', v: cashDisc }] : []),
-                                ...premiums.map((p, i) => ({ year: i + 1, p, by: insurancePayers[i + 1] || 'customer' })).filter(x => x.by !== 'customer').map(x => ({ code: 'INS-' + x.year, g: `ฟรีประกันภัยชั้น 1 ปีที่ ${x.year} (${x.by === 'honda' ? 'Honda แถม · ไม่หัก Margin' : 'AT แถม'})`, v: x.by === 'dealer' ? (insuranceCosts.dealer > 0 && effectiveDealerInsuranceCost !== insuranceCosts.dealer ? Math.round(x.p * effectiveDealerInsuranceCost / insuranceCosts.dealer) : x.p) : 0 })),
+                                ...premiums.map((p, i) => ({ year: i + 1, p, by: insurancePayers[i + 1] || 'customer' })).filter(x => x.by !== 'customer').map(x => ({ code: 'INS-' + x.year, g: `ฟรีประกันภัยชั้น 1 ปีที่ ${x.year} (${x.by === 'honda' ? 'Honda แถม · ไม่หัก Margin' : 'AT แถม'})`, v: x.by === 'dealer' ? (insuranceCosts.dealer > 0 && effectiveDealerInsuranceCost !== insuranceCosts.dealer ? Math.round(x.p * effectiveDealerInsuranceCost / insuranceCosts.dealer) : Math.round(x.p)) : 0 })),
                                 ...(registrationPayer === 'dealer' ? [{ code: 'REG-F', g: 'ฟรีค่าจดทะเบียน', v: effectiveDealerRegistrationCost }] : [])
                             ];
+                            others.forEach(r => { r.v = Math.round(r.v); });
                             const focOther = others.reduce((s, r) => s + r.v, 0);
                             const focUsed = focHonda + focSub + focOther;
                             const left = totalMarginSum - focUsed;
@@ -52,12 +53,12 @@
                             return (
                         <div id="sales-summary-card" className="bg-white w-[1120px] h-auto relative text-black" style={{ padding: '28px 40px', fontFamily: "'Prompt', sans-serif" }}>
                             <style>{`
-                                #sales-summary-card { font-size: 12.5px; line-height: 1.38; }
+                                #sales-summary-card { font-size: 12.5px; line-height: 1.6; }
                                 #sales-summary-card .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
                                 #sales-summary-card .b { font-weight: 700; }
                                 #sales-summary-card .muted { color: #555; }
                                 #sales-summary-card .box { border: 1px solid #000; }
-                                #sales-summary-card .sec { font-size: 13.5px; font-weight: 700; margin: 10px 0 4px; padding-bottom: 2px; border-bottom: 1.5px solid #000; display: flex; justify-content: space-between; align-items: baseline; }
+                                #sales-summary-card .sec { font-size: 13.5px; font-weight: 700; margin: 14px 0 6px; padding-bottom: 7px; border-bottom: 1.5px solid #000; display: flex; justify-content: space-between; align-items: baseline; }
                                 #sales-summary-card .info { display: grid; grid-template-columns: 1.25fr 1fr 1fr; column-gap: 18px; }
                                 #sales-summary-card .info > div { padding: 1.5px 0; display: flex; gap: 8px; }
                                                                                                 #sales-summary-card .info .k { color: #444; white-space: nowrap; min-width: 92px; }
@@ -66,24 +67,25 @@
                                 #sales-summary-card .cols > div { padding: 0 14px; border-right: 1px solid #999; }
                                 #sales-summary-card .cols > div:first-child { padding-left: 0; }
                                 #sales-summary-card .cols > div:last-child { border-right: 0; padding-right: 0; }
-                                #sales-summary-card .cols h4 { font-size: 12px; font-weight: 700; margin: 0 0 2px; text-decoration: underline; }
-                                #sales-summary-card .ss-kv { display: flex; justify-content: space-between; gap: 10px; padding: 1px 0; }
-                                #sales-summary-card .ss-kv.line { border-top: 1px solid #000; margin-top: 3px; padding-top: 4px; }
+                                #sales-summary-card .cols h4 { font-size: 12.5px; font-weight: 700; margin: 0 0 4px; }
+                                #sales-summary-card .ss-kv { display: flex; justify-content: space-between; gap: 10px; padding: 1px 0 2px; }
+                                #sales-summary-card .ss-kv.line { border-top: 1px solid #000; margin-top: 6px; padding-top: 7px; }
                                 #sales-summary-card .it { width: 100%; border-collapse: collapse; table-layout: fixed; }
-                                #sales-summary-card .it th { background: #e5e5e5; font-weight: 700; padding: 3px 6px; border-top: 1px solid #000; border-bottom: 1px solid #000; text-align: left; font-size: 11.5px; }
-                                #sales-summary-card .it td { padding: 1px 6px; vertical-align: top; overflow-wrap: anywhere; }
+                                #sales-summary-card .it th { background: #e5e5e5; font-weight: 700; padding: 5px 6px 8px; border-top: 1px solid #000; border-bottom: 1px solid #000; text-align: left; font-size: 11.5px; }
+                                #sales-summary-card .it td { padding: 2px 6px 3px; vertical-align: top; overflow-wrap: anywhere; }
                                 #sales-summary-card .it .c { text-align: center; }
                                 #sales-summary-card .it .r { text-align: right; }
                                 #sales-summary-card .it .code { font-size: 11.5px; }
-                                #sales-summary-card .it .grp td { font-weight: 700; text-decoration: underline; padding-top: 4px; }
+                                #sales-summary-card .it .grp td { font-weight: 700; padding-top: 8px; }
                                 #sales-summary-card .it .st td { font-weight: 600; }
+                                #sales-summary-card .it .st td { padding-top: 6px; padding-bottom: 6px; }
                                 #sales-summary-card .it .st td.num { border-top: 1px solid #000; }
-                                #sales-summary-card .it .tot td { font-weight: 800; border-top: 2px solid #000; padding-top: 5px; }
-                                #sales-summary-card .stamp { border: 3px double #000; padding: 4px 12px; text-align: center; font-weight: 800; }
+                                #sales-summary-card .it .tot td { font-weight: 800; border-top: 2px solid #000; padding-top: 8px; }
+                                #sales-summary-card .stamp { border: 3px double #000; padding: 6px 14px 10px; text-align: center; font-weight: 800; line-height: 1.5; }
                             `}</style>
 
                             {/* หัวเอกสาร */}
-                            <div className="flex justify-between items-start pb-2" style={{ borderBottom: '2px solid #000' }}>
+                            <div className="flex justify-between items-start pb-3" style={{ borderBottom: '2px solid #000', paddingBottom: 12 }}>
                                 <div>
                                     <div style={{ fontSize: 17, fontWeight: 800 }}>{AT_COMPANY[branch] || 'บริษัท เอที ฮอนด้า ออโตโมบิล จำกัด'}</div>
                                     <div style={{ fontSize: 15, fontWeight: 700 }}>ใบสรุปการขาย (ฝ่ายขาย) <span style={{ fontSize: 12, fontWeight: 400 }}>· SALES SUMMARY · เอกสารภายใน ห้ามส่งให้ลูกค้า</span></div>
@@ -216,13 +218,13 @@
                                 {[['ที่ปรึกษาการขาย', consultantName], ['ผู้จัดการฝ่ายขาย (อนุมัติ)', ''], ['ผู้บริหาร (อนุมัติ)', '']].map(([t, n]) => (
                                     <div key={t} className="text-center">
                                         <div style={{ borderBottom: '1px dotted #000', height: 36 }}></div>
-                                        <div style={{ marginTop: 6 }}>( {n || ' '.repeat(36)} )</div>
+                                        <div style={{ marginTop: 9 }}>( {n || ' '.repeat(36)} )</div>
                                         <div style={{ fontWeight: 700, marginTop: 2 }}>{t}</div>
                                         <div style={{ marginTop: 2 }}>วันที่ ......../......../........</div>
                                     </div>
                                 ))}
                             </div>
-                            <div style={{ fontSize: 10.5, marginTop: 14, borderTop: '1px solid #000', paddingTop: 4 }}>
+                            <div style={{ fontSize: 10.5, marginTop: 16, borderTop: '1px solid #000', paddingTop: 7 }}>
                                 ใบสรุปชั่วคราวจากหน้าใบเสนอราคา ณ {formatThaiDate(new Date())} · ตัวเลขอาจเปลี่ยนได้จนกว่าผู้จัดการยืนยันในเว็บ AT stock · ใบอนุมัติเบิกค่าคอมออกจากเว็บ AT stock หลังผู้จัดการยืนยันแล้ว · เอกสารภายใน ห้ามส่งให้ลูกค้า
                             </div>
                         </div>
