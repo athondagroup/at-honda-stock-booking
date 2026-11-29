@@ -164,7 +164,9 @@ function gsearchResults(m, D) {
     // a VIN: its ending (any length), or any part of it from 4 characters (23/10)
     const vinHit = v => v && (String(v).toUpperCase().endsWith(up) || (up.length >= 4 && String(v).toUpperCase().includes(up)));
     const seen = new Set(), pool = [];
-    [...D.cars.values(), ...D.deliveredOut, ...D.removed].forEach(c => { if (!seen.has(c.vin)) { seen.add(c.vin); pool.push(c); } });
+    // 30/11: sales search only the cars of their own bookings (no frame numbers of other cars)
+    const ownV = isSales() ? new Set(D.at.filter(a => isMine(a.sales)).map(a => atVin(a)).filter(Boolean)) : null;
+    [...D.cars.values(), ...D.deliveredOut, ...D.removed].forEach(c => { if (!seen.has(c.vin) && (!ownV || ownV.has(c.vin))) { seen.add(c.vin); pool.push(c); } });
     // cars only in the DL (invoiced, delivered, no longer in the Stock file)
     if (!isSales()) for (const [vin, i] of D.invByVin) if (vin && !seen.has(vin)) { seen.add(vin); pool.push({ vin, br: i.br, model: i.model, grade: i.grade, color: i.color, spec: specKey(i.model, i.grade, i.color), status: i.company ? 'company' : i.ddate ? 'delivered' : 'invoiced', inv: i, dlOnly: true }); }
     // cars that dropped out of a branch Stock file (kept in the car log): still searchable, with where they were and why they left

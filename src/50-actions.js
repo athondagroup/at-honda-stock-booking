@@ -121,6 +121,8 @@ function lockChecks(m, D) {
   }
   return { warn, block, u };
 }
+// 30/11: sales do not see which frame numbers are in stock (they still pick a car to request a lock)
+function vinMask(v) { return isSales() ? 'รถในสต็อก' : v; }
 function lockModal(m, D) {
   const p = perms();
   const b = m.bkref ? D.bookingByKey.get(m.bkref) : null;
@@ -135,14 +137,14 @@ function lockModal(m, D) {
   // "every car": all cars of the model, any grade or colour, with the ones that cannot be locked shown but not pickable
   const model = spec ? String(spec).split('|')[0] : null;
   const allCars = m.all && model ? [...D.cars.values()].filter(c => c.model === model && carVisible(c)).sort((x, y) => (y.spec === spec) - (x.spec === spec) || (carLockable(y) - carLockable(x)) || (y.age ?? -1) - (x.age ?? -1)) : [];
-  const offCar = c => `<div class="pick opacity-60" aria-disabled="true"><span class="flex-1 min-w-0"><span class="code font-medium">${esc(c.vin)}</span> ${statusChip(CAR_STATUS, c.status)}${c.spec !== spec ? ' ' + chip('สเปกไม่ตรง', 'warn') : ''}
+  const offCar = c => `<div class="pick opacity-60" aria-disabled="true"><span class="flex-1 min-w-0"><span class="code font-medium">${esc(vinMask(c.vin))}</span> ${statusChip(CAR_STATUS, c.status)}${c.spec !== spec ? ' ' + chip('สเปกไม่ตรง', 'warn') : ''}
       <span class="block text-xs text-muted">${c.br} ${BR[c.br]?.name || ''} · ${esc(gradeShort(c.model, c.grade))} ${esc(c.color || '')} · อายุ ${c.age ?? '–'} วัน · ล็อกไม่ได้</span></span></div>`;
   const chk = lockChecks(m, D);
   const days = LOCK_DAYS_BY[m.type] || 15;
   const direct = m.type !== 'dealer' ? p.approve : (p.approveDealer); // manager locks any branch's car; approving others' requests stays own-branch
   const custTxt = x => (!isSales() || isMine(x.owner)) && x.cust ? ' · ' + x.cust : '';
   const pickCar = c => `<button class="pick text-left ${m.vin === c.vin ? 'on' : ''}" data-act="pick" data-vin="${esc(c.vin)}" aria-pressed="${m.vin === c.vin}">
-      <span class="flex-1 min-w-0"><span class="code font-medium">${esc(c.vin)}</span> ${rec.vin === c.vin ? chip('แนะนำ', 'good') : ''} ${spec && c.spec !== spec ? chip(`สเปกไม่ตรง: ${gradeShort(c.model, c.grade)} ${c.color || ''}`, 'warn') : ''} ${c.temps.length ? chip(`ล็อกชั่วคราว ${c.temps.length}`, 'warn') : ''} ${c.status === 'pending' ? chip('มีคำขอรออนุมัติ ขอคิวต่อ', 'warn') : ''} ${c.status === 'invoiced' || c.status === 'sold' ? chip(c.status === 'invoiced' ? 'ออกใบกำกับแล้ว ยังไม่ส่งมอบ' : 'แจ้งขายแล้ว ยังไม่ส่งมอบ', 'warn') : ''}
+      <span class="flex-1 min-w-0"><span class="code font-medium">${esc(vinMask(c.vin))}</span> ${rec.vin === c.vin ? chip('แนะนำ', 'good') : ''} ${spec && c.spec !== spec ? chip(`สเปกไม่ตรง: ${gradeShort(c.model, c.grade)} ${c.color || ''}`, 'warn') : ''} ${c.temps.length ? chip(`ล็อกชั่วคราว ${c.temps.length}`, 'warn') : ''} ${c.status === 'pending' ? chip('มีคำขอรออนุมัติ ขอคิวต่อ', 'warn') : ''} ${c.status === 'invoiced' || c.status === 'sold' ? chip(c.status === 'invoiced' ? 'ออกใบกำกับแล้ว ยังไม่ส่งมอบ' : 'แจ้งขายแล้ว ยังไม่ส่งมอบ', 'warn') : ''}
       <span class="block text-xs text-muted">${c.br} ${BR[c.br].name} · ${prodPlain(c)} · อายุ ${c.age ?? '–'} วัน ${c.ref ? '· Ref ' + esc(c.ref) : ''}</span></span></button>`;
   const pickQ = q => `<button class="pick text-left ${m.ref === q.ref && !m.vin ? 'on' : ''}" data-act="pick" data-ref="${esc(q.ref)}" aria-pressed="${m.ref === q.ref && !m.vin}">
       <span class="flex-1 min-w-0"><span class="code font-medium">Quota ${esc(q.ref)}</span> ${rec.ref === q.ref ? chip('แนะนำ', 'good') : ''} ${statusChip(QUOTA_STATUS, q.st)}

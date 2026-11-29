@@ -16,6 +16,7 @@ const ICON = {
   more: '<path d="M4 6h16v2H4V6zm0 5h16v2H4v-2zm0 5h16v2H4v-2z"/>'
 };
 const NAV = [
+  { id: 'avail', label: 'รถว่าง' },
   { id: 'comm', get label() { return isSales() ? 'ค่าคอมของฉัน' : 'อนุมัติค่าคอม'; } },
   { id: 'dash', label: 'ภาพรวม' }, { id: 'alerts', label: 'แจ้งเตือน' }, { id: 'inbox', get label() { return perms().approve ? 'รออนุมัติ' : 'คำขอของฉัน'; } }, { id: 'stock', label: 'สต็อก' }, { id: 'book', label: 'Booking' },
   { id: 'quota', label: 'Quota' }, { id: 'lock', label: 'ล็อกรถ' }, { id: 'sold', label: 'ส่งมอบ / แจ้งขาย' }, { id: 'flow', label: 'ขั้นตอนส่งมอบ' }, { id: 'receive', label: 'รับรถเข้า' },
@@ -38,13 +39,13 @@ function badgeCounts(D) {
   };
 }
 // each role sees only the pages it works with: sales do not receive cars or upload IDS files
-const navFor = () => NAV.filter(n => !(isSales() && (n.id === 'receive' || n.id === 'upload' || n.id === 'campup' || n.id === 'campdb' || n.id === 'datafix')) && !(n.id === 'admin' && !adminCan()) && !(n.id === 'comm' && !(isSales() || claimApprover())));
+const navFor = () => NAV.filter(n => !(isSales() && ['stock', 'quota', 'lock', 'sold'].includes(n.id)) && !(n.id === 'avail' && !isSales()) && !(isSales() && (n.id === 'receive' || n.id === 'upload' || n.id === 'campup' || n.id === 'campdb' || n.id === 'datafix')) && !(n.id === 'admin' && !adminCan()) && !(n.id === 'comm' && !(isSales() || claimApprover())));
 // the menu shows 6 groups (ตกลง 13/10 แบบ ค); pages of one group switch with the tabs at the top of the page
 // ปรับตามบทวิเคราะห์ 19/10 (ตัวอย่างใน artifact): งานวันนี้ / ใบจอง / รถ / รายงาน + เพิ่มเติม (เครื่องมือแอดมิน/ผู้จัดการ)
 const GROUPS = [
   { id: 'work', label: 'งานวันนี้', get views() { return perms().approve ? ['inbox', 'alerts'] : ['alerts', 'inbox']; }, icon: 'alerts' },
   { id: 'bookg', label: 'ใบจอง', views: ['book'], icon: 'book' },
-  { id: 'stockg', label: 'รถ', views: ['stock', 'quota', 'lock', 'sold', 'receive'], icon: 'stock' },
+  { id: 'stockg', get label() { return isSales() ? 'รถว่าง' : 'รถ'; }, views: ['stock', 'quota', 'lock', 'sold', 'receive', 'avail'], icon: 'stock' },
   { id: 'commg', get label() { return isSales() ? 'ค่าคอม' : 'อนุมัติค่าคอม'; }, views: ['comm'], icon: 'comm' },
   { id: 'dash', get label() { return isSales() || S.role.role === 'admin' ? 'สรุป' : 'รายงาน'; }, views: ['dash'] },
   { id: 'tools', label: 'เพิ่มเติม', views: ['datafix', 'upload', 'campup', 'campdb', 'admin'], icon: 'upload' }
@@ -52,7 +53,7 @@ const GROUPS = [
 const groupsFor = () => { const ok = new Set(navFor().map(n => n.id)); return GROUPS.map(g => ({ ...g, views: g.views.filter(v => ok.has(v)) })).filter(g => g.views.length); };
 const groupOf = v => GROUPS.find(g => g.views.includes(v)) || GROUPS[0];
 const groupEntry = g => (S.lastIn && g.views.includes(S.lastIn[g.id])) ? S.lastIn[g.id] : g.views[0];
-const GROUP_TAB = { dash: 'ภาพรวม', alerts: 'งานของฉัน', get inbox() { return perms().approve ? 'รอฉันอนุมัติ' : 'คำขอของฉัน (ติดตาม)'; }, stock: 'สต็อก', quota: 'Quota', lock: 'ล็อก', sold: 'ส่งมอบ/แจ้งขาย', book: 'ใบจอง', flow: 'ตามขั้นตอนส่งมอบ', receive: 'รับรถ', upload: 'อัปเดตข้อมูล IDS', campup: 'อัปเดตรายงานแคมเปญ', campdb: 'ตารางแคมเปญ', campsum: 'รายงานสรุปแคมเปญ', datafix: 'ข้อมูลผิด/ขาด/ต้องจับคู่', admin: 'หลังบ้าน', comm: 'ค่าคอม' };
+const GROUP_TAB = { dash: 'ภาพรวม', alerts: 'งานของฉัน', get inbox() { return perms().approve ? 'รอฉันอนุมัติ' : 'คำขอของฉัน (ติดตาม)'; }, stock: 'สต็อก', quota: 'Quota', lock: 'ล็อก', sold: 'ส่งมอบ/แจ้งขาย', book: 'ใบจอง', flow: 'ตามขั้นตอนส่งมอบ', receive: 'รับรถ', upload: 'อัปเดตข้อมูล IDS', campup: 'อัปเดตรายงานแคมเปญ', campdb: 'ตารางแคมเปญ', campsum: 'รายงานสรุปแคมเปญ', datafix: 'ข้อมูลผิด/ขาด/ต้องจับคู่', admin: 'หลังบ้าน', comm: 'ค่าคอม', avail: 'รถว่าง' };
 function groupTabs(badges) {
   const g = groupsFor().find(x => x.views.includes(S.view));
   if (!g || g.views.length < 2) return '';
@@ -176,10 +177,12 @@ function renderNow() {
   if (!S.startSet) { S.startSet = true; if (!location.hash || location.hash === '#dash') S.view = startView(); }
   // ขั้นตอนส่งมอบ is now a view of the booking page (ใบจอง + ขั้นตอนส่งมอบ ใช้ใบจองเดียวกัน)
   if (S.view === 'flow') { S.view = 'book'; S.sub.book = 'steps'; }
+  // 30/11: sales open รถว่าง (counts only) in place of the car pages
+  if (isSales() && ['stock', 'quota', 'lock', 'sold', 'receive'].includes(S.view)) S.view = 'avail';
   if (!navFor().some(n => n.id === S.view)) S.view = 'dash';
   renderChrome(D);
   if (typeof ltSweep === 'function') ltSweep(D);   // typed locks: clear ended ones / write ones not in the sheet yet (managers, real web)
-  const V = { dash: viewDash, alerts: viewAlerts, inbox: viewInbox, stock: viewStock, book: viewBook, quota: viewQuota, lock: viewLock, sold: viewSold, flow: viewFlow, receive: viewReceive, upload: viewUpload, campup: viewCampUp, campdb: viewCampDb, campsum: viewCampSum, admin: viewAdmin, datafix: viewDatafix, comm: viewComm }[S.view] || viewDash;
+  const V = { dash: viewDash, alerts: viewAlerts, inbox: viewInbox, stock: viewStock, book: viewBook, quota: viewQuota, lock: viewLock, sold: viewSold, flow: viewFlow, receive: viewReceive, upload: viewUpload, campup: viewCampUp, campdb: viewCampDb, campsum: viewCampSum, admin: viewAdmin, datafix: viewDatafix, comm: viewComm, avail: viewAvail }[S.view] || viewDash;
   const ae = document.activeElement, main = $('#main');
   const fid = ae && ae.id && main.contains(ae) && /INPUT|SELECT|TEXTAREA/.test(ae.tagName) ? ae.id : null;
   let caret = null; try { caret = fid && typeof ae.selectionStart === 'number' ? ae.selectionStart : null; } catch (e) { caret = null; }
