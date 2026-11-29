@@ -38,7 +38,6 @@ function tgtModal(m) {
     <div class="field"><label for="tg-m">เดือน</label><input id="tg-m" type="month" value="${esc(m.m)}" data-tgt-month></div>
     <button class="btn btn-ghost btn-sm" data-act="tgt-xlsx-down">ดาวน์โหลดแบบฟอร์ม Excel</button>
     <label class="btn btn-ghost btn-sm relative">อัปโหลด Excel<input type="file" accept=".xlsx,.xls,.csv" data-tgt-xlsx class="absolute w-px h-px opacity-0"></label>
-    <label class="btn btn-ghost btn-sm relative">${ai.busy ? '<span class="spin"></span> AI กำลังอ่านรูป…' : 'อัปโหลดรูปตารางเป้า (AI อ่าน)'}<input type="file" accept="image/*" data-tgt-img class="absolute w-px h-px opacity-0" ${ai.busy ? 'disabled' : ''}></label>
   </div>
   ${m.bulk ? tgtBulkBox(m.bulk) : ''}
   ${m.note ? `<div class="p-3 rounded-lg text-sm mb-3" style="background:var(--surface-2)">${m.note}</div>` : ''}

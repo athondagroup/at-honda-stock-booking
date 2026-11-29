@@ -993,9 +993,12 @@ const AI_ERR = {
   refused: 'AI ไม่อ่านรูปนี้ ลองรูปอื่นหรือกรอกเอง',
   session_expired: 'ต้องเข้าสู่ระบบ claude.ai ใหม่'
 };
+// ตกลง 29/11: ปิดการอ่านรูปด้วย AI ทุกช่องทาง ทุกช่องคีย์เอง
+AI_ERR.off = 'ปิดการอ่านด้วย AI แล้ว กรอกข้อมูลเอง';
 const aiMsg = e => AI_ERR[e && e.code] || 'AI อ่านไม่สำเร็จ ลองอีกครั้งหรือกรอกเอง';
 async function aiRead(prompt, images, signal) {
-  const sample = S.cap.sample;
+  throw { code: 'off' };
+  const sample = S.cap.sample; // eslint-disable-line no-unreachable
   if (!sample || !S.cap.images) throw { code: sample ? 'images_unavailable' : 'unavailable' };
   return sample.json(prompt, { images, signal, modelTier: 'default', cache: false });
 }

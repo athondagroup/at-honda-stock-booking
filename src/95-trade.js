@@ -11,12 +11,12 @@ function bookTradeFields(d) {
       <div class="field"><label for="b-tb">ยี่ห้อ</label><input id="b-tb" data-draft="booking.t_brand" value="${esc(d.t_brand || '')}" placeholder="เช่น Toyota" autocomplete="off"></div>
       <div class="field"><label for="b-tm">รุ่น</label><input id="b-tm" data-draft="booking.t_model" value="${esc(d.t_model || '')}" placeholder="เช่น Vios" autocomplete="off"></div>
       <div class="field"><label for="b-ty">ปี</label><input id="b-ty" type="number" min="1980" max="2030" inputmode="numeric" data-draft="booking.t_year" value="${esc(d.t_year || '')}"></div>
-      <div class="field"><label for="b-tp">ราคาประเมิน (ถ้ามี)</label><input id="b-tp" type="number" min="0" step="1000" inputmode="numeric" data-draft="booking.t_price" value="${esc(d.t_price || '')}"><span class="text-xs text-muted">ราคาที่เต็นท์ตีจริง</span></div></div>` : ''}</div>`;
+      <div class="field"><label for="b-tp">ราคาประเมิน (ถ้ามี)</label><input id="b-tp" type="number" min="0" step="1000" inputmode="numeric" data-draft="booking.t_price" value="${esc(d.t_price || '')}"><span class="text-xs text-muted">ราคาที่เต็นท์ตีจริง</span></div>${d.t_sale ? `<div class="field"><label for="b-tsl">ราคาขาย (จากใบเสนอราคา)</label><input id="b-tsl" type="number" min="0" step="1000" inputmode="numeric" data-draft="booking.t_sale" value="${esc(d.t_sale || '')}"></div>` : ''}</div>` : ''}</div>`;
 }
 function bookTradeRec(d) {
   if (d.trade === 'no') return { has: false };
   if (d.trade !== 'yes') return null;
-  return { has: true, brand: String(d.t_brand || '').trim(), model: String(d.t_model || '').trim(), year: parseInt(d.t_year, 10) || null, price: num(d.t_price) || null };
+  return { has: true, brand: String(d.t_brand || '').trim(), model: String(d.t_model || '').trim(), year: parseInt(d.t_year, 10) || null, price: num(d.t_price) || null, ...(num(d.t_sale) > 0 ? { sale_price: num(d.t_sale) } : {}) };
 }
 // the old car is keyed in ONE place (10/11): complete = nothing more to key at delivery (the delivery step only shows it);
 // while the delivery step asks for it, the booking's own "รถเก่าเทิร์น" box steps aside

@@ -254,7 +254,7 @@ function termsCtxAt(a, D) {
 }
 // ---- the booking form: the same fields, price from the price list and the discount from the booking's own field
 function bookTermsCtx(d) { return { model: d.model, grade: d.grade, color: d.color, cash: d.purchase === 'ซื้อสด', bookDate: d.booking_date || todayISO(), inv: null, adv: false }; }
-function bookTermsPrice(d) { const p = d.model && d.grade && d.color ? priceOf(d.model, d.grade, d.color, bookYear(d.model)) : null; return p && p.exact ? { price: p.price, paint: p.extra > 0 && p.extra < p.price ? p.extra : 0 } : null; }
+function bookTermsPrice(d) { const p = d.model && d.grade && d.color ? bookPriceOf(d) : null; return p && p.exact ? { price: p.price, paint: p.extra > 0 && p.extra < p.price ? p.extra : 0 } : null; }
 function bookTermsBox(d) {
   if (!d.model || !d.grade || !d.color) return `<fieldset class="p-4 rounded-lg border border-line"><legend class="font-head font-semibold px-1">เงื่อนไขการขาย</legend><p class="text-sm text-muted">เลือกรุ่น เกรด สี ก่อน แล้วจะเลือกดาวน์ ผ่อน แคมเปญ และ Margin ได้</p></fieldset>`;
   d.deal = d.deal || {};
@@ -317,7 +317,7 @@ function campAdminBox(f, o, v, sel, opts) {
   const seg = (k, label) => `<button type="button" class="btn btn-sm ${mode === k ? 'btn-dark' : 'btn-ghost'}" data-act="camp-mode" data-mode="${k}">${label}</button>`;
   const cur = opts.find(y => y.value === o.campaign_id), cm = S.modal && S.modal.campMatch;
   const upload = mode !== 'upload' ? '' : `<div class="mt-2 p-3 rounded-lg border border-line" style="background:var(--surface)">
-      <label class="btn btn-ghost btn-sm relative">${cm && cm.busy ? '<span class="spin"></span> กำลังอ่านไฟล์…' : 'เลือกไฟล์แคมเปญ (รูป / Excel / CSV)'}<input type="file" accept="image/*,.xlsx,.xls,.csv" data-camp-up class="absolute w-px h-px opacity-0"></label>
+      <label class="btn btn-ghost btn-sm relative">${cm && cm.busy ? '<span class="spin"></span> กำลังอ่านไฟล์…' : 'เลือกไฟล์แคมเปญ (Excel / CSV)'}<input type="file" accept=".xlsx,.xls,.csv" data-camp-up class="absolute w-px h-px opacity-0"></label>
       ${cm && !cm.busy ? `<div class="text-sm mt-2">ไฟล์ <b>${esc(cm.file)}</b> · ${cm.found.length ? 'ระบบเทียบกับแคมเปญของเดือนนี้ พบที่น่าจะตรง ให้เลือกยืนยัน:' : esc(cm.note || 'ไม่พบแคมเปญที่ตรง เลือกเองจากรายการได้')}</div>
         <div class="flex flex-col gap-2 mt-2">${cm.found.map(h => `<div class="p-2 rounded-lg border border-line flex flex-wrap items-center gap-2"><div class="flex-1 min-w-[200px] text-sm"><b>${esc(campFull(h.opt))}</b><div class="text-xs text-muted">${esc(h.why)}</div></div>${chip(h.pct + '% ตรง', h.pct >= 80 ? 'good' : 'warn')}<button type="button" class="btn btn-dark btn-sm" data-act="camp-use" data-cid="${esc(h.opt.value)}">ใช้ตัวนี้</button></div>`).join('')}</div>` : '<div class="text-xs text-muted mt-2">ระบบอ่านชื่อ ดอกเบี้ย และค่าช่วยเหลือในไฟล์ แล้วเทียบกับรายการแคมเปญ ตรวจก่อนกดใช้ ไม่เก็บไฟล์ในใบจอง</div>'}
     </div>`;
