@@ -74,7 +74,7 @@ function viewCampDb(D) {
     <div class="field"><label for="cdb-m">เดือนแคมเปญ</label><select id="cdb-m" data-cdb-month>${ms.map(m => `<option value="${esc(m)}" ${m === M ? 'selected' : ''}>${esc(fmtM(m))}</option>`).join('') || '<option value="">–</option>'}</select></div>
     ${can ? `<button class="btn btn-dark btn-sm" data-act="cdb-add" data-k="${k}" data-m="${esc(M)}">+ เพิ่ม${k === 'camp' ? 'ทางเลือก' : 'รุ่น'}</button>
     <button class="btn btn-ghost btn-sm" data-act="cdb-copy" ${M ? '' : 'disabled'}>คัดลอกเดือนนี้ไปเดือนใหม่</button>
-    ${k === 'camp' ? `<label class="btn btn-ghost btn-sm relative cursor-pointer">อัปโหลดเอกสารแคมเปญ<input type="file" accept="image/*,.xlsx,.xls,.csv,.txt" data-cdb-file class="absolute inset-0 opacity-0 cursor-pointer"></label>` : ''}
+    ${k === 'camp' ? `<label class="btn btn-ghost btn-sm relative cursor-pointer">อัปโหลดเอกสารแคมเปญ<input type="file" accept=".xlsx,.xls,.csv,.txt" data-cdb-file class="absolute inset-0 opacity-0 cursor-pointer"></label>` : ''}
     <span class="ml-auto flex flex-wrap gap-2"><button class="btn btn-ghost btn-sm" data-act="cdb-pull" ${B.busy ? 'disabled' : ''}>ดึงจากชีต</button>
     <button class="btn btn-red btn-sm" data-act="cdb-push" ${B.busy || !dirty ? 'disabled' : ''}>ส่งขึ้นชีต${dirty ? ` (${dirty})` : ''}</button></span>` : ''}</div>
     ${B.busy ? `<p class="text-sm mt-2" role="status"><span class="spin"></span> ${esc(B.busy)}</p>` : ''}${B.err ? `<p class="text-sm mt-2" style="color:var(--bad)">${esc(B.err)}</p>` : ''}${B.done ? `<p class="text-sm mt-2" style="color:var(--good)">${esc(B.done)}</p>` : ''}

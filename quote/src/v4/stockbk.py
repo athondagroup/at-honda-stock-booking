@@ -199,3 +199,64 @@ rep("<BookingFormModal initialData={{ customerName: customerName || '', customer
 rep("                fnPct: '',\n                selectedTerm: '48',", "                fnPct: initialData.fnPct || '',\n                selectedTerm: '48',")
 rep("""placeholder="เช่น 8" />""", """placeholder="8" />
                                                 <p className="text-[11px] text-gray-400 mt-1 leading-snug">มาตรฐาน 8% · Double Smile 8% (CR-V / Accord / STEP WGN 6%) · บวกดอกเบี้ยเพิ่ม % สูงขึ้นตามตาราง HLTC</p>""")
+
+# 9. booking form (29/11): แหล่งที่มาของการจอง (รายการเดียวกับเว็บ AT stock) · Lead ID เมื่อเลือก Lead Bot · รถเก่าเทิร์น → ร่างใบจอง AT stock
+rep("                fnPct: initialData.fnPct || '',\n                selectedTerm: '48',",
+    "                fnPct: initialData.fnPct || '',\n                source: '',\n                leadId: '',\n                trade: 'no',\n                tBrand: '',\n                tModel: '',\n                tYear: '',\n                tPrice: '',\n                tSale: '',\n                selectedTerm: '48',")
+_a = "                            <div>\n                                <label className=\"block text-sm font-bold text-gray-700 mb-1\">หมายเหตุเพิ่มเติม</label>"
+assert s.count(_a) == 1, 'remark anchor'
+s = s.replace(_a, """                            <div className="flex flex-col gap-3 pt-3 border-t border-gray-100">
+                                <div>
+                                    <label className="block text-sm font-bold text-gray-700 mb-1">แหล่งที่มาของการจอง</label>
+                                    <select value={form.source} onChange={e => setForm({...form, source: e.target.value})} className="input-modern w-full p-2 rounded-lg text-sm">
+                                        <option value="">-- เลือกแหล่งที่มา --</option>
+                                        {AT_SOURCES.map(x => <option key={x} value={x}>{x}</option>)}
+                                    </select>
+                                </div>
+                                {/Lead Bot/.test(form.source) && (
+                                    <div>
+                                        <label className="block text-sm font-bold text-gray-700 mb-1">Lead ID จาก BOT</label>
+                                        <input type="text" value={form.leadId} onChange={e => setForm({...form, leadId: e.target.value})} className="input-modern w-full p-2 rounded-lg text-sm" placeholder="Lead ID ที่ได้จาก Telegram" />
+                                    </div>
+                                )}
+                                <div>
+                                    <label className="block text-sm font-bold text-gray-700 mb-1">รถเก่าเทิร์น</label>
+                                    <div className="flex bg-gray-100 p-1 rounded-lg">
+                                        <button type="button" onClick={() => setForm({...form, trade: 'no'})} className={`flex-1 py-1.5 rounded-md text-sm font-bold transition ${form.trade !== 'yes' ? 'bg-white shadow text-gray-900' : 'text-gray-500'}`}>ไม่มี</button>
+                                        <button type="button" onClick={() => setForm({...form, trade: 'yes'})} className={`flex-1 py-1.5 rounded-md text-sm font-bold transition ${form.trade === 'yes' ? 'bg-white shadow text-gray-900' : 'text-gray-500'}`}>มี</button>
+                                    </div>
+                                    {form.trade === 'yes' && (
+                                        <div className="grid grid-cols-2 gap-2 mt-2">
+                                            <label className="block text-[11px] text-gray-500">ยี่ห้อ<input type="text" value={form.tBrand} onChange={e => setForm({...form, tBrand: e.target.value})} className="input-modern w-full p-2 mt-0.5 rounded-lg text-sm" placeholder="ยี่ห้อ เช่น Toyota" /></label>
+                                            <label className="block text-[11px] text-gray-500">รุ่น<input type="text" value={form.tModel} onChange={e => setForm({...form, tModel: e.target.value})} className="input-modern w-full p-2 mt-0.5 rounded-lg text-sm" placeholder="รุ่น เช่น Vios" /></label>
+                                            <label className="block text-[11px] text-gray-500">ปี<input type="number" inputMode="numeric" value={form.tYear} onChange={e => setForm({...form, tYear: e.target.value})} className="input-modern w-full p-2 mt-0.5 rounded-lg text-sm" placeholder="ปี (ค.ศ.) เช่น 2019" /></label>
+                                            <span></span>
+                                            <label className="block text-[11px] text-gray-500">ราคาประเมิน<input type="number" inputMode="numeric" min="0" value={form.tPrice} onChange={e => setForm({...form, tPrice: e.target.value})} className="input-modern w-full p-2 mt-0.5 rounded-lg text-sm" placeholder="ราคาประเมิน" /></label>
+                                            <label className="block text-[11px] text-gray-500">ราคาขาย<input type="number" inputMode="numeric" min="0" value={form.tSale} onChange={e => setForm({...form, tSale: e.target.value})} className="input-modern w-full p-2 mt-0.5 rounded-lg text-sm" placeholder="ราคาขาย" /></label>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+""" + _a)
+rep("        const AT_AVAIL = { specs: null, at: '' };",
+    "        const AT_AVAIL = { specs: null, at: '' };\n        const AT_SOURCES = ['Walk-in', 'Call', 'ลูกค้าแนะนำ', 'Online – เซลล์หาเอง', 'Lead Bot — รับเคสผ่าน Telegram', 'ลูกค้าเก่า', 'Service', 'Honda SPEAR'];")
+rep("                    foc_total: Math.round(totalGiftValue) || 0,\n",
+    """                    foc_total: Math.round(totalGiftValue) || 0,
+                    source: b.source || '', lead_id: /Lead Bot/.test(b.source || '') ? String(b.leadId || '').trim() : '',
+                    trade: b.trade === 'yes' ? 'yes' : 'no',
+                    ...(b.trade === 'yes' ? { t_brand: String(b.tBrand || '').trim(), t_model: String(b.tModel || '').trim(), t_year: b.tYear || '', t_price: Number(b.tPrice) || '', t_sale: Number(b.tSale) || '' } : {}),
+""")
+
+# 10. ของแถมจากรายการ FOC (29/11): ป้าย Honda / Sub ตามร้าน · พิมพ์เองได้แต่เตือน "ไม่มีในรายการ FOC · ใส่ทุนเอง" · รหัส ร้าน ไปใบสั่งแต่งรถ
+rep("        const atStdGifts = () => AT_GIFT_QUICK.filter(g => g.std);",
+    """        const atStdGifts = () => AT_GIFT_QUICK.filter(g => g.std);
+        const focTag = (x) => x ? (/honda/i.test(x.vendor || '') ? 'honda' : 'sub') : 'none';
+        const FocChip = ({ t }) => t === 'honda' ? <span className="shrink-0 px-1.5 rounded-full text-[10px] font-bold bg-red-50 text-red-700">Honda</span>
+            : t === 'sub' ? <span className="shrink-0 px-1.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-700">Sub</span> : null;""")
+rep('<span className="block text-[10px] text-gray-400">{[x.model, x.cat, x.part, x.vendor, x.note]',
+    '<span className="block mt-0.5"><FocChip t={focTag(x)} /></span><span className="block text-[10px] text-gray-400">{[x.model, x.cat, x.part, x.vendor, x.note]')
+rep('className="hide-in-image no-print flex items-center gap-1 shrink-0">',
+    '''className="hide-in-image no-print flex items-center gap-1 shrink-0">
+                                                                {!giftAutoKind(r.name) && !atStdGifts().some(t => t.l === r.name.trim()) && (() => { const h = findFocCost(r.name, selectedModelKey); return h ? <span className="inline-flex items-center gap-1 text-[10px] text-gray-400 max-w-[9rem] truncate" title={[h.part, h.vendor].filter(Boolean).join(' · ')}><FocChip t={focTag(h)} /><span className="hidden sm:inline truncate">{h.part || ''}</span></span> : r.name.trim() ? <span className={`text-[10px] font-bold leading-tight text-right ${String(r.cost ?? '').trim() === '' ? 'text-amber-600' : 'text-gray-400'}`} title="ไม่มีในรายการ FOC ของรุ่นนี้ · ใส่ทุนเอง">ไม่มีใน FOC<br />ใส่ทุนเอง</span> : null; })()}''')
+rep(".map(x => ({ name: x.g, cost: x.v })),",
+    ".map(x => { const h = findFocCost(x.g, selectedModelKey); return { name: x.g, cost: x.v, ...(h ? { part: h.part || '', vendor: h.vendor || '', cat: h.cat || '', sale: Number(h.sale) || 0 } : { nofoc: true }) }; }),")
