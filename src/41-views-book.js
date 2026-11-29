@@ -27,7 +27,8 @@ function matchChip(a) {
 function viewSold(D) {
   return `${pageHead('ส่งมอบ / แจ้งขาย', 'รถที่ออกใบกำกับภาษีแล้วหรือส่งมอบแล้ว', '')}${brSeg()}${soldList(D)}`;
 }
-function viewBook(D) {
+function viewBook(D) { return typeof withOwnBr === 'function' ? withOwnBr(() => viewBookIn(D)) : viewBookIn(D); }
+function viewBookIn(D) {
   const p = perms();
   if (S.sub.book === 'ids' || S.sub.book === 'at' || S.sub.book === 'sold') S.sub.book = 'list';
   if (S.sub.book === 'new' && !p.book) S.sub.book = 'list';
@@ -36,9 +37,9 @@ function viewBook(D) {
   const active = bookRows(D).filter(r => rowState(r, D, 'active')).length;
   return `
   ${pageHead('Booking', 'ใบจอง AT Honda กับ Booking IDS อยู่ในรายการเดียว ระบบจับคู่ด้วยชื่อลูกค้า รุ่น และวันที่ เจ้าของเคสตามฟอร์ม AT Honda รุ่น เกรด สี ตาม IDS',
-    (sub === 'new' ? '' : `<div class="flex flex-wrap gap-2">${p.book ? `<button class="btn btn-red" ${typeof qNav === 'function' && qNav() ? 'data-act="bk-pick"' : 'data-act="sub" data-key="book" data-sub="new"'}>+ ใบจอง AT Honda</button>` : ''}</div>`))}
+    (sub === 'new' ? '' : `<div class="flex flex-wrap gap-2">${p.book ? `<button class="btn btn-red" ${typeof qOk === 'function' && qOk() ? 'data-act="bk-pick"' : 'data-act="sub" data-key="book" data-sub="new"'}>+ ใบจอง AT Honda</button>` : ''}${typeof qBookBtn === 'function' ? qBookBtn() : ''}</div>`))}
   ${tabs('book', [['list', 'ใบจอง', String(active)], ['queue', 'คิวรอรถ'], ['summary', 'สรุปจอง'], ['steps', 'ตามขั้นตอนส่งมอบ'], ['cancels', 'ประวัติยกเลิก'], ...(p.book ? [['new', '+ ใบจองใหม่']] : [])])}
-  ${sub === 'new' ? '' : brSeg()}${sub === 'list' && typeof idsVinFillBar === 'function' ? idsVinFillBar(D) : ''}${body}`;
+  ${sub === 'new' || (typeof bookOwnBr === 'function' && bookOwnBr()) ? '' : brSeg()}${sub === 'list' && typeof idsVinFillBar === 'function' ? idsVinFillBar(D) : ''}${body}`;
 }
 // every AT form (with its IDS booking when paired) plus IDS bookings that have no form
 function bookRows(D) {

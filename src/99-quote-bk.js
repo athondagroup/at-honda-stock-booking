@@ -117,7 +117,17 @@ function qbkTick() {
 }
 setInterval(qbkTick, 1500);
 // the quotation page is for sales, managers and the executive: branch admins (แอดมิน) don't see it (ขอ 29/11)
-function qNav() { return !!window.__WEB && S.role.role !== 'admin'; }
+function qOk() { return !!window.__WEB && S.role.role !== 'admin'; }
+// sales get the bottom-bar link; managers and the executive get a button on the booking page instead (ขอ 29/11)
+function qNav() { return qOk() && S.role.role === 'sales'; }
+function qBookBtn() { return qOk() && S.role.role !== 'sales' ? '<a class="btn btn-ghost" href="quote/">ใบเสนอราคา</a>' : ''; }
+// sales and the branch admin see their own branch on the booking page, with no branch picker (ขอ 29/11)
+function bookOwnBr() { const r = S.role.role; return r === 'admin' ? (S.role.branch || null) : r === 'sales' ? (salesBranch(S.role.sales) || null) : null; }
+function withOwnBr(fn) {
+  const own = bookOwnBr(); if (!own) return fn();
+  const pb = S.br, ps = S.brScope; S.br = own; S.brScope = [own];
+  try { return fn(); } finally { S.br = pb; S.brScope = ps; }
+}
 // ---- "+ ใบจอง AT Honda" on the web: start from the quotation page (recommended, ขอ 29/11) or the old form (keyed by hand, no AI)
 function qbkPickModal(m) {
   const v = m.v || 'quote', o = (id, t, d, tag) => `<label class="flex gap-3 items-start p-3 rounded-lg border cursor-pointer" style="border-color:${v === id ? 'var(--red)' : 'var(--line)'};${v === id ? 'box-shadow:0 0 0 3px var(--red-soft, #fbe7e7)' : ''}">

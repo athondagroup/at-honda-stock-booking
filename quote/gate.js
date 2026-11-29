@@ -164,7 +164,7 @@
             id,
             async set(body) { if (col === 'ref' && id !== 'gifts') throw Object.assign(new Error('read only'), { code: 'not_granted' }); const { error } = await sb.from('docs').upsert({ col, id, data: JSON.parse(JSON.stringify(body)) }); if (error) throw err(error); },
             async update(body) { const cur = await this.get(); await this.set({ ...(cur.data() || {}), ...body }); },
-            async delete() { const { error } = await sb.from('docs').delete().eq('col', col).eq('id', id); if (error) throw err(error); },
+            async delete() { const { data, error } = await sb.from('docs').delete().eq('col', col).eq('id', id).select('id'); if (error) throw err(error); if (!data || !data.length) throw err({ message: 'ไม่มีสิทธิ์ลบรายการนี้' }, 'not_granted'); },
             async get() { const { data, error } = await sb.from('docs').select('data').eq('col', col).eq('id', id).maybeSingle(); if (error) throw err(error); return snapOf(id, data ? data.data : undefined); },
             onSnapshot(cb, onErr) { return listen(col, map => cb(snapOf(id, map.get(id))), onErr); }
           };

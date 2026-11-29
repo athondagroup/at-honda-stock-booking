@@ -99,7 +99,7 @@ function bkEntered(r) { const a = r.a; return (a && (a.rec.created_at || a.rec.i
 // the filters in use, each with its own ✕, and one "clear all"
 function bkFilterBar(f, st, q) {
   const on = [];
-  if (S.br) on.push([`สาขา ${S.br}`, 'br']);
+  if (S.br && !(S.view === 'book' && typeof bookOwnBr === 'function' && bookOwnBr())) on.push([`สาขา ${S.br}`, 'br']);
   if (f.aq) on.push([`ค้นหา "${f.aq}"`, 'aq']);
   if (st && st !== 'active') on.push([(BOOK_FILTERS.find(x => x[0] === st) || [, st])[1], 'aState']);
   if (f.qModel) on.push([f.qModel, 'qModel']);

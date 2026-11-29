@@ -14,7 +14,7 @@ function exportModal(m, D) {
     <div class="seg" role="group" aria-label="รูปแบบ"><button data-act="export-fmt" data-v="xlsx" aria-pressed="${m.fmt === 'xlsx'}">Excel (.xlsx)</button><button data-act="export-fmt" data-v="sum" aria-pressed="${m.fmt === 'sum'}">สรุป 1 หน้า (PDF / รูป)</button></div>
     ${m.fmt === 'xlsx' ? `<fieldset class="flex flex-col gap-2"><legend class="text-sm font-medium mb-1">ชีตที่ต้องการ</legend>${exportSheets().map(([k, t]) => ck(k, t)).join('')}</fieldset>` : '<p class="text-sm text-muted">สรุปรถว่าง/ทั้งหมดตามสเปกและสาขา ใบจองรอรถ และ Quota ที่ยังว่าง ใช้ส่งไลน์หรือรายงานผู้บริหาร</p>'}
     <div class="grid sm:grid-cols-3 gap-3">
-      <div class="field"><label for="ex-br">สาขา</label><select id="ex-br" data-modal="br"><option value="">ทุกสาขา</option>${BRS.map(b => `<option value="${b}" ${m.br === b ? 'selected' : ''}>${b} ${BR[b].name}</option>`).join('')}</select></div>
+      <div class="field"><label for="ex-br">สาขา</label><select id="ex-br" data-modal="br" ${m.brLock ? 'disabled' : ''}><option value="">ทุกสาขา</option>${BRS.map(b => `<option value="${b}" ${m.br === b ? 'selected' : ''}>${b} ${BR[b].name}</option>`).join('')}</select></div>
       <div class="field"><label for="ex-md">รุ่น</label><select id="ex-md" data-modal="model"><option value="">ทุกรุ่น</option>${models.map(x => `<option ${m.model === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
       ${m.fmt === 'xlsx' ? `<div class="field"><label for="ex-cs">สถานะรถ (Stock)</label><select id="ex-cs" data-modal="carSt"><option value="">ทุกสถานะ</option>${Object.entries(CAR_STATUS).map(([k, v]) => `<option value="${k}" ${m.carSt === k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select></div>
       <div class="field"><label for="ex-bs">ใบจอง (Booking)</label><select id="ex-bs" data-modal="bookSt">${BOOK_FILTERS.map(([k, t]) => `<option value="${k}" ${m.bookSt === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
@@ -227,10 +227,11 @@ function viewInboxMgr(D) {
 Object.assign(ACTIONS, {
   'export-open'() {
     const v = S.view, sheets = { stock: v === 'stock', book: v === 'book', quota: v === 'quota', lock: v === 'lock', spec: v === 'stock' };
-    S.modal = { kind: 'export', fmt: 'xlsx', sheets, br: S.br || '', model: '', carSt: '', bookSt: S.filters.aState || 'active', from: '', to: '' }; render();
+    const own = v === 'book' && typeof bookOwnBr === 'function' ? bookOwnBr() : null;
+    S.modal = { kind: 'export', fmt: 'xlsx', sheets, br: own || S.br || '', brLock: !!own, model: '', carSt: '', bookSt: S.filters.aState || 'active', from: '', to: '' }; render();
   },
   'export-fmt'(el) { S.modal.fmt = el.dataset.v; render(); },
-  async 'export-go'() { const m = S.modal; m.busy = true; render(); try { await exportXlsx(m); } finally { if (S.modal === m) { m.busy = false; render(); } } },
+  async 'export-go'() { const m = S.modal; if (m.brLock) m.br = bookOwnBr() || m.br; m.busy = true; render(); try { await exportXlsx(m); } finally { if (S.modal === m) { m.busy = false; render(); } } },
   'export-sum'() { exportSummary(S.modal); },
   async 'recvdup-attach'() {
     const m = S.modal, id = m.dups[0], cur = S.receipts.get(id);
