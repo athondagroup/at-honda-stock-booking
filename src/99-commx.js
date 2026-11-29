@@ -6,6 +6,8 @@
 function commGaps(a, D) {
   if (!a || a.cancelled || a.demo) return [];
   const d = a.rec.deal || {}, fl = a.rec.flow || {}, g = [];
+  if (!atVin(a)) g.push('ยังไม่ match เลขตัวถัง');
+  if (!payFullDate(a)) { const cmo = claimMonthOf(a, D); if (!(cmo && cmo.m < claimFrom())) g.push('ลูกค้ายังชำระไม่ครบ'); }
   if (!d.at) g.push('เงื่อนไขการขาย');
   else { if (!d.at_step) g.push('ช่อง STEP'); if (!d.reg_by) g.push('ผู้จ่ายค่าจดทะเบียน'); }
   if (!(fl.po && fl.po.at)) g.push(fl.po_skip ? 'ใบสั่งแต่ง (ข้ามไว้) จึงยังคิดเหลือ/เกินไม่ได้' : 'ใบสั่งแต่ง จึงยังคิดเหลือ/เกินไม่ได้');

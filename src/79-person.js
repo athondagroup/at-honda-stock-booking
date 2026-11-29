@@ -14,8 +14,9 @@ function pmEvents(a, D) {
   // invoices by invoice month; the commission claim (เบิกค่าคอม) in the month a manager set (11/11), else the invoice month
   // no invoice in IDS yet but the customer has the car: the commission can be claimed from the booking (a month set by a manager, 11/11)
   const v = atVin(a), i = v && D.invByVin.get(v), id = i && !i.company ? i.idate || i.ddate : null;
-  if (id) { ev.push(['inv', id]); ev.push(['cm', id, a.rec.comm_month || null]); }
-  else if (a.rec.comm_month) ev.push(['cm', (a.flow && a.flow.deliveredDate) || a.rec.comm_month + '-01', a.rec.comm_month]);
+  if (id) ev.push(['inv', id]);
+  // 29/11: from round 11/2026 the claim month is the month the customer finished paying (claimMonthOf, 99-claim.js)
+  const cmo = claimMonthOf(a, D); if (cmo) ev.push(['cm', cmo.d, cmo.m]);
   const t = tradeOf(a); if (t) { const d = tradeDate(a, D); if (d) ev.push(['tr', d]); }
   return ev;
 }
@@ -213,6 +214,9 @@ function commBase(a, D) {
   return { d: id || (a.flow && a.flow.deliveredDate) || null, inv: !!id };
 }
 function commCell(a, D) {
+  const cmo = claimMonthOf(a, D), pf = payFullDate(a);
+  if (cmo && cmo.pay) return `<span title="นับตามเดือนที่ลูกค้าชำระครบ">รอบ ${esc(fmtM(cmo.m))} <span class="text-xs text-muted">(ชำระครบ ${fmtD(pf)})</span></span>`;
+  if (!cmo && !pf && (soldInv(a, D) || (a.flow && a.flow.deliveredDate))) return '<span class="text-xs" style="color:var(--warn)">ลูกค้ายังชำระไม่ครบ</span>';
   const b = commBase(a, D), im = (b.d || D.today).slice(0, 7), cm = a.rec.comm_month || '', dflt = b.inv ? im : '';
   const lab = k => esc(fmtM(k));
   if (!perms().approve || !perms().write) return cm ? `<span style="color:${cm !== dflt ? 'var(--warn)' : 'inherit'}">${lab(cm)}</span>` : b.inv ? `<span class="text-muted">${lab(im)}</span>` : '<span class="text-muted">ยังไม่เบิก</span>';

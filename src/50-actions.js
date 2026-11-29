@@ -36,6 +36,8 @@ function renderModal(D) {
   else if (m.kind === 'sumcell') { body = sumCellModal(m, D); wide = true; }
   else if (m.kind === 'pm') { body = pmModal(m, D); wide = true; }
   else if (m.kind === 'cmx') { body = cmxModal(m, D); wide = true; }
+  else if (m.kind === 'clsend') body = claimSendModal(m, D);
+  else if (m.kind === 'clback') body = claimBackModal(m, D);
   else if (m.kind === 'catedit') { body = catEditModal(m); wide = true; }
   else if (m.kind === 'stassign') { body = stAssignModal(m, D); wide = true; }
   else if (m.kind === 'dio') { body = dioModal(m); wide = true; }
@@ -547,6 +549,10 @@ function setBr(b) { S.br = BR[b] ? b : ''; lsSet('ath-br', S.br); }
 const atById = id => derive().at.find(x => x.id === id);
 async function saveFlow(a, patch, msg) {
   const r = S.bookings.get(a.id); if (!r) return false;
+  // 29/11: cars sent for the commission claim are locked for sales and managers (sale terms, accessories order, payments)
+  if (r.claim && (r.claim.status === 'sent' || r.claim.status === 'ok') && !['admin', 'exec'].includes(S.role.role) && (patch.deal || (patch.flow && (patch.flow.po || patch.flow.down || patch.flow.cost)))) {
+    toast(r.claim.status === 'ok' ? 'ผจก. ยืนยันเบิกค่าคอมคันนี้แล้ว แก้ข้อมูลไม่ได้ ติดต่อแอดมินหรือผู้บริหาร' : 'ส่งเบิกค่าคอมคันนี้แล้ว แก้ไม่ได้จนกว่า ผจก. จะยืนยันหรือส่งกลับ', 'bad'); return false;
+  }
   const rec = { ...r, ...patch, flow: { ...(r.flow || {}), ...(patch.flow || {}) } };
   const ok = await write('bookings', a.id, rec);
   if (ok && msg) toast(msg);

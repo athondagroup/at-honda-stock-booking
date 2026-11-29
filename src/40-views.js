@@ -1,5 +1,6 @@
 // ------------------------------------------------------------------ chrome
 const ICON = {
+  comm: '<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15.9V19h-2v-1.1c-1.7-.3-3-1.4-3-3h2c0 .8.9 1.3 2 1.3s2-.5 2-1.2c0-.8-.7-1-2.4-1.4C9.7 13.1 8 12.6 8 10.7c0-1.4 1.2-2.5 3-2.8V7h2v.9c1.6.3 2.7 1.4 2.8 2.9h-2c-.1-.8-.8-1.2-1.8-1.2-1.1 0-1.8.5-1.8 1.1 0 .7.7.9 2.3 1.3 2.1.5 3.7 1.1 3.7 3.1 0 1.5-1.2 2.6-3.2 2.8z"/>',
   admin: '<path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.9a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1L11 21h4l.4-2.9a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5L19.4 13zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/>',
   inbox: '<path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 12h-4a3 3 0 0 1-6 0H5V5h14v10zm-3-5h-2V7h-4v3H8l4 4 4-4z"/>',
   dash: '<path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/>',
@@ -14,6 +15,7 @@ const ICON = {
   more: '<path d="M4 6h16v2H4V6zm0 5h16v2H4v-2zm0 5h16v2H4v-2z"/>'
 };
 const NAV = [
+  { id: 'comm', get label() { return isSales() ? 'ค่าคอมของฉัน' : 'อนุมัติค่าคอม'; } },
   { id: 'dash', label: 'ภาพรวม' }, { id: 'alerts', label: 'แจ้งเตือน' }, { id: 'inbox', get label() { return perms().approve ? 'รออนุมัติ' : 'คำขอของฉัน'; } }, { id: 'stock', label: 'สต็อก' }, { id: 'book', label: 'Booking' },
   { id: 'quota', label: 'Quota' }, { id: 'lock', label: 'ล็อกรถ' }, { id: 'sold', label: 'ส่งมอบ / แจ้งขาย' }, { id: 'flow', label: 'ขั้นตอนส่งมอบ' }, { id: 'receive', label: 'รับรถเข้า' },
   { id: 'upload', label: 'อัปเดตข้อมูล IDS' }, { id: 'campup', label: 'อัปเดตรายงานแคมเปญ' }, { id: 'campdb', label: 'ตารางแคมเปญรายเดือน' }, { id: 'admin', label: 'หลังบ้าน' }, { id: 'datafix', label: 'ข้อมูลผิด/ขาด' }
@@ -30,31 +32,33 @@ function badgeCounts(D) {
       : D.locks.filter(l => l.status === 'pending' && !l.superseded && !l.bkDone && (isSales() ? isMine(l.owner) : l.type === 'dealer' ? perms().approveDealer : canLockMgr(l))).length,
     book: gsCan() && S.gs && S.gs.rows ? S.gs.rows.length : 0,   // new Google Form bookings to import (on the bookings page)
     receive: D.receipts.filter(r => r.status === 'pending' && (!myBranch() || r.br === myBranch())).length,
-    flow: D.at.filter(a => a.flow.next === 'confirmed' && inChargeBr(a.br)).length
+    flow: D.at.filter(a => a.flow.next === 'confirmed' && inChargeBr(a.br)).length,
+    comm: claimBadge(D)
   };
 }
 // each role sees only the pages it works with: sales do not receive cars or upload IDS files
-const navFor = () => NAV.filter(n => !(isSales() && (n.id === 'receive' || n.id === 'upload' || n.id === 'campup' || n.id === 'campdb' || n.id === 'datafix')) && !(n.id === 'admin' && !adminCan()));
+const navFor = () => NAV.filter(n => !(isSales() && (n.id === 'receive' || n.id === 'upload' || n.id === 'campup' || n.id === 'campdb' || n.id === 'datafix')) && !(n.id === 'admin' && !adminCan()) && !(n.id === 'comm' && !(isSales() || claimApprover())));
 // the menu shows 6 groups (ตกลง 13/10 แบบ ค); pages of one group switch with the tabs at the top of the page
 // ปรับตามบทวิเคราะห์ 19/10 (ตัวอย่างใน artifact): งานวันนี้ / ใบจอง / รถ / รายงาน + เพิ่มเติม (เครื่องมือแอดมิน/ผู้จัดการ)
 const GROUPS = [
   { id: 'work', label: 'งานวันนี้', get views() { return perms().approve ? ['inbox', 'alerts'] : ['alerts', 'inbox']; }, icon: 'alerts' },
   { id: 'bookg', label: 'ใบจอง', views: ['book'], icon: 'book' },
   { id: 'stockg', label: 'รถ', views: ['stock', 'quota', 'lock', 'sold', 'receive'], icon: 'stock' },
+  { id: 'commg', get label() { return isSales() ? 'ค่าคอม' : 'อนุมัติค่าคอม'; }, views: ['comm'], icon: 'comm' },
   { id: 'dash', get label() { return isSales() || S.role.role === 'admin' ? 'สรุป' : 'รายงาน'; }, views: ['dash'] },
   { id: 'tools', label: 'เพิ่มเติม', views: ['datafix', 'upload', 'campup', 'campdb', 'admin'], icon: 'upload' }
 ];
 const groupsFor = () => { const ok = new Set(navFor().map(n => n.id)); return GROUPS.map(g => ({ ...g, views: g.views.filter(v => ok.has(v)) })).filter(g => g.views.length); };
 const groupOf = v => GROUPS.find(g => g.views.includes(v)) || GROUPS[0];
 const groupEntry = g => (S.lastIn && g.views.includes(S.lastIn[g.id])) ? S.lastIn[g.id] : g.views[0];
-const GROUP_TAB = { dash: 'ภาพรวม', alerts: 'งานของฉัน', get inbox() { return perms().approve ? 'รอฉันอนุมัติ' : 'คำขอของฉัน (ติดตาม)'; }, stock: 'สต็อก', quota: 'Quota', lock: 'ล็อก', sold: 'ส่งมอบ/แจ้งขาย', book: 'ใบจอง', flow: 'ตามขั้นตอนส่งมอบ', receive: 'รับรถ', upload: 'อัปเดตข้อมูล IDS', campup: 'อัปเดตรายงานแคมเปญ', campdb: 'ตารางแคมเปญ', campsum: 'รายงานสรุปแคมเปญ', datafix: 'ข้อมูลผิด/ขาด/ต้องจับคู่', admin: 'หลังบ้าน' };
+const GROUP_TAB = { dash: 'ภาพรวม', alerts: 'งานของฉัน', get inbox() { return perms().approve ? 'รอฉันอนุมัติ' : 'คำขอของฉัน (ติดตาม)'; }, stock: 'สต็อก', quota: 'Quota', lock: 'ล็อก', sold: 'ส่งมอบ/แจ้งขาย', book: 'ใบจอง', flow: 'ตามขั้นตอนส่งมอบ', receive: 'รับรถ', upload: 'อัปเดตข้อมูล IDS', campup: 'อัปเดตรายงานแคมเปญ', campdb: 'ตารางแคมเปญ', campsum: 'รายงานสรุปแคมเปญ', datafix: 'ข้อมูลผิด/ขาด/ต้องจับคู่', admin: 'หลังบ้าน', comm: 'ค่าคอม' };
 function groupTabs(badges) {
   const g = groupsFor().find(x => x.views.includes(S.view));
   if (!g || g.views.length < 2) return '';
   return `<div class="flex flex-wrap gap-2 mb-4" role="tablist" aria-label="${esc(g.label)}">${g.views.map(v => `<button class="btn btn-sm ${S.view === v ? 'btn-dark' : 'btn-ghost'}" role="tab" aria-selected="${S.view === v}" data-act="nav" data-view="${v}" data-grp-tab="1">${GROUP_TAB[v]}${badges[v] ? ` <span class="badge">${badges[v]}</span>` : ''}</button>`).join('')}</div>`;
 }
 // phone bar: the 3 groups used every day, the rest under เมนู
-const bottomIds = () => ['work', 'bookg', 'stockg', 'dash'];
+const bottomIds = () => ['work', 'bookg', 'stockg', 'commg', 'dash'];
 function renderChrome(D) {
   D = D || derive();
   const badges = badgeCounts(D);
@@ -77,6 +81,7 @@ function renderChrome(D) {
     }
     return item(groupEntry(g), 'nav', groupEntry(g), g.label, g.icon || g.views[0], g.views.includes(S.view), gBadge(g), false);
   }).join('');
+  $('#bottomnav').style.gridTemplateColumns = `repeat(${bottom.length},minmax(0,1fr))`;   // 29/11: 5 or 6 buttons (ค่าคอม)
   $('#role-box').innerHTML = roleControls('side');
   $('#mobile-role-label').textContent = `ทดลองเป็น ${roleLabel()}`;
   const modeTxt = {
@@ -171,7 +176,7 @@ function renderNow() {
   if (!navFor().some(n => n.id === S.view)) S.view = 'dash';
   renderChrome(D);
   if (typeof ltSweep === 'function') ltSweep(D);   // typed locks: clear ended ones / write ones not in the sheet yet (managers, real web)
-  const V = { dash: viewDash, alerts: viewAlerts, inbox: viewInbox, stock: viewStock, book: viewBook, quota: viewQuota, lock: viewLock, sold: viewSold, flow: viewFlow, receive: viewReceive, upload: viewUpload, campup: viewCampUp, campdb: viewCampDb, campsum: viewCampSum, admin: viewAdmin, datafix: viewDatafix }[S.view] || viewDash;
+  const V = { dash: viewDash, alerts: viewAlerts, inbox: viewInbox, stock: viewStock, book: viewBook, quota: viewQuota, lock: viewLock, sold: viewSold, flow: viewFlow, receive: viewReceive, upload: viewUpload, campup: viewCampUp, campdb: viewCampDb, campsum: viewCampSum, admin: viewAdmin, datafix: viewDatafix, comm: viewComm }[S.view] || viewDash;
   const ae = document.activeElement, main = $('#main');
   const fid = ae && ae.id && main.contains(ae) && /INPUT|SELECT|TEXTAREA/.test(ae.tagName) ? ae.id : null;
   let caret = null; try { caret = fid && typeof ae.selectionStart === 'number' ? ae.selectionStart : null; } catch (e) { caret = null; }
