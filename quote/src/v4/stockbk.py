@@ -410,3 +410,32 @@ rep("        const cfgApply = (cfg) => {\n            atDynModels(cfg.catalog);"
         const cfgApply = (cfg) => {
             atDynModels(cfg.catalog);
             atApplyDsp(cfg.dsp);""")
+
+# 18. ของแถมที่ลูกค้าเห็น (30/11): ชุด DVP / แพ็คเกจ แยกเป็นชิ้นตามใบสั่งแต่งรถ ไม่ขึ้นคำว่า DVP · ข้อมูลยังเป็นรายการเดียว (ทุน รหัส ใบสั่งแต่งเหมือนเดิม)
+rep("        const findFocCost = (name, modelKey) => {",
+    """        const giftPieces = (name, modelKey) => {
+            const h = findFocCost(name, modelKey), p = h && String(h.pieces || '').split('|').map(t => t.split('~')[0].trim()).filter(Boolean);
+            return p && p.length ? p : null;
+        };
+        const giftShowList = (list, modelKey) => (list || []).flatMap(g => giftPieces(g, modelKey) || [g]);
+        const findFocCost = (name, modelKey) => {""")
+rep("            const giftRows = gifts.map((g, i) => ({ name: g, cost: giftValues[i], i })).filter(x => String(x.name || '').trim() !== '');",
+    "            const giftRows = gifts.map((g, i) => ({ name: g, cost: giftValues[i], i })).filter(x => String(x.name || '').trim() !== '');\n            const giftShowRows = giftRows.flatMap(r => { const p = giftPieces(r.name, selectedModelKey); return p ? p.map((pn, pj) => ({ ...r, pn, pj, pk: r.name })) : [r]; });")
+rep("                                                    {giftRows.map((r, n) => (\n                                                        <li key={r.i} className=\"flex items-center gap-1.5 sm:gap-2 border-b border-gray-50 py-1 min-w-0\">",
+    "                                                    {giftShowRows.map((r, n) => (\n                                                        <li key={r.pn !== undefined ? r.i + '-' + r.pj : r.i} className=\"flex items-center gap-1.5 sm:gap-2 border-b border-gray-50 py-1 min-w-0\">")
+rep("                                                            {giftAutoKind(r.name)\n                                                                ? <span",
+    "                                                            {r.pn !== undefined ? <span className=\"flex-1 min-w-0 text-sm sm:text-base text-gray-700\">{r.pn}{r.pj === 0 && <span className=\"hide-in-image no-print ml-1 text-[10px] text-gray-400\">· {String(r.pk).replace(/\\s*[:(].*$/, '')}</span>}</span> : giftAutoKind(r.name)\n                                                                ? <span")
+rep("                                                            <span className=\"hide-in-image no-print flex items-center gap-1 shrink-0\">",
+    "                                                            {(r.pn === undefined || r.pj === 0) && <span className=\"hide-in-image no-print flex items-center gap-1 shrink-0\">")
+rep("""                                                            </span>
+                                                        </li>
+                                                    ))}
+                                                </ol>""", """                                                            </span>}
+                                                        </li>
+                                                    ))}
+                                                </ol>""")
+rep("            const totalGiftCount = useMemo(() => gifts.filter(g => g.trim() !== '').length, [gifts]);",
+    "            const totalGiftCount = useMemo(() => giftShowList(gifts.filter(g => g.trim() !== ''), selectedModelKey).length, [gifts, selectedModelKey]);")
+rep("                    gifts: gifts.map(g => String(g || '').trim()).filter(Boolean),\n                    displayTerms:",
+    "                    gifts: giftShowList(gifts.map(g => String(g || '').trim()).filter(Boolean), selectedModelKey),\n                    displayTerms:")
+rep('<span className="text-sm font-normal text-gray-400 normal-case">({giftRows.length} รายการ)', '<span className="text-sm font-normal text-gray-400 normal-case">({giftShowRows.length} รายการ)')
