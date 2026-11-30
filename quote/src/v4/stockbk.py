@@ -449,3 +449,16 @@ rep("{r.pn !== undefined ? <span className=\"flex-1 min-w-0 text-sm sm:text-base
     "{r.pn !== undefined ? <span className=\"flex-1 min-w-0 text-sm sm:text-base text-gray-700\">{r.pn}{giftHondaTag(r.pk, selectedModelKey)}")
 rep(': <input type="text" value={r.name} title={r.name} onChange={(e) => editGiftName(r.i, e.target.value)} className="flex-1 min-w-0 bg-transparent outline-none text-sm sm:text-base text-gray-700 text-ellipsis" />}',
     ': giftIsHonda(r.name, selectedModelKey) ? <><input type="text" value={r.name} title={r.name} onChange={(e) => editGiftName(r.i, e.target.value)} className="hide-in-image flex-1 min-w-0 bg-transparent outline-none text-sm sm:text-base text-gray-700 text-ellipsis" /><span className="only-in-image flex-1 min-w-0 text-sm sm:text-base text-gray-700">{r.name} (ฮอนด้า)</span></> : <input type="text" value={r.name} title={r.name} onChange={(e) => editGiftName(r.i, e.target.value)} className="flex-1 min-w-0 bg-transparent outline-none text-sm sm:text-base text-gray-700 text-ellipsis" />}')
+
+# 20. ใบที่บันทึกเป็นใบจองแล้ว ลบไม่ได้ (30/11): kind booking / มีข้อมูลใบจอง / ส่งเข้าเว็บ AT stock แล้ว · ปุ่มลบเป็นป้ายล็อก + ฐานข้อมูลไม่ให้ลบ
+rep("""            const remove = async (id) => {
+                if (dbRef.current && !String(id).startsWith('L')) {""", """            const quoteLocked = (e) => !!(e && (e.kind === 'booking' || e.stock || (e.data && e.data.bookingData)));
+            const remove = async (id) => {
+                if (quoteLocked(entries.find(x => x.id === id))) { alert('ใบที่บันทึกเป็นใบจองแล้ว ลบไม่ได้'); return false; }
+                if (dbRef.current && !String(id).startsWith('L')) {""")
+rep("            return { entries, mode, ready, add, update, remove, lastId: () => lastId.current };",
+    "            return { entries, mode, ready, add, update, remove, locked: quoteLocked, lastId: () => lastId.current };")
+_n = s.count("{confirmDeleteLog === e.id\n"); assert _n == 2, _n
+s = s.replace("{confirmDeleteLog === e.id\n", "{(e.kind === 'booking' || e.stock || (e.data && e.data.bookingData)) ? <span className=\"inline-flex items-center gap-1 px-2 py-1 text-[11px] text-gray-400\" title=\"ใบที่บันทึกเป็นใบจองแล้ว ลบไม่ได้\"><i className=\"fa-solid fa-lock\"></i> ลบไม่ได้</span> : confirmDeleteLog === e.id\n")
+rep("                                                {confirmDeleteId === item.id ? (",
+    "                                                {(item.kind === 'booking' || item.stock || (item.data && item.data.bookingData)) ? (\n                                                    <span className=\"px-3 h-full flex items-center text-gray-300\" title=\"ใบที่บันทึกเป็นใบจองแล้ว ลบไม่ได้\"><i className=\"fa-solid fa-lock\"></i></span>\n                                                ) : confirmDeleteId === item.id ? (")
