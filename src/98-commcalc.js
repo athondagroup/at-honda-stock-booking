@@ -245,22 +245,28 @@ function crSalesBox(D, R) {
   return `<div class="card p-3 mb-3"><div class="text-center"><div class="text-xs text-muted">ยอดค่าคอมรอบ ${fmtM(R)} (${c.xs.length} คันที่ยืนยัน)</div><div class="text-3xl font-semibold num" style="color:var(--red)">${crM(c.L('NET').value)}</div><div class="text-xs text-muted">ก่อนหัก ภงด./ปกส. · ยังไม่ใช่ยอดจ่ายจนผู้บริหารอนุมัติ</div></div>
     <details class="mt-2"><summary class="text-sm cursor-pointer">ที่มาของตัวเลข</summary>${crLinesTable(c, CR_KEYS)}</details></div>`;
 }
+function crCarShort(a) {
+  const mt = String(a.model || '').split(/\s+/).filter(Boolean), up = new Set(mt.map(t => t.toUpperCase()));
+  const toks = [...mt, ...String(a.grade || '').split(/\s+/).filter(t => t && !up.has(t.toUpperCase()))].map(t => /^HATCHBACK$/i.test(t) ? 'HB' : t);
+  const nm = toks.map(t => /^[A-Z]{4,}$/.test(t) ? t.charAt(0) + t.slice(1).toLowerCase() : t).join(' ');   // CITY → City, HR-V / e:HEV / RS stay
+  const v = atVin(a); return `${nm}${v ? ' #' + String(v).slice(-6) : ''}`;
+}
 function crPrint(D, R, seller) {
   const c = crCalc(D, R, seller); if (!c.xs.length) return;
   const v = k => crM(c.L(k).value), [y, m] = R.split('-').map(Number), nMg = c.xs.filter(x => x.chK === 'MG').length;
   const step = k => k === 'MG' ? 'เหมา' : CommCalc.CH[k] || '—';
   const cars = c.xs.map((x, i) => { const rc = c.res.cars[i], fl = x.a.flow || {};
-    return [String(i + 1), `${x.a.cust || ''}\n${x.a.model || ''} ${x.a.grade || ''}\n${atVin(x.a) || ''}`, `${x.a.date ? fmtD(x.a.date) : '–'}\n${fl.deliveredDate ? fmtD(fl.deliveredDate) : '–'}`, crM(rc.ontop), step(x.chK).replace('STEP ', ''), crM(x.r.margin), crM(x.r.foc), crM(rc.fnAt), crM(rc.insSum), crM(rc.accSum), x.a.rec.source || '', crM(rc.o), typeof rc.p === 'number' ? (x.chK === 'S1' ? '' : crM(rc.p)) : rc.p]; });
+    return [String(i + 1), `${x.a.cust || ''}\n${crCarShort(x.a)}`, `${x.a.date ? fmtD(x.a.date) : '–'}\n${fl.deliveredDate ? fmtD(fl.deliveredDate) : '–'}`, crM(rc.ontop), step(x.chK).replace('STEP ', ''), crM(x.r.margin), crM(x.r.foc), crM(rc.fnAt), crM(rc.insSum), crM(rc.accSum), x.a.rec.source || '', crM(rc.o), typeof rc.p === 'number' ? (x.chK === 'S1' ? '' : crM(rc.p)) : rc.p]; });
   const m1 = c.xs.filter(x => x.chK === 'S1'), sm = k => m1.reduce((t, x) => t + num(x.r[k]), 0);
   const sum = [['ยอดขาย', `ขายจริง ${c.xs.length} · หักเหมาเหลือ STEP ${c.L('L25').value}`], ['รวม (Margin / FOC) ช่อง 1', `${crM(sm('margin'))} / ${crM(sm('foc'))}`],
     ['คงเหลือ ช่อง 1', v('K27')], ['คงเหลือ ช่อง 2', v('K28')], ['คงเหลือ รถ STOCK', v('K29')], ['คอม MG ช่อง 1 (STEP)', v('K30')], ['คอม MG ช่อง 2 (20%)', v('K31')], ['คอม MG 50% สูงสุด 3,000/คัน', v('K32')],
     ['ยอดหักส่วนเกิน', v('K33')], ['Bonus', v('K34')], ['STEP', v('K35')], ['คอม Ontop', v('K36')], ['คอม FN + อุปกรณ์ + ประกัน', v('K37')], ['เงินเดือน', v('K38')], ['เงินสนับสนุนการขาย', v('K39')],
     ['รวม คอม', v('K40')], ['รถเก่า', v('OLD')], ['CSI', `${v('K42')}${c.run.csi !== undefined && c.run.csi !== '' ? ` (CSI ${c.run.csi}%)` : ''}`], ['ขาดงาน / สาย (นาทีละ 5 บาท)', v('K43')], ['เหมา (ไม่นับคัน ไม่นับ Margin)', v('K44')],
     ...(num(c.L('ADJ').value) ? [['รายการปรับแก้', `${v('ADJ')} · ${c.L('ADJ').src}`]] : []), ['สรุปรวมค่าคอม', v('NET')]];
-  const spec = { title: `ค่าคอมประจำเดือน ${TH_MON_FULL()[m - 1]} ${y + 543}`, sub: `${String(salesName(seller)).replace(/<[^>]*>/g, '')} · สาขา ${c.xs[0].a.br || ''} · ${c.run.checked ? `ผจก. ตรวจแล้ว ${c.run.checked_by || ''} ${c.run.checked_at ? fmtDT(c.run.checked_at) : ''}` : 'ผจก. ยังไม่ได้ตรวจ'}`, font: '"Sarabun"', fs: 12, compact: true, landscape: true,
+  const spec = { title: `ค่าคอมประจำเดือน ${TH_MON_FULL()[m - 1]} ${y + 543}`, sub: `${String(salesName(seller)).replace(/<[^>]*>/g, '')} · สาขา ${c.xs[0].a.br || ''} · ${c.run.checked ? `ผจก. ตรวจแล้ว ${c.run.checked_by || ''} ${c.run.checked_at ? fmtDT(c.run.checked_at) : ''}` : 'ผจก. ยังไม่ได้ตรวจ'}`, font: '"Sarabun"', fs: 12, compact: true, landscape: true, paged: true,
     meta: [`รอบ ${fmtM(R)}`, `สูตร ${CommCalc.VERSION}`, `พิมพ์ ${fmtD(todayISO())}`],
-    blocks: [{ items: { cols: ['#', 'ลูกค้า / รุ่น / ตัวถัง', 'จอง / ออกรถ', 'On top', 'STEP / เหมา', 'Margin', 'FOC ที่ใช้', 'FN', 'ประกัน', 'อุปกรณ์', 'ที่มา', 'คงเหลือ', 'MG พิเศษ'], widths: [0.03, 0.2, 0.08, 0.05, 0.065, 0.075, 0.075, 0.065, 0.055, 0.06, 0.1, 0.075, 0.07], rows: cars } },
-      { items: { cols: ['สรุป', 'บาท', 'สรุป', 'บาท'], widths: [0.27, 0.23, 0.27, 0.23], rows: (() => { const h = Math.ceil(sum.length / 2), out = []; for (let i = 0; i < h; i++) out.push([...sum[i], ...(sum[i + h] || ['', ''])]); return out; })() } },
+    blocks: [{ items: { cols: ['#', 'ลูกค้า / รุ่น / ตัวถัง', 'จอง / ออกรถ', 'On top', 'STEP / เหมา', 'Margin', 'FOC ที่ใช้', 'FN', 'ประกัน', 'อุปกรณ์', 'ที่มา', 'คงเหลือ', 'MG พิเศษ'], widths: [0.03, 0.22, 0.075, 0.05, 0.065, 0.075, 0.075, 0.065, 0.055, 0.06, 0.085, 0.075, 0.07], rows: cars } },
+      { keep: 430, items: { cols: ['สรุป', 'บาท', 'สรุป', 'บาท'], widths: [0.27, 0.23, 0.27, 0.23], rows: (() => { const h = Math.ceil(sum.length / 2), out = []; for (let i = 0; i < h; i++) out.push([...sum[i], ...(sum[i + h] || ['', ''])]); return out; })() } },
       { items: { cols: ['สำหรับเจ้าหน้าที่ฝ่ายบัญชี', 'Commission', 'เงินเดือน', 'หัก ภงด. 5%', 'หัก ปกส.'], widths: [0.24, 0.19, 0.19, 0.19, 0.19], rows: [['', '', '', '', '']] } },
       { sign: ['ที่ปรึกษาการขาย', 'ผู้จัดการฝ่ายขาย', 'ผู้บริหาร'] }] };
   openDoc(spec, docName('ค่าคอม', String(seller).split(/\s+/)[0], R));

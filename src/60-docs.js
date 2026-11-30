@@ -34,10 +34,15 @@ async function docCanvas(spec) {
     const text = (t, x, yy, opts = {}) => { if (draw) { ctx.fillStyle = '#000'; ctx.textAlign = opts.align || 'left'; ctx.textBaseline = 'top'; ctx.fillText(t, x, yy); } };
     const line = (x1, y1, x2, y2) => { if (draw) { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); } };
     // a table row: cells [{ t, w, bold }]; returns the row height
-    const row = cells => {
+    // spec.paged (1/12): a row that would cross the page edge starts the next page (with the table's header again), so a PDF cut by
+    // page height never splits a row
+    const pageEnd = () => (Math.floor(y / DOC_PAGE_H) + 1) * DOC_PAGE_H - DOC_M;
+    const nextPage = () => { y = (Math.floor(y / DOC_PAGE_H) + 1) * DOC_PAGE_H + DOC_M; };
+    const row = (cells, head) => {
       const fs = spec.compact ? 12 : 13;
       const hs = cells.map(c => { font(fs, c.bold ? 600 : 400); return docWrap(ctx, c.t, c.w - PAD * 2).length; });
       const h = Math.max(...hs, 1) * LH + PAD * 2 - 4;
+      if (spec.paged && y + h > pageEnd()) { nextPage(); if (head) row(head); }
       let x = DOC_M;
       cells.forEach(c => {
         font(fs, c.bold ? 600 : 400);
@@ -129,7 +134,8 @@ async function docCanvas(spec) {
         if (draw) ctx.strokeRect(DOC_M, top, W, y - top); y += 10;
       }
       if (b.kv) { const th = W * 0.19, td = W / 2 - th; b.kv.forEach(r => row(r.length === 2 ? [{ t: r[0], w: th, bold: true }, { t: r[1], w: W - th }] : [{ t: r[0], w: th, bold: true }, { t: r[1], w: td }, { t: r[2], w: th, bold: true }, { t: r[3], w: td }])); y += spec.compact ? 4 : 10; }
-      if (b.items) { row(b.items.cols.map((c, i) => ({ t: c, w: W * b.items.widths[i], bold: true }))); b.items.rows.forEach(r => row(r.map((c, i) => ({ t: c, w: W * b.items.widths[i] })))); y += 10; }
+      if (b.keep && spec.paged && y + b.keep > pageEnd()) nextPage();   // keep what follows on one page
+      if (b.items) { const head = b.items.cols.map((c, i) => ({ t: c, w: W * b.items.widths[i], bold: true })); row(head); b.items.rows.forEach(r => row(r.map((c, i) => ({ t: c, w: W * b.items.widths[i] })), head)); y += 10; }
       if (b.note) { font(13); docWrap(ctx, b.note, W).forEach(ln => { text(ln, DOC_M, y); y += LH; }); y += 6; }
       if (b.label !== undefined || b.img) {
         if (b.label) { font(12); text(b.label, DOC_M, y); y += LH; }
