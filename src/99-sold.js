@@ -1,7 +1,7 @@
 // ---------- ส่งมอบ / แจ้งขาย: cars invoiced or delivered, to check and fix the sale terms in one place (24/10)
 // who sees what follows the booking list: sales their own, a branch admin the branch, managers and exec their branches
 const SOLD_DV = [['', 'ทุกรายการ'], ['webonly', 'ส่งมอบในเว็บ แต่ IDS ยังไม่ส่งมอบ'], ['idsonly', 'IDS ส่งมอบแล้ว แต่เว็บยังไม่บันทึก'], ['nodate', 'ส่งมอบแล้ว ไม่มีวันที่']];
-function soldSt() { return [['', 'ทั้งหมด'], ['none', 'ยังไม่ใส่เงื่อนไข'], ['nocamp', 'ยังไม่เลือกแคมเปญ'], ['req', 'มีคำขอแก้รออนุมัติ'], ['wait', 'รอผู้จัดการยืนยัน'], ['done', 'ยืนยันแล้ว']]; }
+function soldSt() { return [['', 'ทั้งหมด'], ['none', 'ยังไม่ใส่เงื่อนไข'], ['nocamp', 'ยังไม่เลือกแคมเปญ'], ['req', 'มีคำขอแก้รออนุมัติ'], ['wait', 'ยังไม่ได้ยืนยันค่าคอม'], ['done', 'ผจก. ยืนยันค่าคอมแล้ว']]; }
 function soldInv(a, D) {
   const vin = atVin(a); if (!vin) return null;
   const adv = advRec(vin); if (adv) return { idate: adv.idate, inv: adv.inv, adv: true, ibr: advBr(vin, adv, D) || '' };
@@ -15,7 +15,8 @@ function soldStatus(a) {
   if (!d.at) return 'none';
   if (!d.campaign_id) return 'nocamp';
   if (d.req && d.req.at) return 'req';
-  if (fl.done && fl.done.confirmed) return 'done';
+  // 30/11: step 7 is gone: the manager's confirmation is the commission claim (อนุมัติค่าคอม); an old step-7 confirmation still counts
+  if ((a.rec.claim && a.rec.claim.status === 'ok') || (fl.done && fl.done.confirmed)) return 'done';
   return 'wait';
 }
 function soldRows(D) {

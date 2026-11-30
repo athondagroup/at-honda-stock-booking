@@ -312,6 +312,15 @@ function deriveNow(key) {
       const nos = [a.rec.booking_no, a.no, a.idsLeft && a.idsLeft.no, a.idsGone && a.idsGone.no, ...((a.match && a.match.recs) || []).map(r => r.no)].filter(Boolean).map(x => String(x).replace(/\D/g, ''));
       const hit = nos.map(n => logNo.get(n)).find(Boolean);
       if (hit && !held.has(hit.vin) && !X.inv.some(i => i.vin === hit.vin)) { a.logVin = hit.vin; a.logOut = hit.e.out; held.add(hit.vin); a.flow = flowOf(a, today); }
+     }
+    // 30/11: a web booking with no IDS number of its own (the form was matched by name): the lock that IDS closed for it
+    // ("IDS จัดสรรคันนี้ให้ใบจองนี้แล้ว") still names its car, after the booking and the car left the IDS files
+    const lkVin = new Map();
+    for (const l of S.locks.values()) if (l && l.status === 'done' && l.ids_done && l.vin && l.bkref) lkVin.set(l.bkref, l);
+    if (lkVin.size) for (const a of at) {
+      if (a.cancelled || a.demo || a.logVin || (a.rec.flow && a.rec.flow.assign && a.rec.flow.assign.vin) || (a.match && a.match.vin)) continue;
+      const l = lkVin.get('app:' + a.id) || lkVin.get(a.key);
+      if (l && !held.has(l.vin)) { a.logVin = l.vin; a.logOut = { d: String(l.ids_done.at || '').slice(0, 10), why: `IDS จัดสรร ${l.ids_done.no || ''}` }; a.lockNo = l.ids_done.no || null; held.add(l.vin); a.flow = flowOf(a, today); }
     } }
 
   // still no seller on a car that a web booking holds (allocated or matched): the web booking's seller (9/11)
