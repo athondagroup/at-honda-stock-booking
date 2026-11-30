@@ -12652,9 +12652,15 @@ const App = () => {
     if (getExpenseValue(expenses.othersAdd) > 0)
       xp.push({ l: expenses.othersAddLabel || "อื่น ๆ", v: getExpenseValue(expenses.othersAdd) });
     const po = [
-      ...gifts.map((g, i) => ({ g: String(g || "").trim(), v: parseFloat(giftValues[i]) || 0 })).filter((x) => x.g && !giftAutoKind(x.g) && !atStdGifts().some((t) => t.l === x.g)).map((x) => {
+      ...gifts.map((g, i) => ({ g: String(g || "").trim(), v: parseFloat(giftValues[i]) || 0 })).filter((x) => x.g && !giftAutoKind(x.g) && !atStdGifts().some((t) => t.l === x.g)).flatMap((x) => {
         const h = findFocCost(x.g, selectedModelKey);
-        return { name: x.g, cost: x.v, ...h ? { part: h.part || "", vendor: h.vendor || "", cat: h.cat || "", sale: Number(h.sale) || 0 } : { nofoc: true } };
+        const pcs = h ? String(h.pieces || "").split("|").filter(Boolean).map((t) => {
+          const [n, pt] = t.split("~");
+          return { name: n.trim(), part: (pt || "").trim() };
+        }) : [];
+        if (pcs.length)
+          return pcs.map((q, i) => ({ name: q.name, part: q.part || h.part || "", vendor: h.vendor || "", cat: h.cat || "", grp: x.g, ptag: h.cat === "DVP Package" ? "(DVP)" : "", cost: i ? 0 : x.v, sale: i ? 0 : Number(h.sale) || 0 }));
+        return [{ name: x.g, cost: x.v, ...h ? { part: h.part || "", vendor: h.vendor || "", cat: h.cat || "", sale: Number(h.sale) || 0 } : { nofoc: true } }];
       }),
       ...(extraItems || []).filter((x) => x && String(x.name || "").trim()).map((x) => ({ name: x.name, part: x.part || "", cpay: true, cprice: Number(x.price) || 0, sale: Number(x.price) || 0, cost: 0 }))
     ];
