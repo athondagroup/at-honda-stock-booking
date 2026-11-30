@@ -178,7 +178,9 @@ function termsFill(x, v, paint) {
   // ลูกค้าชำระเพิ่ม (10/11): items the customer pays for on top, each with its value, counted in the margin
   o.extra_pay = xpArr(o.extra_pay);
   o.margin_extra = o.extra_pay.reduce((n, y) => n + num(y && y.v), 0);
-  o.margin = num(o.margin_car) + num(o.margin_at) + num(o.margin_honda) + num(o.margin_priv) + o.margin_extra;
+  // บวกราคารถ (30/11): the amount added on top of the list price goes into the margin in full
+  o.margin_add = num(o.price_add) > 0 ? num(o.price_add) : 0;
+  o.margin = num(o.margin_car) + num(o.margin_at) + num(o.margin_honda) + num(o.margin_priv) + o.margin_extra + o.margin_add;
   return { o, camp, st, base, def, pv };
 }
 // the fields: price + discount (unless the booking form has them), down / instalments, campaign, margin
@@ -231,6 +233,7 @@ function termsFields(x, v, f) {
           ${f.ro || xpVat(y) ? '' : `<button type="button" class="btn btn-ghost btn-sm" data-act="terms-xp-del" data-attr="${f.attr}" data-pre="${f.pre}" data-i="${i}" aria-label="ลบรายการ">ลบ</button>`}</div>`).join('')}
         ${f.ro ? '' : `<button type="button" class="btn btn-ghost btn-sm" data-act="terms-xp-add" data-attr="${f.attr}" data-pre="${f.pre}">+ เพิ่มรายการ</button>`}
         ${o.margin_extra ? `<span class="text-sm ml-2">รวม <b class="num">${money(o.margin_extra)}</b> บาท</span>` : ''}</div>
+      ${o.margin_add ? `<div class="text-sm mt-2">บวกราคารถ <b class="num">${money(o.margin_add)}</b> บาท <span class="text-xs text-muted">(เข้า Margin เต็มจำนวน)</span></div>` : ''}
       <div class="text-sm mt-2">รวม Margin <b class="num">${money(o.margin)}</b> บาท</div></div>`;
 }
 // what is saved: numbers, the campaign's text and month, the margin parts and total
@@ -242,7 +245,7 @@ function termsRecord(x, v, paint) {
     campaign_id: o.campaign_id || null, campaign: camp ? (camp.value === 'other' ? String(o.campaign_text || '').trim() || 'อื่น ๆ' : (camp.group ? camp.group + ' · ' : '') + camp.name) : null, campaign_text: o.campaign_id === 'other' ? String(o.campaign_text || '').trim() : null,
     camp_month: camp && camp.month ? camp.month : null, at_step: x.cash ? null : (o.at_step || null), margin_car: num(o.margin_car), margin_at: num(o.margin_at), margin_honda: num(o.margin_honda), margin: o.margin, paint: num(paint),
     priv_gtg: pv.bl.gtg ? null : (o.priv_gtg || null), priv_ln: pv.bl.ln ? null : (o.priv_ln || null), priv_td: o.priv_td && pv.pr.td ? o.priv_td : null, priv_hk: n('priv_hk'), margin_priv: num(o.margin_priv), privileges: privText({ ...o, priv_td: pv.pr.td ? o.priv_td : '' }) || null,
-    extra_pay: o.extra_pay.filter(y => y && (num(y.v) || (String(y.l || '').trim() && !xpVat(y)))).map(y => ({ l: String(y.l || '').trim(), v: num(y.v) })), margin_extra: o.margin_extra,
+    extra_pay: o.extra_pay.filter(y => y && (num(y.v) || (String(y.l || '').trim() && !xpVat(y)))).map(y => ({ l: String(y.l || '').trim(), v: num(y.v) })), margin_extra: o.margin_extra, margin_add: o.margin_add,
     ins1_by: o.ins1_by || null, ins1_kind: o.ins1_kind || null, ins2_by: o.ins2_by || null, ins3_by: o.ins3_by || null, ins2_kind: o.ins2_kind || null, ins3_kind: o.ins3_kind || null, reg_by: o.reg_by || null, reg_type: o.reg_type || (o.reg_by ? 'บุคคลธรรมดา' : null) };
 }
 function termsCheck(x, v) {

@@ -49,6 +49,7 @@ function dealRows(d, cash) {
   if (d.privileges) r.push(['สิทธิพิเศษ Honda', d.privileges]);
   r.push(['สิทธิพิเศษ (Margin)', money(d.margin_priv)]);
   xpArr(d.extra_pay).forEach(y => r.push(['ลูกค้าชำระเพิ่ม · ' + (y.l || ''), money(y.v)]));
+  if (num(d.margin_add)) r.push(['บวกราคารถ (เข้า Margin)', money(d.margin_add)]);
   r.push(['รวม Margin', money(d.margin)]);
   return r;
 }
