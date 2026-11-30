@@ -7,6 +7,14 @@ function shN(v) { return String(v == null ? '' : v).replace(/\s+/g, '').toLowerC
 // 20/11: a car not in the stock tab yet (received here, or the stock tab has no row) whose Ref is still a quota row in the sheet
 // (Vin Number cell holding a name, no frame number): that row is the sheet's side. The quota lock follows the car.
 function carQuotaRow(c, D) { return c && c.ref ? D.quota.find(q => q.ref === c.ref && !q.vin) || null : null; }
+// 30/11: IDS allocated this car to a booking (booking no. + customer): that is the web's side, whatever the locks say
+function carAlloc(c) { return !!c && !c.advFake && !!c.bk && !!c.cust && (c.status || c.st) === 'booked'; }
+function allocSt(c, sheet, where, readAt) {
+  const cu = String(c.cust || ''), f = shN(cu.split(/\s+/)[0] || ''), s = shN(sheet), w = where ? ` · ${where}` : '';
+  if (!s) return { k: 'wait', al: true, why: `IDS จัดสรร ${c.bk} · ช่องใบจองในชีตยังว่าง${w}`, readAt };
+  if (s === shN(cu) || (f.length >= 3 && s.includes(f)) || s.includes(shN(c.bk))) return { k: 'ok', why: `IDS จัดสรร ${c.bk} · ${cu}${w}`, readAt };
+  return { k: 'bad', al: true, web: `จัดสรรให้ ${cu} (${c.bk})`, sheet: String(sheet), where, readAt };
+}
 function carSheetSt(c, D) {
   if (!c || c.quota || c.gone) return null;
   const ids = c.src === 'IDS', qrow = carQuotaRow(c, D), l = typeof ltLockOf === 'function' ? ltLockOf(c, D) : null, sy0 = l && l.sheet_sync;
@@ -14,6 +22,10 @@ function carSheetSt(c, D) {
   const useQ = !!qrow && (!ids || (!String(c.bknote || '').trim() && (!!qrow.vnote || (sy0 && sy0.error === 'not_found'))));
   const qdoc = useQ ? S.ids.get(`quota_${qrow.br}_${qrow.m}`) : null, doc = useQ ? qdoc : S.ids.get('stock_' + c.br), readAt = doc && doc.at ? String(doc.at) : '';
   const sheet = String((useQ ? qrow.vnote : c.bknote) || '').trim(), where = useQ ? 'Quota ' + qrow.ref : '';
+  if (!ids && !useQ && carAlloc(c) && !l) {
+    const lv = shLiveGet(c.vin);
+    return lv && !lv.dup ? allocSt(c, lv.k, `ชีต ${lv.tab} แถว ${lv.row}`, SH_LIVE && SH_LIVE.at) : { k: 'ok', why: 'IDS จัดสรร ' + c.bk + ' · ' + c.cust, readAt, live: !SH_LIVE };
+  }
   if (!ids && !useQ) {
     // 23/11: no sheet copy for this car yet, but the lock itself came from the sheet (a name typed there, moved with the car),
     // or the web wrote it / found it when writing: that is the sheet's side
@@ -37,6 +49,7 @@ function carSheetSt(c, D) {
     if (SH_LIVE && SH_LIVE.vins && !(SH_LIVE.bad || []).length) return { k: 'na', why: `ไม่พบเลขตัวถังนี้ในชีต Stock ทั้ง 4 สาขา (อ่านชีตจริง ${fmtDT(lat)})`, readAt: lat };
     return { k: 'na', why: `ไฟล์ Stock ${c.br || ''} ที่วางในเว็บ${pd ? ' (' + pd + ')' : ''} ไม่มีคันนี้${SH_LIVE && SH_LIVE.busy ? ' · กำลังตรวจชีตจริง…' : SH_LIVE && SH_LIVE.err ? ' · อ่านชีตจริงไม่ได้' : ''}`, readAt, live: true };
   }
+  if (carAlloc(c) && !l && !c.bkno && sheet) return allocSt(c, sheet, where, readAt);   // the stock row's booking-no column already shows it: as before
   if (c.bkno || c.bk) return { k: 'ok', why: 'IDS จัดสรร ' + (c.bkno || c.bk), readAt };
   if (!l) return sheet ? { k: 'bad', web: '', sheet, where, readAt } : { k: 'ok', why: where ? `ว่างทั้งสองฝั่ง (${where})` : 'ว่างทั้งสองฝั่ง', readAt };
   const web = ltTextOf(l), sy = l.sheet_sync || null, cust = (l.booking && l.booking.cust) || l.prospect || l.dealer_name || '';
@@ -63,6 +76,8 @@ function sheetStCell(c, D) {
   const btn = (act, label, extra, red) => `<button class="btn ${red ? 'btn-red' : 'btn-ghost'} btn-sm" data-act="${act}" ${extra}>${label}</button>`;
   let body = '';
   if (s.k === 'ok' || s.k === 'na') body = s.why ? `<div class="text-xs text-muted">${esc(s.why)}</div>` : '';
+  else if (s.k === 'wait' && s.al) body = `<div class="text-xs text-muted">${esc(s.why)}</div>${can ? btn('al-sheet', 'เขียนชื่อลูกค้าลงชีต', `data-vin="${esc(c.vin)}"`) : ''}`;
+  else if (s.k === 'bad' && s.al) body = `<div class="text-xs">${s.where ? `<span class="text-muted">${esc(s.where)}</span><br>` : ''}เว็บ: <b>${esc(s.web)}</b><br>ชีต: <b>${q(s.sheet)}</b></div>${can ? `<div class="flex flex-wrap gap-1 mt-1 items-center">${btn('al-sheet', 'เขียนชื่อตาม IDS ลงชีต', `data-vin="${esc(c.vin)}" data-cur="${esc(s.sheet)}"`, true)}<span class="text-xs text-muted">ถ้า IDS ผิด แก้ใน IDS แล้วอัปไฟล์ใหม่</span></div>` : ''}`;
   else if (s.k === 'wait') body = `<div class="text-xs text-muted">${esc(s.why)}</div>${can && s.l ? btn('lt-force', 'เขียนลงชีตตอนนี้', `data-id="${esc(s.l.id)}"`) : ''}`;
   else body = `<div class="text-xs">${s.where ? `<span class="text-muted">${esc(s.where)}</span><br>` : ''}เว็บ: <b>${s.web ? q(s.web) : '(ว่าง)'}</b><br>ชีต: <b>${s.sheet ? q(s.sheet) : '(ว่าง)'}</b></div>
     ${can ? `<div class="flex flex-wrap gap-1 mt-1">${s.l ? btn('lt-force', 'ใช้ของเว็บ (เขียนทับชีต)', `data-id="${esc(s.l.id)}"`, true) : ''}${s.sheet ? btn('sheet-use', s.l ? 'ใช้ของชีต (แก้ล็อก)' : 'ล็อกตามชีต', `data-vin="${esc(c.vin)}"`) : ''}</div>` : ''}`;
@@ -103,6 +118,17 @@ function sheetStBar(cars, D) {
 }
 Object.assign(ACTIONS, {
   'sheet-live'() { shLiveRead(true); },
+  // 30/11: a car IDS allocated: write the booking's customer into the sheet's booking cell (over what is there, after a tap)
+  async 'al-sheet'(el) {
+    const D = derive(), c = D.cars.get(el.dataset.vin); if (!c || !carAlloc(c) || !(typeof ltCan === 'function' && ltCan())) return;
+    const input = { br: c.br, vin: c.vin, ref: c.ref || '', value: String(c.cust), expect: el.dataset.cur || '', force: true, stock_only: true };
+    if (!window.__WEB) { toast(`เว็บตัวอย่างไม่เขียนชีตจริง · เว็บจริงจะเขียน "${input.value}" ลงช่องใบจองของ ${c.vin}`); return; }
+    el.disabled = true;
+    let res = null; try { const mcp = await gsUse(); if (mcp) res = idsGsPayload(await mcp.callTool('Google Sheets', 'lock_cell', input, { cache: false })); } catch (e) { res = { code: (e && e.code) || 'error' }; }
+    if (res && res.ok) { toast(`เขียนลงชีตแล้ว "${input.value}" (${c.vin})`); shLiveRead(true); }
+    else toast(typeof ltSheetWhy === 'function' ? ltSheetWhy(res) : 'เขียนชีตไม่สำเร็จ', 'bad');
+    el.disabled = false;
+  },
   'sheet-filter'(el) { S.filters.shst = S.filters.shst === el.dataset.v ? '' : el.dataset.v; render(); },
   // take the sheet's text: the lock box opens with it typed in (the usual picker: booking / temporary / dealer)
   'sheet-use'(el) {

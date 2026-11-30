@@ -76,6 +76,8 @@ function ltDrop(c, D) {
 // the stock table's "ล็อก" cell for managers / the executive
 function ltCell(c, D, p) {
   const L = ltLockOf(c, D), t = S.lt && S.lt.vin === ltKey(c) ? S.lt : null;
+  // 30/11: a car IDS allocated to a booking is not locked: say so instead of a greyed lock button
+  if (!L && carAlloc(c)) return `<span class="chip" style="background:#e6eefc;color:#1d4fb0">จัดสรรแล้ว</span><div class="text-xs text-muted">ใบจอง ${esc(c.bk)}</div>`;
   if (!ltOpenCar(c) && !ltDemoCar(c) && !L) return c.quota ? null : stockActions(c, p, D, 'lock');
   const asks = ltLocks(c, D).filter(l => l.status === 'pending' && l.replaces);
   const askTxt = asks.length ? `<div class="text-xs" style="color:var(--warn)">${asks.map(l => `${esc(ltRoleShort(l))} ขอแก้เป็น "${esc(ltTextOf(l))}" รอ${esc(l.approver_role || 'คนล็อก')}อนุมัติ`).join('<br>')}</div>` : '';
