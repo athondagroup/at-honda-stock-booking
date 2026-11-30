@@ -31,7 +31,7 @@ function gformParse(link) {
   take('insurance', v => Object.values(GF_INSURANCE).includes(v));
   take('source', v => Object.values(GF_SOURCE).includes(v) || /Lead Bot|Online|Facebook|Telegram/.test(v));
   take('booking_date', v => /^\d{4}-\d{2}-\d{2}$/.test(v));
-  take('color', v => /^[A-Z]{3}$/.test(v));
+  take('color', v => /^[A-Z][A-Z0-9]{2}$/.test(v));
   take('grade', v => /^(RS|SV|V|E|S|EL\+?|ES|RS 4WD|S\+|HuNT)$/.test(v));
   take('discount', v => /discount|ส่วนลด/i.test(v));
   take('note', v => /หมายเหตุ|หมายเหต|note/i.test(v));

@@ -43,9 +43,9 @@ function catParseFull(text) {
     if (/^e:N[12]\s*\(/i.test(line) && !model) model = catModelOf(line);
     if (!model) continue;
     let g = null, cs = null, rest = '';
-    const m = line.match(/^(.+?)\s*\(([A-Z]{3}(?:\s*\/\s*[A-Z]{3})*)\s*\)/);
+    const m = line.match(/^(.+?)\s*\(([A-Z][A-Z0-9]{2}(?:\s*\/\s*[A-Z][A-Z0-9]{2})*)\s*\)/);
     if (m) { g = m[1]; cs = m[2].split('/').map(x => x.trim()); rest = line.slice(m[0].length); }
-    else { const h = line.match(/^(e:HEV Hunt)\s+([A-Z]{3})\b/i); if (h) { g = h[1]; cs = [h[2]]; rest = line.slice(h[0].length); } }
+    else { const h = line.match(/^(e:HEV Hunt)\s+([A-Z][A-Z0-9]{2})\b/i); if (h) { g = h[1]; cs = [h[2]]; rest = line.slice(h[0].length); } }
     // a real price-list row has a price on it; this drops headings and footnotes that happen to have brackets
     if (!g || !/\d{1,3},\d{3}/.test(line) || /[\u0E00-\u0E7F]/.test(g) || g.length > 40) continue;
     const grade = catGradeOf(model, g), key = model + '|' + grade + '|' + (year || '');
@@ -145,7 +145,7 @@ Object.assign(ACTIONS, {
     const m = S.adCat || {}; if (!adminWrite()) return;
     const model = (m.model || '').trim(), grade = (m.grade || '').trim(), colors = String(m.colors || '').split(/[,\s]+/).map(c => c.trim().toUpperCase()).filter(Boolean);
     if (!model || !grade) { toast('ใส่รุ่นและเกรด', 'bad'); return; }
-    if (colors.some(c => !/^[A-Z]{3}$/.test(c))) { toast('รหัสสีใช้ตัวอักษรภาษาอังกฤษ 3 ตัว เช่น MTG', 'bad'); return; }
+    if (colors.some(c => !/^[A-Z][A-Z0-9]{2}$/.test(c))) { toast('รหัสสีใช้ 3 ตัว ขึ้นต้นด้วยอังกฤษ เช่น MTG / RS2', 'bad'); return; }
     if (await catSave(rows => catMerge(rows, [{ model, grade, colors }]), 'หลังบ้าน: เพิ่มรุ่น', `${model} ${grade} ${colors.join(' ')}`)) { S.adCat = null; toast('เพิ่มแล้ว'); render(); }
   },
   async 'cat-del'(el) {

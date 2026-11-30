@@ -229,7 +229,7 @@ function catEditOpen(mo, g) {
 }
 function catEditColors(m) { return [...new Set(String(m.colors || '').split(/[,\s]+/).map(c => c.trim().toUpperCase()).filter(Boolean))]; }
 function catEditModal(m) {
-  const cs = catEditColors(m), bad = cs.filter(c => !/^[A-Z]{3}$/.test(c));
+  const cs = catEditColors(m), bad = cs.filter(c => !/^[A-Z][A-Z0-9]{2}$/.test(c));
   const inp = (c, t) => `<input class="w-32 text-right" inputmode="numeric" data-modal="pr.${c}.${t}" value="${esc(((m.pr || {})[c] || {})[t] || '')}" placeholder="${t === 'cur' ? 'เช่น 649000' : 'ถ้ามี'}" aria-label="${t === 'cur' ? 'ราคาปัจจุบัน' : 'ราคาเดิม'} ${esc(c)}">`;
   return `<div class="flex items-start justify-between gap-3 mb-3"><h2 class="font-head text-xl font-semibold">แก้รุ่น เกรด สี และราคา</h2><button class="btn btn-ghost btn-sm" data-act="close">ปิด</button></div>
     <div class="grid sm:grid-cols-4 gap-3 mb-3">
@@ -237,7 +237,7 @@ function catEditModal(m) {
       <div class="field"><label for="ce-g">เกรด</label><input id="ce-g" data-modal="grade" value="${esc(m.grade)}"></div>
       <div class="field"><label for="ce-y">ปีรุ่น (ค.ศ.)</label><input id="ce-y" data-modal="year" inputmode="numeric" value="${esc(m.year)}"></div>
       <div class="field sm:col-span-4"><label for="ce-c">รหัสสี (คั่นด้วยจุลภาค) แล้วกดนอกช่องเพื่ออัปเดตตารางราคา</label><input id="ce-c" data-modal="colors" data-ce-colors="1" value="${esc(m.colors)}"></div></div>
-    ${bad.length ? `<p class="text-sm mb-2" style="color:var(--bad)">รหัสสีต้องเป็นตัวอังกฤษ 3 ตัว: ${bad.map(esc).join(', ')}</p>` : ''}
+    ${bad.length ? `<p class="text-sm mb-2" style="color:var(--bad)">รหัสสีต้องเป็น 3 ตัว (อังกฤษ/ตัวเลข ขึ้นต้นด้วยอังกฤษ): ${bad.map(esc).join(', ')}</p>` : ''}
     <div class="scroll-x"><table class="tbl text-sm"><thead><tr><th>สี</th><th class="text-right">ราคาปัจจุบัน (บาท รวม VAT)</th><th class="text-right">ราคาเดิม / ก่อนปรับแคมเปญ</th></tr></thead><tbody>
       ${cs.map(c => `<tr><td class="code">${esc(c)}</td><td class="text-right">${inp(c, 'cur')}</td><td class="text-right">${inp(c, 'old')}</td></tr>`).join('') || '<tr><td colspan="3" class="text-muted">ใส่รหัสสีก่อน</td></tr>'}</tbody></table></div>
     <p class="text-xs text-muted mt-2">ราคาเดิมใช้กับรถที่ IDS ระบุ "ราคาเดิม" ในชื่อรุ่น (เช่น CITY ที่ปรับราคาตามแคมเปญ) เว้นว่างได้ · เปลี่ยนชื่อรุ่น/เกรดที่นี่ ไม่เปลี่ยนใบจองเดิม</p>
@@ -247,7 +247,7 @@ async function catEditSave() {
   const m = S.modal; if (!m || m.kind !== 'catedit' || !adminWrite()) return;
   const model = String(m.model || '').trim(), grade = String(m.grade || '').trim(), year = parseInt(m.year, 10) || null, cs = catEditColors(m);
   if (!model || !grade) { toast('ใส่รุ่นและเกรด', 'bad'); return; }
-  if (!cs.length || cs.some(c => !/^[A-Z]{3}$/.test(c))) { toast('รหัสสีใช้ตัวอักษรภาษาอังกฤษ 3 ตัว เช่น MTG', 'bad'); return; }
+  if (!cs.length || cs.some(c => !/^[A-Z][A-Z0-9]{2}$/.test(c))) { toast('รหัสสีใช้ 3 ตัว ขึ้นต้นด้วยอังกฤษ เช่น MTG / RS2', 'bad'); return; }
   const num2 = v => { const n = Number(String(v || '').replace(/[^\d.]/g, '')); return n > 0 ? Math.round(n) : null; };
   const add = [];
   for (const c of cs) {
