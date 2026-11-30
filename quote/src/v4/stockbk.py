@@ -373,3 +373,39 @@ rep("bind: { tab: 'ผูกดอกเบี้ย', head: 'ประเภท
     "bind: { tab: 'ผูกดอกเบี้ย', head: 'ประเภท', cols: ['type', 'bank', 'grp', 'no', 'code', 'month'],\n                heads: ['ประเภท', 'ธนาคาร (มาตรฐานเท่านั้น)', 'กลุ่มรุ่น / กลุ่มดอก', 'ทางเลือก', 'รหัสตาราง', 'เดือนแคมเปญ (ว่าง = ใช้ทุกเดือน)'] },")
 s = s.replace("const b = cfg.bind.find(x => /แคมเปญ/.test(x.type) && x.grp === r.group && cfgStr(x.no) === cfgStr(r.no));",
               "const bOk = x => /แคมเปญ/.test(x.type) && x.grp === r.group && cfgStr(x.no) === cfgStr(r.no), b = cfg.bind.find(x => bOk(x) && cfgStr(x.month) === cfgStr(r.month)) || cfg.bind.find(x => bOk(x) && !cfgStr(x.month));")
+
+# 17. DSP จากแท็บ DSP ในชีตฐานข้อมูลแคมเปญ (30/11): RV (Balloon) % · ดอกเบี้ย DSP · ดอกเบี้ยช่วงต่อขยาย → qcfg/dsp (ดึง/แก้ในหลังบ้าน AT stock)
+#     ไม่มีเอกสาร = ใช้ค่าเดิมในโค้ด
+rep("        const DSP_EXTENSION_RATE_CITY = 3.55;\n        const DSP_EXTENSION_RATE_GENERAL = 3.19;",
+    "        const DSP_EXT = { city: 3.55, general: 3.19 };")
+rep("            isCitySeriesModelKey(mKey) ? DSP_EXTENSION_RATE_CITY : DSP_EXTENSION_RATE_GENERAL",
+    "            isCitySeriesModelKey(mKey) ? DSP_EXT.city : DSP_EXT.general")
+rep("            cfg.contacts = (docs && docs.contacts && docs.contacts.map) || {};\n            return cfg;",
+    "            cfg.contacts = (docs && docs.contacts && docs.contacts.map) || {};\n            cfg.dsp = docs && docs.dsp && Array.isArray(docs.dsp.rows) && docs.dsp.rows.length ? docs.dsp.rows : null;\n            return cfg;")
+rep("        const cfgApply = (cfg) => {\n            atDynModels(cfg.catalog);",
+    """        const DSP_BASE = JSON.stringify({ c: BALLOON_RATE_CITY, o: BALLOON_RATE_OTHERS, s: BALLOON_RATE_STEPWGN, e: BALLOON_RATE_EN2_DSP, rc: DSP_RATE_CITY, rg: DSP_RATE_GENERAL, x: DSP_EXT });
+        const AT_DSP_INFO = { on: false, n: 0 };
+        const atApplyDsp = (rows) => {
+            const b = JSON.parse(DSP_BASE), put = (dst, src) => { Object.keys(dst).forEach(k => delete dst[k]); Object.assign(dst, src); };
+            put(BALLOON_RATE_CITY, b.c); put(BALLOON_RATE_OTHERS, b.o); put(BALLOON_RATE_STEPWGN, b.s); put(BALLOON_RATE_EN2_DSP, b.e);
+            ['general', 'firstJobber', 'youreTheOne'].forEach(k => put(DSP_RATE_CITY[k], b.rc[k])); put(DSP_RATE_GENERAL, b.rg); put(DSP_EXT, b.x);
+            AT_DSP_INFO.on = false; AT_DSP_INFO.n = 0;
+            if (!rows) return;
+            const num = v => { const t = String(v ?? '').replace(/[^\\d.]/g, ''); return t === '' ? null : Number(t); };
+            const terms = r => { const o = {}; [[48, 2], [60, 3], [84, 4]].forEach(([t, i]) => { const n = num(r[i]); if (n !== null) o[t] = n; }); return o; };
+            const pct = o => Object.fromEntries(Object.entries(o).map(([t, n]) => [t, n > 1 ? n / 100 : n]));
+            const BAL = { city: BALLOON_RATE_CITY, others: BALLOON_RATE_OTHERS, step: BALLOON_RATE_STEPWGN, en2: BALLOON_RATE_EN2_DSP };
+            rows.forEach(r => {
+                const item = String(r[0] || ''), grp = String(r[1] || '').trim();
+                if (/RV|Balloon/i.test(item) && BAL[grp]) { put(BAL[grp], pct(terms(r))); AT_DSP_INFO.n++; }
+                else if (/ต่อขยาย/.test(item) && (grp === 'city' || grp === 'general')) { const n = num(r[2]); if (n !== null) { DSP_EXT[grp] = n; AT_DSP_INFO.n++; } }
+                else if (/ดอกเบี้ย\\s*DSP/i.test(item)) {
+                    const t = terms(r), m = grp.match(/^city:(general|firstJobber|youreTheOne)$/);
+                    if (m) { put(DSP_RATE_CITY[m[1]], t); AT_DSP_INFO.n++; } else if (grp === 'general') { put(DSP_RATE_GENERAL, t); AT_DSP_INFO.n++; }
+                }
+            });
+            AT_DSP_INFO.on = AT_DSP_INFO.n > 0;
+        };
+        const cfgApply = (cfg) => {
+            atDynModels(cfg.catalog);
+            atApplyDsp(cfg.dsp);""")
