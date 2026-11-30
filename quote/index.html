@@ -1421,6 +1421,9 @@
   .py-4 {
     padding-block: calc(var(--spacing) * 4);
   }
+  .py-6 {
+    padding-block: calc(var(--spacing) * 6);
+  }
   .py-8 {
     padding-block: calc(var(--spacing) * 8);
   }
@@ -4023,10 +4026,9 @@ const DSP_RATE_CITY = {
   youreTheOne: { 48: 4.5, 60: 4.8, 84: 4.7 }
 };
 const DSP_RATE_GENERAL = { 48: 4.65, 60: 4.95, 84: 4.85 };
-const DSP_EXTENSION_RATE_CITY = 3.55;
-const DSP_EXTENSION_RATE_GENERAL = 3.19;
+const DSP_EXT = { city: 3.55, general: 3.19 };
 const DSP_EXTENSION_NOTE = "*ค่างวดช่วงต่อขยายสัญญาขึ้นอยู่กับดอกเบี้ยในอนาคต ณ วันทำสัญญาต่อขยาย";
-const getDspExtensionRateByModel = (mKey) => isCitySeriesModelKey(mKey) ? DSP_EXTENSION_RATE_CITY : DSP_EXTENSION_RATE_GENERAL;
+const getDspExtensionRateByModel = (mKey) => isCitySeriesModelKey(mKey) ? DSP_EXT.city : DSP_EXT.general;
 const isDspModelEligible = (mKey) => [
   ...CITY_SERIES_MODEL_KEYS,
   "Civic eHEV",
@@ -4391,6 +4393,19 @@ const AT_POFREQ = [
   { l: "ฟรีเช็กระยะค่าแรง ค่าอะไหล่ 5ปี หรือ 100,000 กม." },
   { l: "ฟรีเช็กระยะค่าแรง ค่าอะไหล่3ปี หรือ 60,000 กม." }
 ];
+const giftPieces = (name, modelKey) => {
+  const h = findFocCost(name, modelKey), p = h && String(h.pieces || "").split("|").map((t) => t.split("~")[0].trim()).filter(Boolean);
+  return p && p.length ? p : null;
+};
+const giftIsHonda = (name, modelKey) => {
+  const h = findFocCost(name, modelKey);
+  return !!(h && /honda/i.test(h.vendor || "")) && !/ฮอนด้า|honda/i.test(String(name || "").replace(/^ชุด.*?:/, ""));
+};
+const giftHondaTag = (name, modelKey) => giftIsHonda(name, modelKey) ? " (ฮอนด้า)" : "";
+const giftShowList = (list, modelKey) => (list || []).flatMap((g) => {
+  const t = giftHondaTag(g, modelKey);
+  return (giftPieces(g, modelKey) || [g]).map((x) => x + t);
+});
 const findFocCost = (name, modelKey) => {
   const n = String(name || "").trim().toLowerCase();
   if (!n)
@@ -4542,8 +4557,8 @@ const AT_TABLES = {
   bind: {
     tab: "ผูกดอกเบี้ย",
     head: "ประเภท",
-    cols: ["type", "bank", "grp", "no", "code"],
-    heads: ["ประเภท", "ธนาคาร (มาตรฐานเท่านั้น)", "กลุ่มรุ่น / กลุ่มดอก", "ทางเลือก", "รหัสตาราง"]
+    cols: ["type", "bank", "grp", "no", "code", "month"],
+    heads: ["ประเภท", "ธนาคาร (มาตรฐานเท่านั้น)", "กลุ่มรุ่น / กลุ่มดอก", "ทางเลือก", "รหัสตาราง", "เดือนแคมเปญ (ว่าง = ใช้ทุกเดือน)"]
   },
   reg: {
     tab: "ค่าจดทะเบียน",
@@ -4810,6 +4825,7 @@ const cfgBuild = (docs) => {
   cfg.staff = st.filter(Boolean);
   cfg.settings = { sheetId: AT_SHEET_ID_DEFAULT, activeMonth: "auto", ...docs && docs.settings || {} };
   cfg.contacts = docs && docs.contacts && docs.contacts.map || {};
+  cfg.dsp = docs && docs.dsp && Array.isArray(docs.dsp.rows) && docs.dsp.rows.length ? docs.dsp.rows : null;
   return cfg;
 };
 const AT_STOCK_KEYS = ["camp", "margin", "priv", "reg", "ins", "foc"];
@@ -4853,8 +4869,9 @@ const AT_COLOR_CODE = [
 ];
 const atColorCode = (name) => {
   const hit = AT_COLOR_CODE.find(([re]) => re.test(String(name || "")));
-  return hit ? hit[1] : "";
+  return hit ? hit[1] : AT_DYN_NAMES[name] || "";
 };
+const AT_DYN_NAMES = {};
 const AT_AVAIL = { specs: null, at: "" };
 const AT_SOURCES = ["Walk-in", "Call", "ลูกค้าแนะนำ", "Online – เซลล์หาเอง", "Lead Bot — รับเคสผ่าน Telegram", "ลูกค้าเก่า", "Service", "Honda SPEAR"];
 const AT_COMPANY = { PSC: "บริษัท เอที ฮอนด้า ออโตโมบิล (ภาษีเจริญ) จำกัด", ATE: "บริษัท เอที ฮอนด้า ออโตโมบิล (เอกชัย-บางบอน) จำกัด", SPH: "บริษัท เอที ฮอนด้า ออโตโมบิล (สามพราน) จำกัด", KPA: "บริษัท เอที ฮอนด้า ออโตโมบิล (กำแพงแสน) จำกัด" };
@@ -5000,7 +5017,146 @@ const cfgUseStock = (cfg, stock) => {
   cfg.catalog = stock.catalog || null;
   return cfg;
 };
+const AT_DYN = { keys: [], labels: [], camp: {}, names: {} };
+const atDynModels = (catalog) => {
+  AT_DYN.keys.forEach((mk) => {
+    delete GRADES_DATA[mk];
+    delete MODEL_COLORS[mk];
+    delete AT_PRICE_MAP[mk];
+    delete OPTION_DATA[mk];
+    delete OPTION_DATA_BASE[mk];
+    delete RATE_TABLE_MAP[mk];
+    delete RATE_TABLE_MAP_BASE[mk];
+    delete AT_FEE_GROUP[mk];
+    delete AT_MODEL_CODES[mk];
+    delete INSURANCE_PREMIUMS[mk];
+  });
+  AT_DYN.labels.forEach((l) => {
+    delete MODEL_MAPPING[l];
+    const i = UI_MODELS.indexOf(l);
+    if (i >= 0)
+      UI_MODELS.splice(i, 1);
+  });
+  AT_DYN.keys = [];
+  AT_DYN.labels = [];
+  AT_DYN.camp = {};
+  Object.keys(AT_DYN_NAMES).forEach((k) => delete AT_DYN_NAMES[k]);
+  const prices = catalog && Array.isArray(catalog.prices) ? catalog.prices : [];
+  if (!prices.length)
+    return;
+  const known = new Set;
+  Object.values(AT_PRICE_MAP).forEach((g) => Object.values(g).forEach((x) => known.add(x[0])));
+  const q = catalog.quote || {}, qm = q.models || {}, qc = q.colors || {};
+  const byModel = {};
+  prices.filter((p) => !known.has(p.model) && Number(p.price) > 0 && (p.tier || "cur") === "cur").forEach((p) => {
+    (byModel[p.model] = byModel[p.model] || []).push(p);
+  });
+  Object.entries(byModel).forEach(([model, rows]) => {
+    const meta = qm[model] || {}, mk = "AT:" + model, label = String(meta.label || "").trim() || model;
+    if (MODEL_MAPPING[label])
+      return;
+    const grades = {};
+    rows.forEach((p) => {
+      const y = Number(p.year) || 0;
+      if (!grades[p.grade] || y > grades[p.grade].year)
+        grades[p.grade] = { year: y, rows: [] };
+    });
+    rows.forEach((p) => {
+      const g = grades[p.grade];
+      if ((Number(p.year) || 0) === g.year)
+        g.rows.push(p);
+    });
+    const gl = Object.entries(grades).map(([name, g]) => ({ name, year: g.year, base: Math.min(...g.rows.map((p) => Number(p.price))), rows: g.rows })).sort((a, b) => a.base - b.base);
+    GRADES_DATA[mk] = gl.map((g) => ({ name: g.name, price: g.base }));
+    AT_PRICE_MAP[mk] = Object.fromEntries(gl.map((g) => [g.name, [model, g.name, g.year, "cur"]]));
+    const colors = {};
+    gl.forEach((g) => g.rows.forEach((p) => {
+      const c = String(p.color || "").toUpperCase(), m = qc[c] || {}, name = String(m.th || "").trim() || c;
+      const o = colors[c] = colors[c] || { name, grades: [], code: m.hex || "#9ca3af", price: 0, priceByGrade: {} };
+      if (!o.grades.includes(g.name))
+        o.grades.push(g.name);
+      o.priceByGrade[g.name] = Number(p.price) - g.base;
+      AT_DYN_NAMES[name] = c;
+    }));
+    MODEL_COLORS[mk] = Object.values(colors);
+    OPTION_DATA[mk] = [];
+    OPTION_DATA_BASE[mk] = [];
+    RATE_TABLE_MAP[mk] = {};
+    RATE_TABLE_MAP_BASE[mk] = {};
+    if (meta.camp)
+      AT_DYN.camp[mk] = meta.camp;
+    if (meta.fee) {
+      AT_FEE_GROUP[mk] = { reg: meta.fee === "civicEL" ? "civic" : meta.fee, ins: meta.fee };
+      const twin = AT_GROUP_MKEY[meta.fee === "civicEL" ? "civicEL" : meta.fee];
+      if (twin && AT_MODEL_CODES[twin])
+        AT_MODEL_CODES[mk] = AT_MODEL_CODES[twin];
+    }
+    MODEL_MAPPING[label] = mk;
+    UI_MODELS.push(label);
+    AT_DYN.keys.push(mk);
+    AT_DYN.labels.push(label);
+  });
+};
+const DSP_BASE = JSON.stringify({ c: BALLOON_RATE_CITY, o: BALLOON_RATE_OTHERS, s: BALLOON_RATE_STEPWGN, e: BALLOON_RATE_EN2_DSP, rc: DSP_RATE_CITY, rg: DSP_RATE_GENERAL, x: DSP_EXT });
+const AT_DSP_INFO = { on: false, n: 0 };
+const atApplyDsp = (rows) => {
+  const b = JSON.parse(DSP_BASE), put = (dst, src) => {
+    Object.keys(dst).forEach((k) => delete dst[k]);
+    Object.assign(dst, src);
+  };
+  put(BALLOON_RATE_CITY, b.c);
+  put(BALLOON_RATE_OTHERS, b.o);
+  put(BALLOON_RATE_STEPWGN, b.s);
+  put(BALLOON_RATE_EN2_DSP, b.e);
+  ["general", "firstJobber", "youreTheOne"].forEach((k) => put(DSP_RATE_CITY[k], b.rc[k]));
+  put(DSP_RATE_GENERAL, b.rg);
+  put(DSP_EXT, b.x);
+  AT_DSP_INFO.on = false;
+  AT_DSP_INFO.n = 0;
+  if (!rows)
+    return;
+  const num = (v) => {
+    const t = String(v ?? "").replace(/[^\d.]/g, "");
+    return t === "" ? null : Number(t);
+  };
+  const terms = (r) => {
+    const o = {};
+    [[48, 2], [60, 3], [84, 4]].forEach(([t, i]) => {
+      const n = num(r[i]);
+      if (n !== null)
+        o[t] = n;
+    });
+    return o;
+  };
+  const pct = (o) => Object.fromEntries(Object.entries(o).map(([t, n]) => [t, n > 1 ? n / 100 : n]));
+  const BAL = { city: BALLOON_RATE_CITY, others: BALLOON_RATE_OTHERS, step: BALLOON_RATE_STEPWGN, en2: BALLOON_RATE_EN2_DSP };
+  rows.forEach((r) => {
+    const item = String(r[0] || ""), grp = String(r[1] || "").trim();
+    if (/RV|Balloon/i.test(item) && BAL[grp]) {
+      put(BAL[grp], pct(terms(r)));
+      AT_DSP_INFO.n++;
+    } else if (/ต่อขยาย/.test(item) && (grp === "city" || grp === "general")) {
+      const n = num(r[2]);
+      if (n !== null) {
+        DSP_EXT[grp] = n;
+        AT_DSP_INFO.n++;
+      }
+    } else if (/ดอกเบี้ย\s*DSP/i.test(item)) {
+      const t = terms(r), m = grp.match(/^city:(general|firstJobber|youreTheOne)$/);
+      if (m) {
+        put(DSP_RATE_CITY[m[1]], t);
+        AT_DSP_INFO.n++;
+      } else if (grp === "general") {
+        put(DSP_RATE_GENERAL, t);
+        AT_DSP_INFO.n++;
+      }
+    }
+  });
+  AT_DSP_INFO.on = AT_DSP_INFO.n > 0;
+};
 const cfgApply = (cfg) => {
+  atDynModels(cfg.catalog);
+  atApplyDsp(cfg.dsp);
   const months = cfgMonthsOf(cfg.camp.filter((r) => cfgOn(r.active)));
   const want = cfgThisMonth();
   const month = cfgPickMonth(months, want);
@@ -5017,6 +5173,11 @@ const cfgApply = (cfg) => {
     if (r.group !== "crvHunt" && !AT_ACTIVE.labels[mk])
       AT_ACTIVE.labels[mk] = r.model;
   });
+  Object.entries(AT_DYN.camp).forEach(([mk, g]) => {
+    const rs = cfg.camp.filter((r) => cfgOn(r.active) && r.month === month && r.group === g);
+    if (rs.length)
+      byMkey[mk] = rs;
+  });
   Object.keys(OPTION_DATA_BASE).forEach((mk) => {
     const rows = byMkey[mk];
     if (!rows || !rows.length) {
@@ -5029,7 +5190,7 @@ const cfgApply = (cfg) => {
       const suffix = cfgStr(r.code).split("-").slice(1).join("-") || cfgStr(r.no);
       const id = (r.group === "crvHunt" ? "H" : "") + suffix;
       const promo = cfgStr(r.rate) !== "";
-      const b = cfg.bind.find((x) => /แคมเปญ/.test(x.type) && x.grp === r.group && cfgStr(x.no) === cfgStr(r.no));
+      const bOk = (x) => /แคมเปญ/.test(x.type) && x.grp === r.group && cfgStr(x.no) === cfgStr(r.no), b = cfg.bind.find((x) => bOk(x) && cfgStr(x.month) === cfgStr(r.month)) || cfg.bind.find((x) => bOk(x) && !cfgStr(x.month));
       const table = b ? cfgRateTable(cfg.rates, b.code) : null;
       const o = {
         id,
@@ -5489,6 +5650,36 @@ const adminFmt = (k, v) => {
   }
   return cfgStr(v) || "–";
 };
+const ADMIN_MOVED = [
+  ["admin/cat", "รุ่น เกรด สี และราคา", "ราคารถ ราคาเดิม/ใหม่ · รุ่นใหม่: ชื่อรุ่น ชื่อสีภาษาไทย ค่าจด/ประกัน แคมเปญ ในหน้าใบเสนอราคา"],
+  ["campdb", "ตารางแคมเปญรายเดือน", "ทางเลือก เงินช่วย Honda Margin สิทธิพิเศษ"],
+  ["admin/qrate", "ดอกเบี้ยใบเสนอราคา", "ตารางดอกเบี้ยแคมเปญ และผูกดอกเบี้ยกับทางเลือก/ธนาคาร"],
+  ["admin/fee", "ค่าจดทะเบียน / ประกัน / FOC", "อัตราค่าจด เบี้ยประกัน 1–3 ปี รายการ FOC และทุน"],
+  ["admin/gift", "ของแถมใช้บ่อย", "ปุ่มของแถมด่วน และรายการเริ่มต้น"],
+  ["admin/sales", "รายชื่อเซลล์", "ชื่อ สาขา ที่ใช้ในใบเสนอราคาและใบจอง"],
+  ["admin/users", "ผู้ใช้งานเว็บ", "บัญชี บทบาท สาขา"]
+];
+const AdminMoved = () => /* @__PURE__ */ React.createElement("div", {
+  className: "max-w-3xl mx-auto px-4 py-6"
+}, /* @__PURE__ */ React.createElement("h2", {
+  className: "text-2xl sm:text-3xl font-bold text-gray-900"
+}, "หลังบ้าน"), /* @__PURE__ */ React.createElement("p", {
+  className: "text-sm text-gray-500 mt-1 mb-4"
+}, "ข้อมูลชุดเดียวกับเว็บ AT stock · แก้ที่เว็บ AT stock แล้วหน้าใบเสนอราคาใช้ทันที (เปิดหน้านี้ใหม่ถ้ายังไม่เห็น)"), /* @__PURE__ */ React.createElement("div", {
+  className: "grid sm:grid-cols-2 gap-3"
+}, ADMIN_MOVED.map(([h, t, d]) => /* @__PURE__ */ React.createElement("a", {
+  key: h,
+  href: "../#" + h,
+  className: "block bg-white border border-gray-200 rounded-2xl p-4 hover:border-red-400 hover:shadow transition"
+}, /* @__PURE__ */ React.createElement("span", {
+  className: "flex items-center justify-between gap-2"
+}, /* @__PURE__ */ React.createElement("b", {
+  className: "text-gray-900"
+}, t), /* @__PURE__ */ React.createElement("i", {
+  className: "fa-solid fa-arrow-up-right-from-square text-red-500 text-sm"
+})), /* @__PURE__ */ React.createElement("span", {
+  className: "block text-sm text-gray-500 mt-1"
+}, d)))));
 const AdminPanel = ({ api }) => {
   const { cfg } = api;
   const [sec, setSec] = useState("campaign");
@@ -5644,7 +5835,7 @@ const AdminPanel = ({ api }) => {
     if (listKey !== "camp")
       return null;
     const promo = cfgStr(r.rate) !== "";
-    const b = cfg.bind.find((x) => /แคมเปญ/.test(x.type) && x.grp === r.group && cfgStr(x.no) === cfgStr(r.no));
+    const bOk = (x) => /แคมเปญ/.test(x.type) && x.grp === r.group && cfgStr(x.no) === cfgStr(r.no), b = cfg.bind.find((x) => bOk(x) && cfgStr(x.month) === cfgStr(r.month)) || cfg.bind.find((x) => bOk(x) && !cfgStr(x.month));
     const ok = !promo || b && cfgRateTable(cfg.rates, b.code);
     return { promo, code: b ? b.code : "", ok };
   };
@@ -12273,7 +12464,7 @@ const App = () => {
       expenses: { ...expenses },
       customerName: (customerName || "").trim(),
       extraItems: extraItems.map((x) => ({ name: x.name, price: Number(x.price) || 0, part: x.part || "" })),
-      gifts: gifts.map((g) => String(g || "").trim()).filter(Boolean),
+      gifts: giftShowList(gifts.map((g) => String(g || "").trim()).filter(Boolean), selectedModelKey),
       displayTerms: financeType === "cash" ? [] : [...terms],
       financeLabel,
       bankLabel: bankLabelNow,
@@ -12469,9 +12660,15 @@ const App = () => {
     if (getExpenseValue(expenses.othersAdd) > 0)
       xp.push({ l: expenses.othersAddLabel || "อื่น ๆ", v: getExpenseValue(expenses.othersAdd) });
     const po = [
-      ...gifts.map((g, i) => ({ g: String(g || "").trim(), v: parseFloat(giftValues[i]) || 0 })).filter((x) => x.g && !giftAutoKind(x.g) && !atStdGifts().some((t) => t.l === x.g)).map((x) => {
+      ...gifts.map((g, i) => ({ g: String(g || "").trim(), v: parseFloat(giftValues[i]) || 0 })).filter((x) => x.g && !giftAutoKind(x.g) && !atStdGifts().some((t) => t.l === x.g)).flatMap((x) => {
         const h = findFocCost(x.g, selectedModelKey);
-        return { name: x.g, cost: x.v, ...h ? { part: h.part || "", vendor: h.vendor || "", cat: h.cat || "", sale: Number(h.sale) || 0 } : { nofoc: true } };
+        const pcs = h ? String(h.pieces || "").split("|").filter(Boolean).map((t) => {
+          const [n, pt] = t.split("~");
+          return { name: n.trim(), part: (pt || "").trim() };
+        }) : [];
+        if (pcs.length)
+          return pcs.map((q, i) => ({ name: q.name, part: q.part || h.part || "", vendor: h.vendor || "", cat: h.cat || "", grp: x.g, ptag: h.cat === "DVP Package" ? "(DVP)" : "", cost: i ? 0 : x.v, sale: i ? 0 : Number(h.sale) || 0 }));
+        return [{ name: x.g, cost: x.v, ...h ? { part: h.part || "", vendor: h.vendor || "", cat: h.cat || "", sale: Number(h.sale) || 0 } : { nofoc: true } }];
       }),
       ...(extraItems || []).filter((x) => x && String(x.name || "").trim()).map((x) => ({ name: x.name, part: x.part || "", cpay: true, cprice: Number(x.price) || 0, sale: Number(x.price) || 0, cost: 0 }))
     ];
@@ -12743,7 +12940,7 @@ const App = () => {
     className: "flex-1 bg-transparent outline-none text-base text-gray-700 placeholder-gray-100 focus:placeholder-gray-300",
     placeholder: "..."
   }));
-  const totalGiftCount = useMemo(() => gifts.filter((g) => g.trim() !== "").length, [gifts]);
+  const totalGiftCount = useMemo(() => giftShowList(gifts.filter((g) => g.trim() !== ""), selectedModelKey).length, [gifts, selectedModelKey]);
   const totalGiftValue = useMemo(() => giftValues.reduce((sum, val) => sum + (parseFloat(val) || 0), 0), [giftValues]);
   const totalFocExpense = useMemo(() => totalGiftValue + effectiveDealerInsuranceCost + effectiveDealerRegistrationCost, [totalGiftValue, effectiveDealerInsuranceCost, effectiveDealerRegistrationCost]);
   useEffect(() => {
@@ -12906,6 +13103,10 @@ const App = () => {
     return focMatch(q, selectedModelKey).slice(0, 40);
   }, [focQuery, selectedModelKey, atCfg.version]);
   const giftRows = gifts.map((g, i) => ({ name: g, cost: giftValues[i], i })).filter((x) => String(x.name || "").trim() !== "");
+  const giftShowRows = giftRows.flatMap((r) => {
+    const p = giftPieces(r.name, selectedModelKey);
+    return p ? p.map((pn, pj) => ({ ...r, pn, pj, pk: r.name })) : [r];
+  });
   const setGiftList = (rows) => {
     const names = Array(26).fill(""), costs = Array(26).fill("");
     rows.slice(0, 26).forEach((r, i) => {
@@ -13948,7 +14149,7 @@ const App = () => {
     className: "fa-solid fa-gift text-gray-400"
   }), " รายการของแถม ", /* @__PURE__ */ React.createElement("span", {
     className: "text-sm font-normal text-gray-400 normal-case"
-  }, "(", giftRows.length, " รายการ)")), giftRows.length > 0 && /* @__PURE__ */ React.createElement("button", {
+  }, "(", giftShowRows.length, " รายการ)")), giftRows.length > 0 && /* @__PURE__ */ React.createElement("button", {
     type: "button",
     onClick: () => setGiftList([]),
     className: "hide-in-image no-print text-[11px] text-red-500 underline"
@@ -13958,22 +14159,34 @@ const App = () => {
     className: "text-sm text-gray-400 italic px-2 py-3"
   }, "ยังไม่มีของแถม เพิ่มจากรายการ FOC ด้านล่าง") : /* @__PURE__ */ React.createElement("ol", {
     className: "grid grid-cols-1 md:grid-cols-2 gap-x-8"
-  }, giftRows.map((r, n) => /* @__PURE__ */ React.createElement("li", {
-    key: r.i,
+  }, giftShowRows.map((r, n) => /* @__PURE__ */ React.createElement("li", {
+    key: r.pn !== undefined ? r.i + "-" + r.pj : r.i,
     className: "flex items-center gap-1.5 sm:gap-2 border-b border-gray-50 py-1 min-w-0"
   }, /* @__PURE__ */ React.createElement("span", {
     className: "text-xs text-gray-300 w-5 sm:w-6 font-mono text-right shrink-0"
-  }, n + 1, "."), giftAutoKind(r.name) ? /* @__PURE__ */ React.createElement("span", {
+  }, n + 1, "."), r.pn !== undefined ? /* @__PURE__ */ React.createElement("span", {
+    className: "flex-1 min-w-0 text-sm sm:text-base text-gray-700"
+  }, r.pn, giftHondaTag(r.pk, selectedModelKey), r.pj === 0 && /* @__PURE__ */ React.createElement("span", {
+    className: "hide-in-image no-print ml-1 text-[10px] text-gray-400"
+  }, "· ", String(r.pk).replace(/\s*[:(].*$/, ""))) : giftAutoKind(r.name) ? /* @__PURE__ */ React.createElement("span", {
     className: "flex-1 min-w-0 text-sm sm:text-base text-gray-700"
   }, r.name, /* @__PURE__ */ React.createElement("span", {
     className: "hide-in-image no-print ml-1 text-[10px] text-blue-600 whitespace-nowrap"
-  }, "· ตามใบเสนอราคา")) : /* @__PURE__ */ React.createElement("input", {
+  }, "· ตามใบเสนอราคา")) : giftIsHonda(r.name, selectedModelKey) ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("input", {
+    type: "text",
+    value: r.name,
+    title: r.name,
+    onChange: (e) => editGiftName(r.i, e.target.value),
+    className: "hide-in-image flex-1 min-w-0 bg-transparent outline-none text-sm sm:text-base text-gray-700 text-ellipsis"
+  }), /* @__PURE__ */ React.createElement("span", {
+    className: "only-in-image flex-1 min-w-0 text-sm sm:text-base text-gray-700"
+  }, r.name, " (ฮอนด้า)")) : /* @__PURE__ */ React.createElement("input", {
     type: "text",
     value: r.name,
     title: r.name,
     onChange: (e) => editGiftName(r.i, e.target.value),
     className: "flex-1 min-w-0 bg-transparent outline-none text-sm sm:text-base text-gray-700 text-ellipsis"
-  }), /* @__PURE__ */ React.createElement("span", {
+  }), (r.pn === undefined || r.pj === 0) && /* @__PURE__ */ React.createElement("span", {
     className: "hide-in-image no-print flex items-center gap-1 shrink-0"
   }, !giftAutoKind(r.name) && !atStdGifts().some((t) => t.l === r.name.trim()) && (() => {
     const h = findFocCost(r.name, selectedModelKey);
@@ -15204,7 +15417,7 @@ const App = () => {
     type: "button",
     onClick: () => setReportLimit(reportLimit + 100),
     className: "px-4 py-2 rounded-xl bg-gray-100 text-gray-700 text-xs font-bold"
-  }, "แสดงเพิ่ม (", reportFiltered.length - reportLimit, " รายการ)"))))), viewMode === "admin" && (atCfg.isAdmin ? /* @__PURE__ */ React.createElement(AdminPanel, {
+  }, "แสดงเพิ่ม (", reportFiltered.length - reportLimit, " รายการ)"))))), viewMode === "admin" && (atCfg.isAdmin ? window.__QWEB ? /* @__PURE__ */ React.createElement(AdminMoved, null) : /* @__PURE__ */ React.createElement(AdminPanel, {
     api: atCfg
   }) : /* @__PURE__ */ React.createElement("div", {
     className: "max-w-xl mx-auto text-center py-16 text-gray-500"

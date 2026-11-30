@@ -219,12 +219,33 @@ function dashAcct(D) {
 }
 
 // ---- editing one model + grade by hand (ตกลง 14/10): name, colours, current price and ราคาเดิม per colour
+// ---- หน้าใบเสนอราคาสร้างรุ่นจากรายการนี้ (30/11): รุ่นที่ไม่มีในใบเสนอราคาเดิม ใช้ชื่อรุ่น ชื่อสีภาษาไทย สีที่โชว์ และกลุ่มค่าจด/ประกัน/แคมเปญ ที่กรอกที่นี่
+// catalog.quote = { models: { MODEL: { label, fee, camp } }, colors: { CODE: { th, hex } } }
+const QB_BUILTIN = ['CITY', 'CITY e:HEV', 'CITY HATCHBACK', 'CITY HATCHBACK e:HEV', 'CIVIC e:HEV', 'HR-V e:HEV', 'CR-V e:HEV', 'ACCORD e:HEV', 'e:N2', 'STEP WGN e:HEV'];
+const QB_GROUPS = [['city', 'City'], ['cityHb', 'City Hatchback'], ['civic', 'Civic e:HEV'], ['civicEL', 'Civic e:HEV EL'], ['hrv', 'HR-V e:HEV'], ['crv', 'CR-V e:HEV'], ['accord', 'Accord e:HEV'], ['en2', 'e:N2'], ['step', 'STEP WGN']];
+const QC_TH = { TTW: 'สีขาวทาฟเฟต้า', PMW: 'สีขาวแพลทินัม', MTG: 'สีเทาเมทิเออรอยด์', MTX: 'สีเทาเมทิเออรอยด์', CBL: 'สีดำคริสตัล', CBX: 'สีดำคริสตัล', BSB: 'สีน้ำเงินบริลเลียนท์สปอร์ตตี้', BZR: 'สีแดงเบลซิง', UBG: 'สีเทาเออร์เบิน', UBB: 'สีเทาเออร์เบิน หลังคาดำ', CYB: 'สีน้ำเงินแคนยอนริเวอร์', LUS: 'สีเงินลูน่า', IRB: 'สีแดง Ignite', PSW: 'สีขาว Sunlight', SKC: 'สี Sand Khaki', DMD: 'สีขาวไดมอนด์', TWB: 'สีน้ำเงิน Twilight', PMB: 'สีขาวแพลทินัม หลังคาดำ', RSG: 'สีเทา' };
+const QC_HEX = { TTW: '#f5f5f5', PMW: '#ffffff', PMB: '#ffffff', MTG: '#656868', MTX: '#656868', CBL: '#000000', CBX: '#000000', BSB: '#1f3a60', BZR: '#9e0e1b', UBG: '#787c83', UBB: '#787c83', CYB: '#2c3e57', LUS: '#c0c4c8', DMD: '#f2f2f0' };
+function catQuote() { return (S.ref.get('catalog') || {}).quote || {}; }
+function catQuoteBox(m, cs) {
+  if (QB_BUILTIN.includes(String(m.model || '').trim())) return '<p class="text-xs text-muted mt-3">หน้าใบเสนอราคา: รุ่นนี้ใช้ชื่อเกรด สี และแคมเปญที่ตั้งไว้ในใบเสนอราคาแล้ว ราคาจากตารางนี้</p>';
+  const sel = (k, v, none) => `<select data-modal="${k}"><option value="">${none}</option>${QB_GROUPS.map(([id, t]) => `<option value="${id}" ${v === id ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+  return `<fieldset class="p-3 rounded-lg border border-line mt-3"><legend class="font-head font-semibold px-1">ในหน้าใบเสนอราคา</legend>
+    <div class="grid sm:grid-cols-3 gap-3">
+      <div class="field"><label for="ce-ql">ชื่อรุ่นที่โชว์</label><input id="ce-ql" data-modal="ql" value="${esc(m.ql || '')}" placeholder="${esc(m.model || '')}"></div>
+      <div class="field"><label>ค่าจดทะเบียน / ประกันภัย ใช้อัตราของ</label>${sel('qfee', m.qfee, 'ไม่มี (ใส่เองในใบเสนอราคา)')}</div>
+      <div class="field"><label>ทางเลือกแคมเปญ Honda</label>${sel('qcamp', m.qcamp, 'ไม่มีแคมเปญ (ดอกเบี้ยปกติ)')}</div></div>
+    <table class="tbl text-sm mt-2"><thead><tr><th>รหัสสี</th><th>ชื่อสีภาษาไทย</th><th>สีที่โชว์</th></tr></thead><tbody>
+      ${cs.map(c => { const x = (m.qc || {})[c] || {}; return `<tr><td class="code">${esc(c)}</td><td><input class="w-64" data-modal="qc.${c}.th" value="${esc(x.th || QC_TH[c] || '')}" placeholder="เช่น สีดำคริสตัล"></td><td><input type="color" data-modal="qc.${c}.hex" value="${esc(x.hex || QC_HEX[c] || '#9ca3af')}" aria-label="สีที่โชว์ ${esc(c)}"></td></tr>`; }).join('')}</tbody></table>
+    <p class="text-xs text-muted mt-1">บันทึกแล้วรุ่นนี้ขึ้นในหน้าใบเสนอราคาเอง · เกรดและราคาตามตารางด้านบน</p></fieldset>`;
+}
 function catEditOpen(mo, g) {
   const row = catRows().find(r => r.model === mo && r.grade === g), cs = (CATALOG[mo] || {})[g] || (row ? row.colors : []) || [];
   const all = catPrices().filter(p => p.model === mo && p.grade === g), y = Math.max(0, ...all.map(p => p.year || 0)) || (row && row.year) || bookYear(mo) || Number(todayISO().slice(0, 4));
   const pr = {}; [...new Set([...cs, ...all.filter(p => (p.year || 0) === y).map(p => p.color)])].forEach(c => { pr[c] = { cur: '', old: '' }; });
   all.filter(p => (p.year || 0) === y).forEach(p => { (pr[p.color] ||= { cur: '', old: '' })[priceTier(p)] = String(p.price); });
-  S.modal = { kind: 'catedit', omo: mo, og: g, model: mo, grade: g, year: String(y), colors: Object.keys(pr).sort().join(', '), pr };
+  const qm = catQuote(), qmo = (qm.models || {})[mo] || {}, qc = {};
+  Object.keys(pr).forEach(c => { const x = (qm.colors || {})[c] || {}; qc[c] = { th: x.th || QC_TH[c] || '', hex: x.hex || QC_HEX[c] || '#9ca3af' }; });
+  S.modal = { kind: 'catedit', omo: mo, og: g, model: mo, grade: g, year: String(y), colors: Object.keys(pr).sort().join(', '), pr, ql: qmo.label || '', qfee: qmo.fee || '', qcamp: qmo.camp || '', qc };
   render();
 }
 function catEditColors(m) { return [...new Set(String(m.colors || '').split(/[,\s]+/).map(c => c.trim().toUpperCase()).filter(Boolean))]; }
@@ -240,6 +261,7 @@ function catEditModal(m) {
     ${bad.length ? `<p class="text-sm mb-2" style="color:var(--bad)">รหัสสีต้องเป็น 3 ตัว (อังกฤษ/ตัวเลข ขึ้นต้นด้วยอังกฤษ): ${bad.map(esc).join(', ')}</p>` : ''}
     <div class="scroll-x"><table class="tbl text-sm"><thead><tr><th>สี</th><th class="text-right">ราคาปัจจุบัน (บาท รวม VAT)</th><th class="text-right">ราคาเดิม / ก่อนปรับแคมเปญ</th></tr></thead><tbody>
       ${cs.map(c => `<tr><td class="code">${esc(c)}</td><td class="text-right">${inp(c, 'cur')}</td><td class="text-right">${inp(c, 'old')}</td></tr>`).join('') || '<tr><td colspan="3" class="text-muted">ใส่รหัสสีก่อน</td></tr>'}</tbody></table></div>
+    ${catQuoteBox(m, cs)}
     <p class="text-xs text-muted mt-2">ราคาเดิมใช้กับรถที่ IDS ระบุ "ราคาเดิม" ในชื่อรุ่น (เช่น CITY ที่ปรับราคาตามแคมเปญ) เว้นว่างได้ · เปลี่ยนชื่อรุ่น/เกรดที่นี่ ไม่เปลี่ยนใบจองเดิม</p>
     <div class="flex justify-end gap-2 mt-4"><button class="btn btn-ghost" data-act="close">ยกเลิก</button><button class="btn btn-red" data-act="cat-edit-save">บันทึก</button></div>`;
 }
@@ -260,7 +282,11 @@ async function catEditSave() {
   const extra = cur => {
     // this year's prices of the edited model + grade are replaced; other years follow a rename
     const keep = (cur.prices || []).filter(p => !(p.model === m.omo && p.grade === m.og && (p.year || null) === year)).map(p => p.model === m.omo && p.grade === m.og ? { ...p, model, grade } : p);
-    return { prices: [...keep, ...add] };
+    const qm = JSON.parse(JSON.stringify(cur.quote || {})); qm.models ||= {}; qm.colors ||= {};
+    if (m.omo !== model) delete qm.models[m.omo];
+    if (!QB_BUILTIN.includes(model)) qm.models[model] = { label: String(m.ql || '').trim(), fee: m.qfee || '', camp: m.qcamp || '' };
+    cs.forEach(c => { const x = (m.qc || {})[c] || {}; if (String(x.th || '').trim() || x.hex) qm.colors[c] = { th: String(x.th || '').trim(), hex: x.hex || '' }; });
+    return { prices: [...keep, ...add], quote: qm };
   };
   const ok = await catSave(rows => {
     const i = rows.findIndex(r => r.model === m.omo && r.grade === m.og); if (i >= 0) rows.splice(i, 1);
