@@ -1,7 +1,7 @@
 // ------------------------------------------------------------------ modals
 function renderModal(D) {
   const m = S.modal, root = $('#modal-root');
-  if (!m) { root.innerHTML = ''; return; }
+  if (!m) { root.innerHTML = ''; root.dataset.mk = ''; return; }
   let body = '', wide = false;
   if (m.kind === 'lock') body = lockModal(m, D);
   else if (m.kind === 'remove') body = removeModal(m, D);
@@ -57,9 +57,12 @@ function renderModal(D) {
     <div class="flex justify-end mt-4"><button class="btn btn-red" data-act="close">เสร็จ</button></div>`;
   const ae = document.activeElement, keepFocus = ae && root.contains(ae) ? ae.id : null;
   let caret = null; try { caret = keepFocus && typeof ae.selectionStart === 'number' ? ae.selectionStart : null; } catch (e) { caret = null; }
-  const scroll = root.querySelector('.modal')?.scrollTop || 0;
-  root.innerHTML = `<div class="modal-back ${m.kind === 'gsearch' ? 'top' : ''}" data-act="backdrop"><div class="modal ${wide ? 'wide' : ''}" role="dialog" aria-modal="true">${body}</div></div>`;
-  if (scroll) root.querySelector('.modal').scrollTop = scroll;
+  const html = `<div class="modal-back ${m.kind === 'gsearch' ? 'top' : ''}" data-act="backdrop"><div class="modal ${wide ? 'wide' : ''}" role="dialog" aria-modal="true">${body}</div></div>`;
+  // 30/11: the same modal drawn again (new data from someone else) is changed in place, so its scroll is never reset (phones stuck while scrolling)
+  const mk = m.kind + '|' + (m.id || m.vin || m.ref || '');
+  if (root.dataset.mk === mk && root.querySelector('.modal')) morphInto(root, html);
+  else root.innerHTML = html;   // another modal opens at its top
+  root.dataset.mk = mk;
   const fe = keepFocus && document.getElementById(keepFocus);
   if (fe) { fe.focus(); if (caret !== null) { try { fe.setSelectionRange(caret, caret); } catch (e) { /* not a text input */ } } }
 }

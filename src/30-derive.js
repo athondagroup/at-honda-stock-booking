@@ -903,7 +903,10 @@ async function connect() {
     DB = db;
     if (S.mode !== 'readonly') S.mode = 'shared';
     COLS.forEach(col => db.collection(col).onSnapshot(snap => {
-      S[col] = new Map(snap.docs.map(d => [d.id, d.data()]));
+      const prev = S[col], next = new Map(snap.docs.map(d => [d.id, d.data()]));
+      S[col] = next;
+      // 30/11: ref/avail is only for the quotation page: a change to it alone does not redraw this web
+      if (col === 'ref' && prev && prev.size === next.size && [...next].every(([k, v]) => k === 'avail' || prev.get(k) === v)) return;
       (S.colsLoaded = S.colsLoaded || new Set()).add(col);   // 19/11: sweeps that write wait until every collection has arrived once
       if (col === 'ids') S.idsV++;
       S.dataV++;
@@ -915,7 +918,13 @@ async function connect() {
     S.mode = 'local'; render();
   }
 }
+// 30/11: the screen being touched or scrolled: new data waits until it stops (a redraw mid-scroll made phones stick)
+let busyTimer = null;
+['touchstart', 'touchmove', 'wheel'].forEach(ev => document.addEventListener(ev, () => { S.touchAt = Date.now(); }, { passive: true, capture: true }));
+document.addEventListener('touchend', () => { S.touchAt = Date.now(); }, { passive: true, capture: true });
+document.addEventListener('scroll', () => { S.touchAt = Date.now(); }, { passive: true, capture: true });
 function scheduleRender() {
+  if (S.touchAt && Date.now() - S.touchAt < 700) { if (!busyTimer) busyTimer = setTimeout(() => { busyTimer = null; scheduleRender(); }, 400); return; }
   // a phone photo picker is open: redrawing now would replace the file input and its choice would be lost
   if (S.picking && Date.now() - S.picking < 180000) { S.pendingRender = true; return; }
   const a = document.activeElement;

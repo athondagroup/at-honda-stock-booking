@@ -94,13 +94,15 @@ function qbkAvail(D) {
   for (const [k, o] of Object.entries(old)) out[k].o = { f: o.f, w: o.w, ...(Object.keys(o.b).length ? { b: o.b } : {}) };
   return out;
 }
+// 30/11: same text whatever the key order (jsonb stores keys in its own order, so a plain compare always differed and every open web rewrote it)
+function qbkStable(v) { return v && typeof v === 'object' ? Array.isArray(v) ? '[' + v.map(qbkStable).join(',') + ']' : '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + qbkStable(v[k])).join(',') + '}' : JSON.stringify(v); }
 function qbkPublish() {
   if (!DB || S.mode !== 'shared' || !(typeof ltAllLoaded === 'function' ? ltAllLoaded() : S.colsLoaded)) return;
   if (S.qbkPubAt && Date.now() - S.qbkPubAt < 120000) return;
   S.qbkPubAt = Date.now();
   let specs; try { specs = qbkAvail(derive()); } catch (e) { return; }
   const cur = S.ref.get('avail');
-  if (cur && JSON.stringify(cur.specs || {}) === JSON.stringify(specs)) return;
+  if (cur && qbkStable(cur.specs || {}) === qbkStable(specs)) return;
   write('ref', 'avail', { specs, at: new Date().toISOString(), ...actor() }).catch(() => { /* next round */ });
 }
 function qbkTick() {
