@@ -93,7 +93,7 @@ function claimSalesView(D) {
 }
 function claimOkList(ok, D) {
   const sets = [...new Set(ok.map(x => x.c.batch))];
-  return sets.length ? sets.map(b => { const xs = ok.filter(x => x.c.batch === b); return `<div class="mb-4"><div class="flex flex-wrap items-center gap-2 mb-1"><b class="flex-1">ชุด ${esc(b)} · ${esc(xs[0].a.sales || '')} · ${xs.length} คัน · ยืนยัน ${fmtDT(xs[0].c.ok_at)}${xs[0].c.ok_by ? ' โดย ' + esc(xs[0].c.ok_by) : ''}</b><button class="btn btn-sm btn-red" data-act="cl-print" data-b="${esc(b)}">พิมพ์ใบปะหน้า</button></div>${xs.map(x => claimCarCard(x.a, D, {})).join('')}</div>`; }).join('') : '<p class="text-sm text-muted">ยังไม่มีชุดที่ยืนยันในรอบนี้</p>';
+  return sets.length ? sets.map(b => { const xs = ok.filter(x => x.c.batch === b); return `<div class="mb-4"><div class="flex flex-wrap items-center gap-2 mb-1"><b class="flex-1">ชุด ${esc(b)} · ${esc(xs[0].a.sales || '')} · ${xs.length} คัน · ยืนยัน ${fmtDT(xs[0].c.ok_at)}${xs[0].c.ok_by ? ' โดย ' + esc(xs[0].c.ok_by) : ''}</b><button class="btn btn-sm btn-red" data-act="cl-print" data-b="${esc(b)}" ${isSales() && !crunDoc(xs[0].c.round, xs[0].a.sales || '').checked ? 'disabled title="รอผู้จัดการตรวจยอดก่อน"' : ''}>พิมพ์ใบค่าคอม</button></div>${xs.map(x => claimCarCard(x.a, D, {})).join('')}</div>`; }).join('') : '<p class="text-sm text-muted">ยังไม่มีชุดที่ยืนยันในรอบนี้</p>';
 }
 function claimMgrView(D) {
   const st = claimState(D), tab = st.tab || 'wait';
@@ -226,6 +226,11 @@ Object.assign(ACTIONS, {
     const ok = await claimSet(m.id, c => ({ ...c, status: 'back', back_why: why, back_at: new Date().toISOString(), back_by: S.me.name || '' }), r => r.claim && r.claim.status === 'sent', 'ผจก. ส่งกลับเบิกค่าคอม', why);
     if (ok) { S.modal = null; toast('ส่งกลับให้เซลล์แก้แล้ว'); } render();
   },
-  'cl-print'(el) { claimPrint(el.dataset.b, derive()); }
+  'cl-print'(el) {
+    const D = derive(), a = D.at.find(x => claimOf(x) && claimOf(x).batch === el.dataset.b); if (!a) return;
+    const R = claimOf(a).round, s = a.sales || '';
+    if (isSales() && !crunDoc(R, s).checked) { toast('ใบค่าคอมพิมพ์ได้เมื่อผู้จัดการตรวจยอดแล้ว', 'bad'); return; }
+    crPrint(D, R, s);
+  }
 });
 document.addEventListener('change', ev => { const t = ev.target; if (!t || !t.dataset || t.dataset.cl !== 'round') return; const st = claimState(derive()); st.round = t.value; st.sel = new Set(); render(); });
