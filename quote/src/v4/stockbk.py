@@ -287,3 +287,126 @@ rep('{ "name": "สีขาวแพลทินัม", "grades": ["e:HEV SV (
     '{ "name": "สีขาวแพลทินัม", "grades": ["e:HEV SV (ภายในสีดำ)", "e:HEV RS"]')
 rep('{ "name": "สีน้ำเงินบริลเลียนท์สปอร์ตตี้", "grades": ["e:HEV V", "e:HEV SV (ภายในสีดำ)", "e:HEV SV (ภายในสีเทาแพลทินัม)"]',
     '{ "name": "สีน้ำเงินบริลเลียนท์สปอร์ตตี้", "grades": ["e:HEV V", "e:HEV SV (ภายในสีดำ)"]')
+
+# 14. รุ่นจากหลังบ้าน AT stock (30/11): รุ่นในใบราคา (ref/catalog) ที่ใบเสนอราคายังไม่มี → สร้างรุ่น เกรด สี ให้เอง
+#     ชื่อรุ่น ชื่อสีภาษาไทย สีที่โชว์ กลุ่มค่าจด/ประกัน และแคมเปญ มาจาก catalog.quote ที่กรอกในหลังบ้าน AT stock · ราคา = ราคาปัจจุบันของปีรุ่นล่าสุด
+rep("        const cfgApply = (cfg) => {\n",
+    """        const AT_DYN = { keys: [], labels: [], camp: {}, names: {} };
+        const atDynModels = (catalog) => {
+            AT_DYN.keys.forEach(mk => { delete GRADES_DATA[mk]; delete MODEL_COLORS[mk]; delete AT_PRICE_MAP[mk]; delete OPTION_DATA[mk]; delete OPTION_DATA_BASE[mk]; delete RATE_TABLE_MAP[mk]; delete RATE_TABLE_MAP_BASE[mk]; delete AT_FEE_GROUP[mk]; delete AT_MODEL_CODES[mk]; delete INSURANCE_PREMIUMS[mk]; });
+            AT_DYN.labels.forEach(l => { delete MODEL_MAPPING[l]; const i = UI_MODELS.indexOf(l); if (i >= 0) UI_MODELS.splice(i, 1); });
+            AT_DYN.keys = []; AT_DYN.labels = []; AT_DYN.camp = {}; Object.keys(AT_DYN_NAMES).forEach(k => delete AT_DYN_NAMES[k]);
+            const prices = catalog && Array.isArray(catalog.prices) ? catalog.prices : [];
+            if (!prices.length) return;
+            const known = new Set(); Object.values(AT_PRICE_MAP).forEach(g => Object.values(g).forEach(x => known.add(x[0])));
+            const q = catalog.quote || {}, qm = q.models || {}, qc = q.colors || {};
+            const byModel = {};
+            prices.filter(p => !known.has(p.model) && Number(p.price) > 0 && (p.tier || 'cur') === 'cur').forEach(p => { (byModel[p.model] = byModel[p.model] || []).push(p); });
+            Object.entries(byModel).forEach(([model, rows]) => {
+                const meta = qm[model] || {}, mk = 'AT:' + model, label = String(meta.label || '').trim() || model;
+                if (MODEL_MAPPING[label]) return;
+                const grades = {};
+                rows.forEach(p => { const y = Number(p.year) || 0; if (!grades[p.grade] || y > grades[p.grade].year) grades[p.grade] = { year: y, rows: [] }; });
+                rows.forEach(p => { const g = grades[p.grade]; if ((Number(p.year) || 0) === g.year) g.rows.push(p); });
+                const gl = Object.entries(grades).map(([name, g]) => ({ name, year: g.year, base: Math.min(...g.rows.map(p => Number(p.price))), rows: g.rows })).sort((a, b) => a.base - b.base);
+                GRADES_DATA[mk] = gl.map(g => ({ name: g.name, price: g.base }));
+                AT_PRICE_MAP[mk] = Object.fromEntries(gl.map(g => [g.name, [model, g.name, g.year, 'cur']]));
+                const colors = {};
+                gl.forEach(g => g.rows.forEach(p => {
+                    const c = String(p.color || '').toUpperCase(), m = qc[c] || {}, name = String(m.th || '').trim() || c;
+                    const o = colors[c] = colors[c] || { name, grades: [], code: m.hex || '#9ca3af', price: 0, priceByGrade: {} };
+                    if (!o.grades.includes(g.name)) o.grades.push(g.name);
+                    o.priceByGrade[g.name] = Number(p.price) - g.base;
+                    AT_DYN_NAMES[name] = c;
+                }));
+                MODEL_COLORS[mk] = Object.values(colors);
+                OPTION_DATA[mk] = []; OPTION_DATA_BASE[mk] = []; RATE_TABLE_MAP[mk] = {}; RATE_TABLE_MAP_BASE[mk] = {};
+                if (meta.camp) AT_DYN.camp[mk] = meta.camp;
+                if (meta.fee) {
+                    AT_FEE_GROUP[mk] = { reg: meta.fee === 'civicEL' ? 'civic' : meta.fee, ins: meta.fee };
+                    const twin = AT_GROUP_MKEY[meta.fee === 'civicEL' ? 'civicEL' : meta.fee]; if (twin && AT_MODEL_CODES[twin]) AT_MODEL_CODES[mk] = AT_MODEL_CODES[twin];
+                }
+                MODEL_MAPPING[label] = mk; UI_MODELS.push(label);
+                AT_DYN.keys.push(mk); AT_DYN.labels.push(label);
+            });
+        };
+        const cfgApply = (cfg) => {
+            atDynModels(cfg.catalog);
+""")
+rep("""            Object.keys(OPTION_DATA_BASE).forEach(mk => {
+                const rows = byMkey[mk];""", """            Object.entries(AT_DYN.camp).forEach(([mk, g]) => { const rs = cfg.camp.filter(r => cfgOn(r.active) && r.month === month && r.group === g); if (rs.length) byMkey[mk] = rs; });
+            Object.keys(OPTION_DATA_BASE).forEach(mk => {
+                const rows = byMkey[mk];""")
+rep("        const atColorCode = (name) => { const hit = AT_COLOR_CODE.find(([re]) => re.test(String(name || ''))); return hit ? hit[1] : ''; };",
+    "        const atColorCode = (name) => { const hit = AT_COLOR_CODE.find(([re]) => re.test(String(name || ''))); return hit ? hit[1] : (AT_DYN_NAMES[name] || ''); };\n        const AT_DYN_NAMES = {};")
+
+# 15. หลังบ้านเหลือที่เว็บ AT stock ที่เดียว (30/11): บนเว็บ แท็บหลังบ้านของใบเสนอราคาพาไปหน้านั้น ๆ ในเว็บ AT stock
+rep("{viewMode === 'admin' && (atCfg.isAdmin ? <AdminPanel api={atCfg} />",
+    "{viewMode === 'admin' && (atCfg.isAdmin ? (window.__QWEB ? <AdminMoved /> : <AdminPanel api={atCfg} />)")
+rep("        const AdminPanel = ({ api }) => {",
+    """        const ADMIN_MOVED = [
+            ['admin/cat', 'รุ่น เกรด สี และราคา', 'ราคารถ ราคาเดิม/ใหม่ · รุ่นใหม่: ชื่อรุ่น ชื่อสีภาษาไทย ค่าจด/ประกัน แคมเปญ ในหน้าใบเสนอราคา'],
+            ['campdb', 'ตารางแคมเปญรายเดือน', 'ทางเลือก เงินช่วย Honda Margin สิทธิพิเศษ'],
+            ['admin/qrate', 'ดอกเบี้ยใบเสนอราคา', 'ตารางดอกเบี้ยแคมเปญ และผูกดอกเบี้ยกับทางเลือก/ธนาคาร'],
+            ['admin/fee', 'ค่าจดทะเบียน / ประกัน / FOC', 'อัตราค่าจด เบี้ยประกัน 1–3 ปี รายการ FOC และทุน'],
+            ['admin/gift', 'ของแถมใช้บ่อย', 'ปุ่มของแถมด่วน และรายการเริ่มต้น'],
+            ['admin/sales', 'รายชื่อเซลล์', 'ชื่อ สาขา ที่ใช้ในใบเสนอราคาและใบจอง'],
+            ['admin/users', 'ผู้ใช้งานเว็บ', 'บัญชี บทบาท สาขา']
+        ];
+        const AdminMoved = () => (
+            <div className="max-w-3xl mx-auto px-4 py-6">
+                <h2 className="text-2xl sm:text-3xl font-bold text-gray-900">หลังบ้าน</h2>
+                <p className="text-sm text-gray-500 mt-1 mb-4">ข้อมูลชุดเดียวกับเว็บ AT stock · แก้ที่เว็บ AT stock แล้วหน้าใบเสนอราคาใช้ทันที (เปิดหน้านี้ใหม่ถ้ายังไม่เห็น)</p>
+                <div className="grid sm:grid-cols-2 gap-3">
+                    {ADMIN_MOVED.map(([h, t, d]) => (
+                        <a key={h} href={'../#' + h} className="block bg-white border border-gray-200 rounded-2xl p-4 hover:border-red-400 hover:shadow transition">
+                            <span className="flex items-center justify-between gap-2"><b className="text-gray-900">{t}</b><i className="fa-solid fa-arrow-up-right-from-square text-red-500 text-sm"></i></span>
+                            <span className="block text-sm text-gray-500 mt-1">{d}</span>
+                        </a>
+                    ))}
+                </div>
+            </div>
+        );
+        const AdminPanel = ({ api }) => {""")
+
+# 16. ผูกดอกเบี้ยมีช่องเดือนแคมเปญ (ชีต · 30/11): แถวที่ใส่เดือนตรงกับแคมเปญใช้ก่อน · แถวว่างเดือน = ใช้ทุกเดือน
+rep("bind: { tab: 'ผูกดอกเบี้ย', head: 'ประเภท', cols: ['type', 'bank', 'grp', 'no', 'code'],\n                heads: ['ประเภท', 'ธนาคาร (มาตรฐานเท่านั้น)', 'กลุ่มรุ่น / กลุ่มดอก', 'ทางเลือก', 'รหัสตาราง'] },",
+    "bind: { tab: 'ผูกดอกเบี้ย', head: 'ประเภท', cols: ['type', 'bank', 'grp', 'no', 'code', 'month'],\n                heads: ['ประเภท', 'ธนาคาร (มาตรฐานเท่านั้น)', 'กลุ่มรุ่น / กลุ่มดอก', 'ทางเลือก', 'รหัสตาราง', 'เดือนแคมเปญ (ว่าง = ใช้ทุกเดือน)'] },")
+s = s.replace("const b = cfg.bind.find(x => /แคมเปญ/.test(x.type) && x.grp === r.group && cfgStr(x.no) === cfgStr(r.no));",
+              "const bOk = x => /แคมเปญ/.test(x.type) && x.grp === r.group && cfgStr(x.no) === cfgStr(r.no), b = cfg.bind.find(x => bOk(x) && cfgStr(x.month) === cfgStr(r.month)) || cfg.bind.find(x => bOk(x) && !cfgStr(x.month));")
+
+# 17. DSP จากแท็บ DSP ในชีตฐานข้อมูลแคมเปญ (30/11): RV (Balloon) % · ดอกเบี้ย DSP · ดอกเบี้ยช่วงต่อขยาย → qcfg/dsp (ดึง/แก้ในหลังบ้าน AT stock)
+#     ไม่มีเอกสาร = ใช้ค่าเดิมในโค้ด
+rep("        const DSP_EXTENSION_RATE_CITY = 3.55;\n        const DSP_EXTENSION_RATE_GENERAL = 3.19;",
+    "        const DSP_EXT = { city: 3.55, general: 3.19 };")
+rep("            isCitySeriesModelKey(mKey) ? DSP_EXTENSION_RATE_CITY : DSP_EXTENSION_RATE_GENERAL",
+    "            isCitySeriesModelKey(mKey) ? DSP_EXT.city : DSP_EXT.general")
+rep("            cfg.contacts = (docs && docs.contacts && docs.contacts.map) || {};\n            return cfg;",
+    "            cfg.contacts = (docs && docs.contacts && docs.contacts.map) || {};\n            cfg.dsp = docs && docs.dsp && Array.isArray(docs.dsp.rows) && docs.dsp.rows.length ? docs.dsp.rows : null;\n            return cfg;")
+rep("        const cfgApply = (cfg) => {\n            atDynModels(cfg.catalog);",
+    """        const DSP_BASE = JSON.stringify({ c: BALLOON_RATE_CITY, o: BALLOON_RATE_OTHERS, s: BALLOON_RATE_STEPWGN, e: BALLOON_RATE_EN2_DSP, rc: DSP_RATE_CITY, rg: DSP_RATE_GENERAL, x: DSP_EXT });
+        const AT_DSP_INFO = { on: false, n: 0 };
+        const atApplyDsp = (rows) => {
+            const b = JSON.parse(DSP_BASE), put = (dst, src) => { Object.keys(dst).forEach(k => delete dst[k]); Object.assign(dst, src); };
+            put(BALLOON_RATE_CITY, b.c); put(BALLOON_RATE_OTHERS, b.o); put(BALLOON_RATE_STEPWGN, b.s); put(BALLOON_RATE_EN2_DSP, b.e);
+            ['general', 'firstJobber', 'youreTheOne'].forEach(k => put(DSP_RATE_CITY[k], b.rc[k])); put(DSP_RATE_GENERAL, b.rg); put(DSP_EXT, b.x);
+            AT_DSP_INFO.on = false; AT_DSP_INFO.n = 0;
+            if (!rows) return;
+            const num = v => { const t = String(v ?? '').replace(/[^\\d.]/g, ''); return t === '' ? null : Number(t); };
+            const terms = r => { const o = {}; [[48, 2], [60, 3], [84, 4]].forEach(([t, i]) => { const n = num(r[i]); if (n !== null) o[t] = n; }); return o; };
+            const pct = o => Object.fromEntries(Object.entries(o).map(([t, n]) => [t, n > 1 ? n / 100 : n]));
+            const BAL = { city: BALLOON_RATE_CITY, others: BALLOON_RATE_OTHERS, step: BALLOON_RATE_STEPWGN, en2: BALLOON_RATE_EN2_DSP };
+            rows.forEach(r => {
+                const item = String(r[0] || ''), grp = String(r[1] || '').trim();
+                if (/RV|Balloon/i.test(item) && BAL[grp]) { put(BAL[grp], pct(terms(r))); AT_DSP_INFO.n++; }
+                else if (/ต่อขยาย/.test(item) && (grp === 'city' || grp === 'general')) { const n = num(r[2]); if (n !== null) { DSP_EXT[grp] = n; AT_DSP_INFO.n++; } }
+                else if (/ดอกเบี้ย\\s*DSP/i.test(item)) {
+                    const t = terms(r), m = grp.match(/^city:(general|firstJobber|youreTheOne)$/);
+                    if (m) { put(DSP_RATE_CITY[m[1]], t); AT_DSP_INFO.n++; } else if (grp === 'general') { put(DSP_RATE_GENERAL, t); AT_DSP_INFO.n++; }
+                }
+            });
+            AT_DSP_INFO.on = AT_DSP_INFO.n > 0;
+        };
+        const cfgApply = (cfg) => {
+            atDynModels(cfg.catalog);
+            atApplyDsp(cfg.dsp);""")

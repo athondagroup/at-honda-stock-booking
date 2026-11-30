@@ -241,6 +241,7 @@ Object.assign(ACTIONS, {
         if (!(await cdbSave(k, rows, 'ดึงจากชีต', ch.slice(0, 40), { synced_at: new Date().toISOString(), sheet_id: cdbSheetId() }))) throw new Error('save');
         msgs.push(`${CDB_TAB[k]} ${fromSheet.length} แถว${keep ? ` (เก็บค่าที่แก้ในเว็บไว้ ${keep} แถว ยังไม่ส่งขึ้นชีต)` : ''}`);
       }
+      try { msgs.push(await qrPullSave()); } catch (e2) { msgs.push('ดอกเบี้ยใบเสนอราคา: ดึงไม่ได้ (' + ((e2 && (e2.detail || e2.message)) || '') + ')'); }
       B.busy = ''; B.done = 'ดึงจากชีตแล้ว: ' + msgs.join(' · ');
     } catch (e) { B.busy = ''; B.err = e && e.code === 'nomcp' ? 'มุมมองนี้ยังไม่ได้เชื่อม Google Sheets ใช้กรอกเองหรืออัปโหลดเอกสารแทน' : 'ดึงจากชีตไม่ได้ (ชีตไม่ได้แชร์ หรือชื่อแท็บไม่ตรง) ลองอีกครั้ง'; }
     render();
