@@ -260,7 +260,7 @@ rep('className="hide-in-image no-print flex items-center gap-1 shrink-0">',
     '''className="hide-in-image no-print flex items-center gap-1 shrink-0">
                                                                 {!giftAutoKind(r.name) && !atStdGifts().some(t => t.l === r.name.trim()) && (() => { const h = findFocCost(r.name, selectedModelKey); return h ? <span className="inline-flex items-center gap-1 text-[10px] text-gray-400 max-w-[9rem] truncate" title={[h.part, h.vendor].filter(Boolean).join(' · ')}><FocChip t={focTag(h)} /><span className="hidden sm:inline truncate">{h.part || ''}</span></span> : r.name.trim() ? <span className={`text-[10px] font-bold leading-tight text-right ${String(r.cost ?? '').trim() === '' ? 'text-amber-600' : 'text-gray-400'}`} title="ไม่มีในรายการ FOC ของรุ่นนี้ · ใส่ทุนเอง">ไม่มีใน FOC<br />ใส่ทุนเอง</span> : null; })()}''')
 rep(".map(x => ({ name: x.g, cost: x.v })),",
-    ".map(x => { const h = findFocCost(x.g, selectedModelKey); return { name: x.g, cost: x.v, ...(h ? { part: h.part || '', vendor: h.vendor || '', cat: h.cat || '', sale: Number(h.sale) || 0 } : { nofoc: true }) }; }),")
+    ".flatMap(x => { const h = findFocCost(x.g, selectedModelKey); const pcs = h ? String(h.pieces || '').split('|').filter(Boolean).map(t => { const [n, pt] = t.split('~'); return { name: n.trim(), part: (pt || '').trim() }; }) : []; if (pcs.length) return pcs.map((q, i) => ({ name: q.name, part: q.part || h.part || '', vendor: h.vendor || '', cat: h.cat || '', grp: x.g, ptag: h.cat === 'DVP Package' ? '(DVP)' : '', cost: i ? 0 : x.v, sale: i ? 0 : Number(h.sale) || 0 })); return [{ name: x.g, cost: x.v, ...(h ? { part: h.part || '', vendor: h.vendor || '', cat: h.cat || '', sale: Number(h.sale) || 0 } : { nofoc: true }) }]; }),")
 
 # 11. stock แยกราคาเดิม / ราคาใหม่ (29/11): เลือกรุ่นราคาเดิม → นับเฉพาะรถราคาเดิม · ราคาใหม่ → รถที่เหลือ + Quota ทั้งหมด (Quota เป็นราคาใหม่)
 #     สเปกที่ใบราคาไม่มีราคาเดิมแล้ว → แสดงรวมเหมือนเดิม
@@ -410,3 +410,42 @@ rep("        const cfgApply = (cfg) => {\n            atDynModels(cfg.catalog);"
         const cfgApply = (cfg) => {
             atDynModels(cfg.catalog);
             atApplyDsp(cfg.dsp);""")
+
+# 18. ของแถมที่ลูกค้าเห็น (30/11): ชุด DVP / แพ็คเกจ แยกเป็นชิ้นตามใบสั่งแต่งรถ ไม่ขึ้นคำว่า DVP · ข้อมูลยังเป็นรายการเดียว (ทุน รหัส ใบสั่งแต่งเหมือนเดิม)
+rep("        const findFocCost = (name, modelKey) => {",
+    """        const giftPieces = (name, modelKey) => {
+            const h = findFocCost(name, modelKey), p = h && String(h.pieces || '').split('|').map(t => t.split('~')[0].trim()).filter(Boolean);
+            return p && p.length ? p : null;
+        };
+        const giftShowList = (list, modelKey) => (list || []).flatMap(g => giftPieces(g, modelKey) || [g]);
+        const findFocCost = (name, modelKey) => {""")
+rep("            const giftRows = gifts.map((g, i) => ({ name: g, cost: giftValues[i], i })).filter(x => String(x.name || '').trim() !== '');",
+    "            const giftRows = gifts.map((g, i) => ({ name: g, cost: giftValues[i], i })).filter(x => String(x.name || '').trim() !== '');\n            const giftShowRows = giftRows.flatMap(r => { const p = giftPieces(r.name, selectedModelKey); return p ? p.map((pn, pj) => ({ ...r, pn, pj, pk: r.name })) : [r]; });")
+rep("                                                    {giftRows.map((r, n) => (\n                                                        <li key={r.i} className=\"flex items-center gap-1.5 sm:gap-2 border-b border-gray-50 py-1 min-w-0\">",
+    "                                                    {giftShowRows.map((r, n) => (\n                                                        <li key={r.pn !== undefined ? r.i + '-' + r.pj : r.i} className=\"flex items-center gap-1.5 sm:gap-2 border-b border-gray-50 py-1 min-w-0\">")
+rep("                                                            {giftAutoKind(r.name)\n                                                                ? <span",
+    "                                                            {r.pn !== undefined ? <span className=\"flex-1 min-w-0 text-sm sm:text-base text-gray-700\">{r.pn}{r.pj === 0 && <span className=\"hide-in-image no-print ml-1 text-[10px] text-gray-400\">· {String(r.pk).replace(/\\s*[:(].*$/, '')}</span>}</span> : giftAutoKind(r.name)\n                                                                ? <span")
+rep("                                                            <span className=\"hide-in-image no-print flex items-center gap-1 shrink-0\">",
+    "                                                            {(r.pn === undefined || r.pj === 0) && <span className=\"hide-in-image no-print flex items-center gap-1 shrink-0\">")
+rep("""                                                            </span>
+                                                        </li>
+                                                    ))}
+                                                </ol>""", """                                                            </span>}
+                                                        </li>
+                                                    ))}
+                                                </ol>""")
+rep("            const totalGiftCount = useMemo(() => gifts.filter(g => g.trim() !== '').length, [gifts]);",
+    "            const totalGiftCount = useMemo(() => giftShowList(gifts.filter(g => g.trim() !== ''), selectedModelKey).length, [gifts, selectedModelKey]);")
+rep("                    gifts: gifts.map(g => String(g || '').trim()).filter(Boolean),\n                    displayTerms:",
+    "                    gifts: giftShowList(gifts.map(g => String(g || '').trim()).filter(Boolean), selectedModelKey),\n                    displayTerms:")
+rep('<span className="text-sm font-normal text-gray-400 normal-case">({giftRows.length} รายการ)', '<span className="text-sm font-normal text-gray-400 normal-case">({giftShowRows.length} รายการ)')
+
+# 19. ของแท้ Honda ระบุ "(ฮอนด้า)" ท้ายชื่อในรายการที่ลูกค้าเห็น (30/11) · ร้านใน FOC มีคำว่า Honda
+rep("        const giftShowList = (list, modelKey) => (list || []).flatMap(g => giftPieces(g, modelKey) || [g]);",
+    """        const giftIsHonda = (name, modelKey) => { const h = findFocCost(name, modelKey); return !!(h && /honda/i.test(h.vendor || '')) && !/ฮอนด้า|honda/i.test(String(name || '').replace(/^ชุด.*?:/, '')); };
+        const giftHondaTag = (name, modelKey) => giftIsHonda(name, modelKey) ? ' (ฮอนด้า)' : '';
+        const giftShowList = (list, modelKey) => (list || []).flatMap(g => { const t = giftHondaTag(g, modelKey); return (giftPieces(g, modelKey) || [g]).map(x => x + t); });""")
+rep("{r.pn !== undefined ? <span className=\"flex-1 min-w-0 text-sm sm:text-base text-gray-700\">{r.pn}",
+    "{r.pn !== undefined ? <span className=\"flex-1 min-w-0 text-sm sm:text-base text-gray-700\">{r.pn}{giftHondaTag(r.pk, selectedModelKey)}")
+rep(': <input type="text" value={r.name} title={r.name} onChange={(e) => editGiftName(r.i, e.target.value)} className="flex-1 min-w-0 bg-transparent outline-none text-sm sm:text-base text-gray-700 text-ellipsis" />}',
+    ': giftIsHonda(r.name, selectedModelKey) ? <><input type="text" value={r.name} title={r.name} onChange={(e) => editGiftName(r.i, e.target.value)} className="hide-in-image flex-1 min-w-0 bg-transparent outline-none text-sm sm:text-base text-gray-700 text-ellipsis" /><span className="only-in-image flex-1 min-w-0 text-sm sm:text-base text-gray-700">{r.name} (ฮอนด้า)</span></> : <input type="text" value={r.name} title={r.name} onChange={(e) => editGiftName(r.i, e.target.value)} className="flex-1 min-w-0 bg-transparent outline-none text-sm sm:text-base text-gray-700 text-ellipsis" />}')

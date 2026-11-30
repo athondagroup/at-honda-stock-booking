@@ -4393,6 +4393,19 @@ const AT_POFREQ = [
   { l: "ฟรีเช็กระยะค่าแรง ค่าอะไหล่ 5ปี หรือ 100,000 กม." },
   { l: "ฟรีเช็กระยะค่าแรง ค่าอะไหล่3ปี หรือ 60,000 กม." }
 ];
+const giftPieces = (name, modelKey) => {
+  const h = findFocCost(name, modelKey), p = h && String(h.pieces || "").split("|").map((t) => t.split("~")[0].trim()).filter(Boolean);
+  return p && p.length ? p : null;
+};
+const giftIsHonda = (name, modelKey) => {
+  const h = findFocCost(name, modelKey);
+  return !!(h && /honda/i.test(h.vendor || "")) && !/ฮอนด้า|honda/i.test(String(name || "").replace(/^ชุด.*?:/, ""));
+};
+const giftHondaTag = (name, modelKey) => giftIsHonda(name, modelKey) ? " (ฮอนด้า)" : "";
+const giftShowList = (list, modelKey) => (list || []).flatMap((g) => {
+  const t = giftHondaTag(g, modelKey);
+  return (giftPieces(g, modelKey) || [g]).map((x) => x + t);
+});
 const findFocCost = (name, modelKey) => {
   const n = String(name || "").trim().toLowerCase();
   if (!n)
@@ -12451,7 +12464,7 @@ const App = () => {
       expenses: { ...expenses },
       customerName: (customerName || "").trim(),
       extraItems: extraItems.map((x) => ({ name: x.name, price: Number(x.price) || 0, part: x.part || "" })),
-      gifts: gifts.map((g) => String(g || "").trim()).filter(Boolean),
+      gifts: giftShowList(gifts.map((g) => String(g || "").trim()).filter(Boolean), selectedModelKey),
       displayTerms: financeType === "cash" ? [] : [...terms],
       financeLabel,
       bankLabel: bankLabelNow,
@@ -12647,9 +12660,15 @@ const App = () => {
     if (getExpenseValue(expenses.othersAdd) > 0)
       xp.push({ l: expenses.othersAddLabel || "อื่น ๆ", v: getExpenseValue(expenses.othersAdd) });
     const po = [
-      ...gifts.map((g, i) => ({ g: String(g || "").trim(), v: parseFloat(giftValues[i]) || 0 })).filter((x) => x.g && !giftAutoKind(x.g) && !atStdGifts().some((t) => t.l === x.g)).map((x) => {
+      ...gifts.map((g, i) => ({ g: String(g || "").trim(), v: parseFloat(giftValues[i]) || 0 })).filter((x) => x.g && !giftAutoKind(x.g) && !atStdGifts().some((t) => t.l === x.g)).flatMap((x) => {
         const h = findFocCost(x.g, selectedModelKey);
-        return { name: x.g, cost: x.v, ...h ? { part: h.part || "", vendor: h.vendor || "", cat: h.cat || "", sale: Number(h.sale) || 0 } : { nofoc: true } };
+        const pcs = h ? String(h.pieces || "").split("|").filter(Boolean).map((t) => {
+          const [n, pt] = t.split("~");
+          return { name: n.trim(), part: (pt || "").trim() };
+        }) : [];
+        if (pcs.length)
+          return pcs.map((q, i) => ({ name: q.name, part: q.part || h.part || "", vendor: h.vendor || "", cat: h.cat || "", grp: x.g, ptag: h.cat === "DVP Package" ? "(DVP)" : "", cost: i ? 0 : x.v, sale: i ? 0 : Number(h.sale) || 0 }));
+        return [{ name: x.g, cost: x.v, ...h ? { part: h.part || "", vendor: h.vendor || "", cat: h.cat || "", sale: Number(h.sale) || 0 } : { nofoc: true } }];
       }),
       ...(extraItems || []).filter((x) => x && String(x.name || "").trim()).map((x) => ({ name: x.name, part: x.part || "", cpay: true, cprice: Number(x.price) || 0, sale: Number(x.price) || 0, cost: 0 }))
     ];
@@ -12921,7 +12940,7 @@ const App = () => {
     className: "flex-1 bg-transparent outline-none text-base text-gray-700 placeholder-gray-100 focus:placeholder-gray-300",
     placeholder: "..."
   }));
-  const totalGiftCount = useMemo(() => gifts.filter((g) => g.trim() !== "").length, [gifts]);
+  const totalGiftCount = useMemo(() => giftShowList(gifts.filter((g) => g.trim() !== ""), selectedModelKey).length, [gifts, selectedModelKey]);
   const totalGiftValue = useMemo(() => giftValues.reduce((sum, val) => sum + (parseFloat(val) || 0), 0), [giftValues]);
   const totalFocExpense = useMemo(() => totalGiftValue + effectiveDealerInsuranceCost + effectiveDealerRegistrationCost, [totalGiftValue, effectiveDealerInsuranceCost, effectiveDealerRegistrationCost]);
   useEffect(() => {
@@ -13084,6 +13103,10 @@ const App = () => {
     return focMatch(q, selectedModelKey).slice(0, 40);
   }, [focQuery, selectedModelKey, atCfg.version]);
   const giftRows = gifts.map((g, i) => ({ name: g, cost: giftValues[i], i })).filter((x) => String(x.name || "").trim() !== "");
+  const giftShowRows = giftRows.flatMap((r) => {
+    const p = giftPieces(r.name, selectedModelKey);
+    return p ? p.map((pn, pj) => ({ ...r, pn, pj, pk: r.name })) : [r];
+  });
   const setGiftList = (rows) => {
     const names = Array(26).fill(""), costs = Array(26).fill("");
     rows.slice(0, 26).forEach((r, i) => {
@@ -14126,7 +14149,7 @@ const App = () => {
     className: "fa-solid fa-gift text-gray-400"
   }), " รายการของแถม ", /* @__PURE__ */ React.createElement("span", {
     className: "text-sm font-normal text-gray-400 normal-case"
-  }, "(", giftRows.length, " รายการ)")), giftRows.length > 0 && /* @__PURE__ */ React.createElement("button", {
+  }, "(", giftShowRows.length, " รายการ)")), giftRows.length > 0 && /* @__PURE__ */ React.createElement("button", {
     type: "button",
     onClick: () => setGiftList([]),
     className: "hide-in-image no-print text-[11px] text-red-500 underline"
@@ -14136,22 +14159,34 @@ const App = () => {
     className: "text-sm text-gray-400 italic px-2 py-3"
   }, "ยังไม่มีของแถม เพิ่มจากรายการ FOC ด้านล่าง") : /* @__PURE__ */ React.createElement("ol", {
     className: "grid grid-cols-1 md:grid-cols-2 gap-x-8"
-  }, giftRows.map((r, n) => /* @__PURE__ */ React.createElement("li", {
-    key: r.i,
+  }, giftShowRows.map((r, n) => /* @__PURE__ */ React.createElement("li", {
+    key: r.pn !== undefined ? r.i + "-" + r.pj : r.i,
     className: "flex items-center gap-1.5 sm:gap-2 border-b border-gray-50 py-1 min-w-0"
   }, /* @__PURE__ */ React.createElement("span", {
     className: "text-xs text-gray-300 w-5 sm:w-6 font-mono text-right shrink-0"
-  }, n + 1, "."), giftAutoKind(r.name) ? /* @__PURE__ */ React.createElement("span", {
+  }, n + 1, "."), r.pn !== undefined ? /* @__PURE__ */ React.createElement("span", {
+    className: "flex-1 min-w-0 text-sm sm:text-base text-gray-700"
+  }, r.pn, giftHondaTag(r.pk, selectedModelKey), r.pj === 0 && /* @__PURE__ */ React.createElement("span", {
+    className: "hide-in-image no-print ml-1 text-[10px] text-gray-400"
+  }, "· ", String(r.pk).replace(/\s*[:(].*$/, ""))) : giftAutoKind(r.name) ? /* @__PURE__ */ React.createElement("span", {
     className: "flex-1 min-w-0 text-sm sm:text-base text-gray-700"
   }, r.name, /* @__PURE__ */ React.createElement("span", {
     className: "hide-in-image no-print ml-1 text-[10px] text-blue-600 whitespace-nowrap"
-  }, "· ตามใบเสนอราคา")) : /* @__PURE__ */ React.createElement("input", {
+  }, "· ตามใบเสนอราคา")) : giftIsHonda(r.name, selectedModelKey) ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("input", {
+    type: "text",
+    value: r.name,
+    title: r.name,
+    onChange: (e) => editGiftName(r.i, e.target.value),
+    className: "hide-in-image flex-1 min-w-0 bg-transparent outline-none text-sm sm:text-base text-gray-700 text-ellipsis"
+  }), /* @__PURE__ */ React.createElement("span", {
+    className: "only-in-image flex-1 min-w-0 text-sm sm:text-base text-gray-700"
+  }, r.name, " (ฮอนด้า)")) : /* @__PURE__ */ React.createElement("input", {
     type: "text",
     value: r.name,
     title: r.name,
     onChange: (e) => editGiftName(r.i, e.target.value),
     className: "flex-1 min-w-0 bg-transparent outline-none text-sm sm:text-base text-gray-700 text-ellipsis"
-  }), /* @__PURE__ */ React.createElement("span", {
+  }), (r.pn === undefined || r.pj === 0) && /* @__PURE__ */ React.createElement("span", {
     className: "hide-in-image no-print flex items-center gap-1 shrink-0"
   }, !giftAutoKind(r.name) && !atStdGifts().some((t) => t.l === r.name.trim()) && (() => {
     const h = findFocCost(r.name, selectedModelKey);
