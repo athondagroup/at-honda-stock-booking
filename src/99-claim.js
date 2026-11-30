@@ -87,7 +87,7 @@ function claimSalesView(D) {
       ${st.sel.size ? `<div class="sticky bottom-20 mt-4 p-3 rounded-xl flex items-center gap-3" style="background:var(--ink);color:var(--surface)"><span>เลือก <b>${st.sel.size} คัน</b> · เหลือรวม ${money(ready.filter(x => st.sel.has(x.a.id)).reduce((t, x) => t + num(saleSum(x.a, D).bal), 0))}</span><span class="flex-1"></span><button class="btn btn-red" data-act="cl-send-open">ส่งเบิก ›</button></div>` : ''}`;
   } else if (tab === 'sent') body = sets.length ? sets.map(b => { const xs = sent.filter(x => x.c.batch === b); return `<div class="mb-4"><div class="font-semibold mb-1">ชุด ${esc(b)} · รอบ ${fmtM(xs[0].c.round)} · ส่ง ${fmtDT(xs[0].c.sent_at)} · ${xs.length} คัน</div>${xs.map(x => claimCarCard(x.a, D, {})).join('')}</div>`; }).join('') : '<p class="text-sm text-muted">ไม่มีชุดที่รอ ผจก. ยืนยัน</p>';
   else if (tab === 'back') body = back.map(x => claimCarCard(x.a, D, { gaps: x.gaps })).join('') || '<p class="text-sm text-muted">ไม่มีคันที่ถูกส่งกลับ</p>';
-  else body = claimOkList(ok, D);
+  else body = crSalesBox(D, R) + claimOkList(ok, D);
   return `<div class="flex flex-wrap items-center gap-3 mb-3"><h1 class="font-head text-2xl font-semibold flex-1">ค่าคอมของฉัน</h1>${claimRoundSel(D, st)}</div>
     <div class="flex flex-wrap gap-2 mb-3">${tb('pick', 'เลือกส่งเบิก', ready.length)}${tb('sent', 'รอ ผจก. ยืนยัน', sets.length)}${tb('back', 'ส่งกลับแก้', back.length)}${tb('ok', 'ยืนยันแล้ว', ok.length)}</div>${body}`;
 }
@@ -114,10 +114,11 @@ function claimMgrView(D) {
         <div class="overflow-x-auto"><table class="w-full text-sm"><thead>${th}</thead><tbody>${xs.map(x => tr(x, true)).join('')}</tbody></table></div>
         <p class="text-xs text-muted mt-2">กดแถวเพื่อเปิดใบจอง · ผจก. แก้ตัวเลขแทนเซลล์ไม่ได้ · ส่งกลับต้องใส่เหตุผล</p></div>`; }).join('') : '<p class="text-sm text-muted">ไม่มีชุดที่รอยืนยัน</p>';
   else if (tab === 'ready') body = claimReadyMgr(D, st, th, tr);
+  else if (tab === 'sum') body = crSumView(D, st);
   else if (tab === 'ok') body = claimOkList(ok, D);
   else body = back.length ? `<div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr><th>เซลล์</th><th>ลูกค้า</th><th>เหตุผล</th><th>ส่งกลับเมื่อ</th></tr></thead><tbody>${back.map(x => `<tr class="cursor-pointer" data-act="at-open" data-id="${esc(x.a.id)}"><td>${salesName(x.a.sales)}</td><td>${esc(x.a.cust || '')}</td><td>${esc(x.c.back_why || '')}</td><td>${fmtDT(x.c.back_at)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="text-sm text-muted">ไม่มี</p>';
-  return `<div class="flex flex-wrap items-center gap-3 mb-3"><h1 class="font-head text-2xl font-semibold flex-1">อนุมัติค่าคอม</h1>${tab === 'ok' || tab === 'ready' ? claimRoundSel(D, st) : ''}</div>
-    <div class="flex flex-wrap gap-2 mb-3">${tb('wait', 'รอยืนยัน', sets.length)}${tb('ready', 'ข้อมูลครบ · เซลล์ยังไม่ส่ง', claimMgrRows(D, st.round).ready.length)}${tb('ok', 'ยืนยันแล้ว', 0)}${tb('back', 'ส่งกลับแล้ว', back.length)}</div>${body}`;
+  return `<div class="flex flex-wrap items-center gap-3 mb-3"><h1 class="font-head text-2xl font-semibold flex-1">อนุมัติค่าคอม</h1>${['ok', 'ready', 'sum'].includes(tab) ? claimRoundSel(D, st) : ''}</div>
+    <div class="flex flex-wrap gap-2 mb-3">${tb('wait', 'รอยืนยัน', sets.length)}${tb('ready', 'ข้อมูลครบ · เซลล์ยังไม่ส่ง', claimMgrRows(D, st.round).ready.length)}${tb('ok', 'ยืนยันแล้ว', 0)}${tb('sum', 'สรุปค่าคอมรอบ', 0)}${tb('back', 'ส่งกลับแล้ว', back.length)}</div>${body}`;
 }
 // 30/11: managers and the executive see every car of their branches whose data is complete (and the ones still missing data),
 // not only what the sales sent; they can confirm a seller's complete cars at once (a claim made by the manager)
