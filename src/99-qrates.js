@@ -4,7 +4,7 @@
 // The same documents the quotation page reads: one set of data, edited here only. Only function declarations / ACTIONS / listeners here.
 const QR_DEF = {
   rates: { title: 'ตารางดอกเบี้ย', head: 'รหัสตาราง', cols: ['รหัสตาราง', 'ดาวน์ตั้งแต่ (%)', '48 งวด', '60 งวด', '72 งวด', '84 งวด', '90 งวด', '99 งวด'], w: ['w-44', 'w-20', 'w-16', 'w-16', 'w-16', 'w-16', 'w-16', 'w-16'] },
-  bind: { title: 'ผูกดอกเบี้ย', head: 'ประเภท', cols: ['ประเภท', 'ธนาคาร (มาตรฐานเท่านั้น)', 'กลุ่มรุ่น / กลุ่มดอก', 'ทางเลือก', 'รหัสตาราง'], w: ['w-28', 'w-40', 'w-32', 'w-20', 'w-44'] }
+  bind: { title: 'ผูกดอกเบี้ย', head: 'ประเภท', cols: ['ประเภท', 'ธนาคาร (มาตรฐานเท่านั้น)', 'กลุ่มรุ่น / กลุ่มดอก', 'ทางเลือก', 'รหัสตาราง', 'เดือนแคมเปญ (ว่าง = ใช้ทุกเดือน)'], w: ['w-28', 'w-40', 'w-32', 'w-20', 'w-44', 'w-24'] }
 };
 function qrState() { return S.qr = S.qr || { k: 'rates', q: '', docs: {}, rows: {}, loading: false }; }
 async function qrLoad(force) {
