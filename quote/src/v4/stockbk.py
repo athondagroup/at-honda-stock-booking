@@ -439,3 +439,13 @@ rep("            const totalGiftCount = useMemo(() => gifts.filter(g => g.trim()
 rep("                    gifts: gifts.map(g => String(g || '').trim()).filter(Boolean),\n                    displayTerms:",
     "                    gifts: giftShowList(gifts.map(g => String(g || '').trim()).filter(Boolean), selectedModelKey),\n                    displayTerms:")
 rep('<span className="text-sm font-normal text-gray-400 normal-case">({giftRows.length} รายการ)', '<span className="text-sm font-normal text-gray-400 normal-case">({giftShowRows.length} รายการ)')
+
+# 19. ของแท้ Honda ระบุ "(ฮอนด้า)" ท้ายชื่อในรายการที่ลูกค้าเห็น (30/11) · ร้านใน FOC มีคำว่า Honda
+rep("        const giftShowList = (list, modelKey) => (list || []).flatMap(g => giftPieces(g, modelKey) || [g]);",
+    """        const giftIsHonda = (name, modelKey) => { const h = findFocCost(name, modelKey); return !!(h && /honda/i.test(h.vendor || '')) && !/ฮอนด้า|honda/i.test(String(name || '').replace(/^ชุด.*?:/, '')); };
+        const giftHondaTag = (name, modelKey) => giftIsHonda(name, modelKey) ? ' (ฮอนด้า)' : '';
+        const giftShowList = (list, modelKey) => (list || []).flatMap(g => { const t = giftHondaTag(g, modelKey); return (giftPieces(g, modelKey) || [g]).map(x => x + t); });""")
+rep("{r.pn !== undefined ? <span className=\"flex-1 min-w-0 text-sm sm:text-base text-gray-700\">{r.pn}",
+    "{r.pn !== undefined ? <span className=\"flex-1 min-w-0 text-sm sm:text-base text-gray-700\">{r.pn}{giftHondaTag(r.pk, selectedModelKey)}")
+rep(': <input type="text" value={r.name} title={r.name} onChange={(e) => editGiftName(r.i, e.target.value)} className="flex-1 min-w-0 bg-transparent outline-none text-sm sm:text-base text-gray-700 text-ellipsis" />}',
+    ': giftIsHonda(r.name, selectedModelKey) ? <><input type="text" value={r.name} title={r.name} onChange={(e) => editGiftName(r.i, e.target.value)} className="hide-in-image flex-1 min-w-0 bg-transparent outline-none text-sm sm:text-base text-gray-700 text-ellipsis" /><span className="only-in-image flex-1 min-w-0 text-sm sm:text-base text-gray-700">{r.name} (ฮอนด้า)</span></> : <input type="text" value={r.name} title={r.name} onChange={(e) => editGiftName(r.i, e.target.value)} className="flex-1 min-w-0 bg-transparent outline-none text-sm sm:text-base text-gray-700 text-ellipsis" />}')
