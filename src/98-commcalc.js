@@ -214,10 +214,21 @@ function crSumView(D, st) {
         <p class="text-xs text-muted mt-1">${csiA === null ? 'ยังไม่กรอก CSI' : `CSI ${num(rn.csi)}% → ${crM(csiA)}`} · ${esc(sup.src)}${lock ? '' : ` <button class="underline" data-act="cr-sup" data-v="${sup.perMonth}">ใช้ ${crM(sup.perMonth)}</button>`}</p>
         <div class="text-sm font-semibold mt-3 mb-1">รายการปรับแก้ (+/−)</div>${adj || '<p class="text-xs text-muted">ไม่มี</p>'}${lock ? '' : '<button class="btn btn-ghost btn-sm mt-1" data-act="cr-adj-add">+ เพิ่มรายการ</button>'}</div></div>
     <div class="min-w-0"><div class="card p-3 mb-3"><div class="flex flex-wrap items-center gap-2 mb-2"><h3 class="font-semibold flex-1">${salesName(cur)} · ${c.xs.length} คันที่ยืนยัน</h3>
-        <button class="btn btn-ghost btn-sm" data-act="cr-check">${lock ? 'ยกเลิกการตรวจ' : 'ผจก. ตรวจแล้ว'}</button><button class="btn btn-red btn-sm" data-act="cr-print" ${c.csiOk ? '' : 'disabled title="กรอก CSI ก่อน"'}>พิมพ์สรุปส่งผู้บริหาร</button></div>
+        <button class="btn btn-ghost btn-sm" data-act="cr-check">${lock ? 'ยกเลิกการตรวจ' : 'ผจก. ตรวจแล้ว'}</button><button class="btn btn-red btn-sm" data-act="cr-print" ${!c.csiOk ? 'disabled title="กรอก CSI ก่อน"' : c.warn ? 'disabled title="เลือกช่องให้ครบทุกคันก่อน"' : ''}>พิมพ์ใบปะหน้า (เซลล์คนนี้)</button></div>
       ${lock ? `<p class="text-xs mb-2" style="color:var(--good)">ผจก. ตรวจแล้ว ${esc(rn.checked_by || '')} ${rn.checked_at ? fmtDT(rn.checked_at) : ''} · แก้ไม่ได้จนกว่าจะยกเลิกการตรวจ</p>` : ''}
       <div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr><th>#</th><th class="text-left">ลูกค้า / รถ</th><th class="text-left">ช่อง</th><th class="text-right">Margin</th><th class="text-right">FOC (ส่วนลด+ของแถม)</th><th class="text-right">คงเหลือ</th><th class="text-right">ส่วนพิเศษ (P)</th><th class="text-right">FN (AT)</th><th class="text-right">อุปกรณ์</th><th class="text-right">ประกัน</th><th class="text-right">Ontop</th></tr></thead><tbody>${carRows}</tbody></table></div>
-      <div class="mt-3">${crLinesTable(c, CR_KEYS)}</div></div></div></div>`;
+      <div class="mt-3">${crLinesTable(c, CR_KEYS)}</div></div></div></div>${crOverview(D, R, sellers)}`;
+}
+// the round at a glance (1/12): one row per seller, for the web only (the printed cover is per seller)
+function crOverview(D, R, sellers) {
+  const rs = sellers.filter(x => x.ok).map(x => { const c = crCalc(D, R, x.s), v = k => num(c.L(k).value), mg = c.xs.filter(y => y.chK === 'MG').length;
+    return { x, c, st: c.xs.filter(y => ['S1', 'S2', 'ST'].includes(y.chK)).length, mg, m: v('K30') + v('K31') + v('K32'), ex: v('K33'), sb: v('K34') + v('K35'), mgv: v('K44'), fn: v('K36') + v('K37'), sal: v('K38') + v('K39'), oth: v('K42') + v('K43') + v('ADJ'), net: v('K45'), old: v('OLD') }; });
+  if (!rs.length) return '';
+  const tot = k => rs.reduce((t, r) => t + num(r[k]), 0), td = (v, b) => `<td class="text-right num ${b ? 'font-semibold' : ''}" style="${v < 0 ? 'color:var(--bad)' : ''}">${crM(v)}</td>`;
+  return `<div class="card p-3 mt-3"><h3 class="font-semibold mb-1">ภาพรวมรอบ ${fmtM(R)} · ทุกเซลล์</h3><p class="text-xs text-muted mb-2">ดูในเว็บเท่านั้น · ใบปะหน้าพิมพ์แยกรายคน</p><div class="overflow-x-auto"><table class="w-full text-sm">
+    <thead><tr><th class="text-left">เซลล์</th><th class="text-right">STEP</th><th class="text-right">เหมา</th><th class="text-right">คอม Margin</th><th class="text-right">หักส่วนเกิน</th><th class="text-right">STEP + Bonus</th><th class="text-right">เหมา (บาท)</th><th class="text-right">FN + อุปกรณ์ + ประกัน + Ontop</th><th class="text-right">เงินเดือน + Support</th><th class="text-right">CSI / ขาด-สาย / ปรับแก้</th><th class="text-right">ยอดสุทธิ</th><th class="text-right">รถเก่า (แยก)</th><th class="text-left">ผจก. ตรวจ</th></tr></thead>
+    <tbody>${rs.map(r => `<tr class="border-t border-line cursor-pointer" data-act="cr-pick" data-s="${esc(r.x.s)}"><td class="py-1 pr-2">${salesName(r.x.s)} <span class="text-xs text-muted">${esc(r.x.br || '')}</span></td><td class="text-right num">${r.st}</td><td class="text-right num">${r.mg}</td>${td(r.m)}${td(r.ex)}${td(r.sb)}${td(r.mgv)}${td(r.fn)}${td(r.sal)}${td(r.oth)}${td(r.net, true)}${td(r.old)}<td class="pl-2 text-xs">${r.c.run.checked ? fmtDT(r.c.run.checked_at) : '<span style="color:var(--warn)">ยังไม่ตรวจ</span>'}</td></tr>`).join('')}
+    <tr class="border-t border-line font-semibold"><td class="py-1">รวม ${rs.length} คน</td><td class="text-right num">${tot('st')}</td><td class="text-right num">${tot('mg')}</td>${['m', 'ex', 'sb', 'mgv', 'fn', 'sal', 'oth', 'net', 'old'].map(k => td(tot(k), true)).join('')}<td></td></tr></tbody></table></div></div>`;
 }
 // Sales support suggestion: the seller's cars confirmed in the 3 rounds of the previous quarter (new cars; old cars as typed in those rounds)
 function crSupport(D, R, seller) {
@@ -235,15 +246,17 @@ function crSalesBox(D, R) {
 function crPrint(D, R, seller) {
   const c = crCalc(D, R, seller); if (!c.xs.length) return;
   const rows = c.xs.map((x, i) => { const rc = c.res.cars[i]; return [String(i + 1), `${x.a.cust || ''}\n${x.a.model || ''} ${x.a.grade || ''}`, CommCalc.CH[x.chK] ? CommCalc.CH[x.chK].replace('STEP ', '') : '—', crM(x.r.margin), crM(x.r.foc), crM(rc.o), typeof rc.p === 'number' ? crM(rc.p) : rc.p, crM(rc.fnAt), crM(rc.accSum + rc.insSum)]; });
-  const kv = CR_KEYS.filter(k => k !== 'OLD').map(k => { const l = c.L(k); return [String(l.label || ''), String(l.src || ''), crM(l.value)]; });
-  const spec = { title: 'สรุปค่าคอมเซลล์', sub: `รอบ ${fmtM(R)} · สูตร ${CommCalc.VERSION} · ผู้จัดการตรวจแล้ว · รอผู้บริหารอนุมัติ`, font: '"Sarabun"', fs: 13, compact: true, letter: { lines: brLetter(c.xs[0].a.br), logo: hondaLogo(), logoH: 26 },
+  const kv = ['K30', 'K31', 'K32', 'K33', 'K34', 'K35', 'K44', 'K36', 'K37', 'K38', 'K39', 'K42', 'K43', 'ADJ'].map(k => { const l = c.L(k); return [String(l.label || ''), String(l.src || ''), crM(l.value)]; });
+  kv.push(['ยอดสุทธิ (ก่อนหัก ภงด./ปกส.)', '', crM(c.L('K45').value)]);
+  const nMg = c.xs.filter(x => x.chK === 'MG').length, nSt = c.xs.filter(x => ['S1', 'S2', 'ST'].includes(x.chK)).length;
+  const spec = { title: 'ใบปะหน้าสรุปค่าคอม', sub: `รอบ ${fmtM(R)} · ${c.run.checked ? 'ผู้จัดการตรวจแล้ว' : 'ผู้จัดการยังไม่ได้ตรวจ'} · รอผู้บริหารอนุมัติ`, font: '"Sarabun"', fs: 13, compact: true, letter: { lines: brLetter(c.xs[0].a.br), logo: hondaLogo(), logoH: 26 },
     meta: [`รอบ ${fmtM(R)}`, `พิมพ์ ${fmtD(todayISO())}`, 'เอกสารภายใน'],
-    blocks: [{ kv: [['ที่ปรึกษาการขาย', String(salesName(seller)).replace(/<[^>]*>/g, ''), 'ผจก. ตรวจ', `${c.run.checked_by || '–'} ${c.run.checked_at ? fmtDT(c.run.checked_at) : ''}`]] },
+    blocks: [{ kv: [['ที่ปรึกษาการขาย', String(salesName(seller)).replace(/<[^>]*>/g, ''), 'สาขา', c.xs[0].a.br || ''], ['จำนวนคันที่ยืนยัน', `${c.xs.length} คัน (STEP ${nSt} · เหมา ${nMg})`, 'ผจก. ตรวจ', `${c.run.checked_by || '–'} ${c.run.checked_at ? fmtDT(c.run.checked_at) : ''}`], ['ยอดสุทธิ', `${crM(c.L('K45').value)} บาท`, 'สูตร', CommCalc.VERSION]] },
+      { items: { cols: ['รายการ', 'ที่มา', 'บาท'], widths: [0.3, 0.53, 0.17], rows: kv } },
       { items: { cols: ['#', 'ลูกค้า / รถ', 'ช่อง', 'Margin', 'FOC', 'คงเหลือ', 'ส่วนพิเศษ', 'FN (AT)', 'อุปกรณ์+ประกัน'], widths: [0.04, 0.26, 0.08, 0.1, 0.1, 0.1, 0.1, 0.1, 0.12], rows } },
-      { items: { cols: ['รายการ', 'ที่มา', 'บาท'], widths: [0.28, 0.55, 0.17], rows: kv } },
-      { note: `ยอดสุดท้าย ${crM(c.L('K45').value)} บาท ก่อนหัก ภงด. 5% และ ปกส. · ค่าคอมรถเก่า ${crM(c.L('OLD').value)} บาท แยกนอกยอดนี้` },
+      { note: `ยอดสุทธิ ${crM(c.L('K45').value)} บาท ก่อนหัก ภงด. 5% และ ปกส. · ค่าคอมรถเก่า ${crM(c.L('OLD').value)} บาท แยกนอกยอดนี้` },
       { sign: ['ที่ปรึกษาการขาย', 'ผู้จัดการฝ่ายขาย', 'ผู้บริหาร'] }] };
-  openDoc(spec, docName('สรุปค่าคอม', String(seller).split(/\s+/)[0], R));
+  openDoc(spec, docName('ใบปะหน้าค่าคอม', String(seller).split(/\s+/)[0], R));
 }
 // STEP channel changed in the round summary goes back into the booking's sale terms (1/12): at_step, the AT campaign margin for that
 // step (the month's standard table) and the total margin follow, the old values kept in the terms' history
