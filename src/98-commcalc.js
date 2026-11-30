@@ -180,7 +180,7 @@ function crSellers(D, R) {
   for (const a of D.at) { const c = claimOf(a); if (!a.cancelled && c && c.round === R && claimScopeOk(a) && ['ok', 'sent'].includes(c.status)) { const k = a.sales || ''; const e = m.get(k) || { s: k, br: a.br, ok: 0, wait: 0 }; c.status === 'ok' ? e.ok++ : e.wait++; m.set(k, e); } }
   return [...m.values()].sort((p, q) => q.ok - p.ok || String(p.s).localeCompare(String(q.s), 'th'));
 }
-const crM = v => (Math.round(num(v) * 100) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 });
+const crM = v => ((Math.round(num(v) * 100) / 100) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
 function crLinesTable(c, keys) {
   return `<table class="w-full text-sm">${keys.map(k => { const l = c.L(k); return `<tr class="border-t border-line"><td class="py-1 pr-2">${esc(l.label || '')}${l.flag ? ` <span class="chip" style="background:var(--warn-soft);color:var(--warn)">${esc(l.flag)}</span>` : ''}<div class="text-xs text-muted">${esc(l.src || '')}</div></td><td class="py-1 text-right num nowrap ${k === 'NET' ? 'font-semibold' : ''}" style="${num(l.value) < 0 ? 'color:var(--bad)' : ''}${k === 'NET' ? ';font-size:1.25rem;color:var(--red)' : ''}">${crM(l.value)}</td></tr>`; }).join('')}</table>`;
 }
