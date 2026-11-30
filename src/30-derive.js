@@ -313,6 +313,17 @@ function deriveNow(key) {
       const hit = nos.map(n => logNo.get(n)).find(Boolean);
       if (hit && !held.has(hit.vin) && !X.inv.some(i => i.vin === hit.vin)) { a.logVin = hit.vin; a.logOut = hit.e.out; held.add(hit.vin); a.flow = flowOf(a, today); }
     } }
+  // 30/11: still no car, but a lock on this booking was closed as "IDS allocated this car" (status done): that car is the booking's
+  // (the booking and the car both left the IDS files, so nothing else ties them · ส่งมอบ / แจ้งขาย showed no frame number)
+  { const held = new Set(at.filter(a => !a.cancelled && !a.demo).map(a => (a.rec.flow && a.rec.flow.assign && a.rec.flow.assign.vin) || (a.match && a.match.vin) || a.logVin).filter(Boolean)), byRef = new Map();
+    const tOf = l => String(l.done_at || (l.ids_done && l.ids_done.at) || '');
+    for (const [, l] of S.locks) if (l && l.status === 'done' && l.vin && l.bkref && (l.ids_done || l.done_at)) { const o = byRef.get(l.bkref); if (!o || tOf(l) > tOf(o)) byRef.set(l.bkref, l); }
+    const per = new Map(); byRef.forEach(l => per.set(l.vin, (per.get(l.vin) || 0) + 1));   // one car named by two bookings' latest locks: unclear, left out
+    if (byRef.size) for (const a of at) {
+      if (a.cancelled || a.demo || (a.rec.flow && a.rec.flow.assign && a.rec.flow.assign.vin) || (a.match && a.match.vin) || a.logVin) continue;
+      const l = byRef.get(a.key) || byRef.get('app:' + a.id);
+      if (l && per.get(l.vin) === 1 && !held.has(l.vin) && !cars.has(l.vin)) { a.logVin = l.vin; a.lockVin = true; held.add(l.vin); a.flow = flowOf(a, today); }
+    } }
 
   // still no seller on a car that a web booking holds (allocated or matched): the web booking's seller (9/11)
   for (const a of at) {
