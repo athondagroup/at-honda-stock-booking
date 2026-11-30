@@ -367,3 +367,9 @@ rep("        const AdminPanel = ({ api }) => {",
             </div>
         );
         const AdminPanel = ({ api }) => {""")
+
+# 16. ผูกดอกเบี้ยมีช่องเดือนแคมเปญ (ชีต · 30/11): แถวที่ใส่เดือนตรงกับแคมเปญใช้ก่อน · แถวว่างเดือน = ใช้ทุกเดือน
+rep("bind: { tab: 'ผูกดอกเบี้ย', head: 'ประเภท', cols: ['type', 'bank', 'grp', 'no', 'code'],\n                heads: ['ประเภท', 'ธนาคาร (มาตรฐานเท่านั้น)', 'กลุ่มรุ่น / กลุ่มดอก', 'ทางเลือก', 'รหัสตาราง'] },",
+    "bind: { tab: 'ผูกดอกเบี้ย', head: 'ประเภท', cols: ['type', 'bank', 'grp', 'no', 'code', 'month'],\n                heads: ['ประเภท', 'ธนาคาร (มาตรฐานเท่านั้น)', 'กลุ่มรุ่น / กลุ่มดอก', 'ทางเลือก', 'รหัสตาราง', 'เดือนแคมเปญ (ว่าง = ใช้ทุกเดือน)'] },")
+s = s.replace("const b = cfg.bind.find(x => /แคมเปญ/.test(x.type) && x.grp === r.group && cfgStr(x.no) === cfgStr(r.no));",
+              "const bOk = x => /แคมเปญ/.test(x.type) && x.grp === r.group && cfgStr(x.no) === cfgStr(r.no), b = cfg.bind.find(x => bOk(x) && cfgStr(x.month) === cfgStr(r.month)) || cfg.bind.find(x => bOk(x) && !cfgStr(x.month));")

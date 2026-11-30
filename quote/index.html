@@ -4545,8 +4545,8 @@ const AT_TABLES = {
   bind: {
     tab: "ผูกดอกเบี้ย",
     head: "ประเภท",
-    cols: ["type", "bank", "grp", "no", "code"],
-    heads: ["ประเภท", "ธนาคาร (มาตรฐานเท่านั้น)", "กลุ่มรุ่น / กลุ่มดอก", "ทางเลือก", "รหัสตาราง"]
+    cols: ["type", "bank", "grp", "no", "code", "month"],
+    heads: ["ประเภท", "ธนาคาร (มาตรฐานเท่านั้น)", "กลุ่มรุ่น / กลุ่มดอก", "ทางเลือก", "รหัสตาราง", "เดือนแคมเปญ (ว่าง = ใช้ทุกเดือน)"]
   },
   reg: {
     tab: "ค่าจดทะเบียน",
@@ -5119,7 +5119,7 @@ const cfgApply = (cfg) => {
       const suffix = cfgStr(r.code).split("-").slice(1).join("-") || cfgStr(r.no);
       const id = (r.group === "crvHunt" ? "H" : "") + suffix;
       const promo = cfgStr(r.rate) !== "";
-      const b = cfg.bind.find((x) => /แคมเปญ/.test(x.type) && x.grp === r.group && cfgStr(x.no) === cfgStr(r.no));
+      const bOk = (x) => /แคมเปญ/.test(x.type) && x.grp === r.group && cfgStr(x.no) === cfgStr(r.no), b = cfg.bind.find((x) => bOk(x) && cfgStr(x.month) === cfgStr(r.month)) || cfg.bind.find((x) => bOk(x) && !cfgStr(x.month));
       const table = b ? cfgRateTable(cfg.rates, b.code) : null;
       const o = {
         id,
@@ -5764,7 +5764,7 @@ const AdminPanel = ({ api }) => {
     if (listKey !== "camp")
       return null;
     const promo = cfgStr(r.rate) !== "";
-    const b = cfg.bind.find((x) => /แคมเปญ/.test(x.type) && x.grp === r.group && cfgStr(x.no) === cfgStr(r.no));
+    const bOk = (x) => /แคมเปญ/.test(x.type) && x.grp === r.group && cfgStr(x.no) === cfgStr(r.no), b = cfg.bind.find((x) => bOk(x) && cfgStr(x.month) === cfgStr(r.month)) || cfg.bind.find((x) => bOk(x) && !cfgStr(x.month));
     const ok = !promo || b && cfgRateTable(cfg.rates, b.code);
     return { promo, code: b ? b.code : "", ok };
   };
