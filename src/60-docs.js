@@ -21,6 +21,7 @@ const docImg = id => (S.assetUrls[id] && /^(blob:|data:)/.test(S.assetUrls[id]))
 const docLoadImg = src => new Promise(ok => { if (!src) { ok(null); return; } const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; setTimeout(() => ok(im.complete && im.naturalWidth ? im : null), 6000); });
 // spec: { title, sub, blocks: [{ kv: [[th, td, th, td] | [th, td]] }, { h }, { items: { cols, widths, rows } }, { img, label }, { note }, { sign: [..] }] }
 async function docCanvas(spec) {
+  const DOC_W = spec.landscape ? 1123 : 794, DOC_PAGE_H = spec.landscape ? 794 : 1123;   // landscape A4 (1/12: commission sheet)
   const FF = spec.font ? `${spec.font}, ${DOC_FONT}` : DOC_FONT;   // an official form can ask for Sarabun (23/10)
   try { await document.fonts.load(`16px ${FF}`); await document.fonts.load(`600 16px ${FF}`); await document.fonts.load(`700 16px ${FF}`); } catch (e) { /* use what is there */ }
   const imgs = await Promise.all(spec.blocks.map(b => b.img && !spec.noImg ? docLoadImg(b.img) : null));
@@ -155,12 +156,13 @@ async function docCanvas(spec) {
   if (k < 1) { ctx.translate(DOC_W * (1 - k) / 2, 0); ctx.scale(k, k); }
   ctx.strokeStyle = '#000'; ctx.lineWidth = 1;
   run(ctx, true);
+  cv.landscape = !!spec.landscape;
   return cv;
 }
 const docBlob = (cv, type, q) => new Promise(ok => cv.toBlob(b => ok(b), type, q));
 // a PDF with one JPEG per A4 page (a tall form is cut into pages)
 async function docPdf(cv) {
-  const pw = cv.width, ph = Math.round(pw * DOC_PAGE_H / DOC_W), pages = [];
+  const pw = cv.width, ph = Math.round(pw * (cv.landscape ? 794 / 1123 : 1123 / 794)), pages = [];
   for (let top = 0; top < cv.height - 2; top += ph) {
     const pc = document.createElement('canvas'); pc.width = pw; pc.height = ph;
     const c2 = pc.getContext('2d'); c2.fillStyle = '#fff'; c2.fillRect(0, 0, pw, ph); c2.drawImage(cv, 0, top, pw, Math.min(ph, cv.height - top), 0, 0, pw, Math.min(ph, cv.height - top));
@@ -170,7 +172,7 @@ async function docPdf(cv) {
   let len = 0;
   const put = x => { const b = typeof x === 'string' ? enc.encode(x) : x; chunks.push(b); len += b.length; };
   const obj = (n, body) => { offs[n] = len; put(`${n} 0 obj\n`); body(); put('\nendobj\n'); };
-  const W = 595.28, Hh = 841.89, n = pages.length;
+  const W = cv.landscape ? 841.89 : 595.28, Hh = cv.landscape ? 595.28 : 841.89, n = pages.length;
   put('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
   obj(1, () => put('<< /Type /Catalog /Pages 2 0 R >>'));
   obj(2, () => put(`<< /Type /Pages /Count ${n} /Kids [${pages.map((_, i) => `${3 + i * 3} 0 R`).join(' ')}] >>`));

@@ -257,11 +257,11 @@ function crPrint(D, R, seller) {
     ['ยอดหักส่วนเกิน', v('K33')], ['Bonus', v('K34')], ['STEP', v('K35')], ['คอม Ontop', v('K36')], ['คอม FN + อุปกรณ์ + ประกัน', v('K37')], ['เงินเดือน', v('K38')], ['เงินสนับสนุนการขาย', v('K39')],
     ['รวม คอม', v('K40')], ['รถเก่า', v('OLD')], ['CSI', `${v('K42')}${c.run.csi !== undefined && c.run.csi !== '' ? ` (CSI ${c.run.csi}%)` : ''}`], ['ขาดงาน / สาย (นาทีละ 5 บาท)', v('K43')], ['เหมา (ไม่นับคัน ไม่นับ Margin)', v('K44')],
     ...(num(c.L('ADJ').value) ? [['รายการปรับแก้', `${v('ADJ')} · ${c.L('ADJ').src}`]] : []), ['สรุปรวมค่าคอม', v('NET')]];
-  const spec = { title: `ค่าคอมประจำเดือน ${TH_MON_FULL()[m - 1]} ${y + 543}`, sub: `${String(salesName(seller)).replace(/<[^>]*>/g, '')} · สาขา ${c.xs[0].a.br || ''} · ${c.run.checked ? `ผจก. ตรวจแล้ว ${c.run.checked_by || ''} ${c.run.checked_at ? fmtDT(c.run.checked_at) : ''}` : 'ผจก. ยังไม่ได้ตรวจ'}`, font: '"Sarabun"', fs: 12, compact: true,
+  const spec = { title: `ค่าคอมประจำเดือน ${TH_MON_FULL()[m - 1]} ${y + 543}`, sub: `${String(salesName(seller)).replace(/<[^>]*>/g, '')} · สาขา ${c.xs[0].a.br || ''} · ${c.run.checked ? `ผจก. ตรวจแล้ว ${c.run.checked_by || ''} ${c.run.checked_at ? fmtDT(c.run.checked_at) : ''}` : 'ผจก. ยังไม่ได้ตรวจ'}`, font: '"Sarabun"', fs: 12, compact: true, landscape: true,
     meta: [`รอบ ${fmtM(R)}`, `สูตร ${CommCalc.VERSION}`, `พิมพ์ ${fmtD(todayISO())}`],
-    blocks: [{ items: { cols: ['#', 'ลูกค้า / รุ่น / ตัวถัง', 'จอง / ออกรถ', 'On top', 'STEP / เหมา', 'Margin', 'FOC ที่ใช้', 'FN', 'ประ\nกัน', 'อุป\nกรณ์', 'ที่มา', 'คงเหลือ', 'MG พิเศษ'], widths: [0.035, 0.215, 0.09, 0.055, 0.07, 0.08, 0.08, 0.065, 0.055, 0.065, 0.06, 0.075, 0.055], rows: cars } },
-      { items: { cols: ['สรุป', 'บาท'], widths: [0.5, 0.5], rows: sum } },
-      { kv: [['สำหรับเจ้าหน้าที่ฝ่ายบัญชี', ''], ['Commission', ''], ['เงินเดือน', ''], ['หัก ภงด. 5%', ''], ['หัก ปกส.', '']] },
+    blocks: [{ items: { cols: ['#', 'ลูกค้า / รุ่น / ตัวถัง', 'จอง / ออกรถ', 'On top', 'STEP / เหมา', 'Margin', 'FOC ที่ใช้', 'FN', 'ประกัน', 'อุปกรณ์', 'ที่มา', 'คงเหลือ', 'MG พิเศษ'], widths: [0.03, 0.2, 0.08, 0.05, 0.065, 0.075, 0.075, 0.065, 0.055, 0.06, 0.1, 0.075, 0.07], rows: cars } },
+      { items: { cols: ['สรุป', 'บาท', 'สรุป', 'บาท'], widths: [0.27, 0.23, 0.27, 0.23], rows: (() => { const h = Math.ceil(sum.length / 2), out = []; for (let i = 0; i < h; i++) out.push([...sum[i], ...(sum[i + h] || ['', ''])]); return out; })() } },
+      { items: { cols: ['สำหรับเจ้าหน้าที่ฝ่ายบัญชี', 'Commission', 'เงินเดือน', 'หัก ภงด. 5%', 'หัก ปกส.'], widths: [0.24, 0.19, 0.19, 0.19, 0.19], rows: [['', '', '', '', '']] } },
       { sign: ['ที่ปรึกษาการขาย', 'ผู้จัดการฝ่ายขาย', 'ผู้บริหาร'] }] };
   openDoc(spec, docName('ค่าคอม', String(seller).split(/\s+/)[0], R));
 }
