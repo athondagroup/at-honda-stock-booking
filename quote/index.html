@@ -12512,7 +12512,8 @@ const App = () => {
         reg_by: registrationPayer === "dealer" ? "AT แถม" : "ลูกค้าซื้อ",
         reg_type: registrationType === "corporate" ? "นิติบุคคล" : "บุคคลธรรมดา",
         extra_pay: xp,
-        ...!cash && Number(b.creditIns) > 0 ? { ins_credit: Number(b.creditIns), ins_credit_by: b.creditInsBy === "pay" ? "pay" : "down" } : {}
+        ...!cash && Number(b.creditIns) > 0 ? { ins_credit: Number(b.creditIns), ins_credit_by: b.creditInsBy === "pay" ? "pay" : "down" } : {},
+        ...!cash && isFinite(parseFloat(b.fnPct)) ? { fn_pct: parseFloat(b.fnPct) } : {}
       },
       po,
       sum: { model: uiModelShort(uiModel), grade: grade?.name || "", color: color?.name || "", price: carPrice + colorPriceVal, tier: ((AT_PRICE_MAP[MODEL_MAPPING[uiModel]] || {})[grade?.name] || [])[3] || "", net: netPrice, cash, down: cash ? 0 : downAmount, term: cash ? "" : term, rate: inst.rate, monthly: inst.monthly, campaign: campaign?.name || "" }
