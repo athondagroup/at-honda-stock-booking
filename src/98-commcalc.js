@@ -169,6 +169,8 @@ function crCars(D, R, seller) { return D.at.filter(a => !a.cancelled && (a.sales
 function crCalc(D, R, seller) {
   const run = crunDoc(R, seller), xs = crCars(D, R, seller).map(a => crRow(a, D, run));
   const res = CommCalc.commCalc(xs.map(x => x.r), { salary: run.salary, support: run.support, supportSrc: run.support_src, csiPct: run.csi, absentDays: run.absent, lateMinutes: run.late, adjustments: run.adj || [], oldCarCom: run.old });
+  const old = res.lines.find(l => l.key === 'OLD'); if (old) { old.label = 'รถเก่า'; old.flag = ''; old.src = 'กรอกเอง (1–2 คัน 7,000 / 3 คันขึ้นไป 8,000 ต่อคัน)'; }
+  res.lines.push({ key: 'NET', label: 'สรุปรวมค่าคอม', value: num(res.K.K45) + num(old && old.value), src: 'รวมคอม + รถเก่า + CSI + ขาด/สาย + เหมา + ปรับแก้' });
   const L = k => res.lines.find(l => l.key === k) || { value: 0 };
   return { run, xs, res, L, warn: xs.some(x => x.warn.length), csiOk: run.csi !== undefined && run.csi !== null && run.csi !== '' };
 }
@@ -180,16 +182,16 @@ function crSellers(D, R) {
 }
 const crM = v => (Math.round(num(v) * 100) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 });
 function crLinesTable(c, keys) {
-  return `<table class="w-full text-sm">${keys.map(k => { const l = c.L(k); return `<tr class="border-t border-line"><td class="py-1 pr-2">${esc(l.label || '')}${l.flag ? ` <span class="chip" style="background:var(--warn-soft);color:var(--warn)">${esc(l.flag)}</span>` : ''}<div class="text-xs text-muted">${esc(l.src || '')}</div></td><td class="py-1 text-right num nowrap ${k === 'K45' ? 'font-semibold' : ''}" style="${num(l.value) < 0 ? 'color:var(--bad)' : ''}${k === 'K45' ? ';font-size:1.25rem;color:var(--red)' : ''}">${crM(l.value)}</td></tr>`; }).join('')}</table>`;
+  return `<table class="w-full text-sm">${keys.map(k => { const l = c.L(k); return `<tr class="border-t border-line"><td class="py-1 pr-2">${esc(l.label || '')}${l.flag ? ` <span class="chip" style="background:var(--warn-soft);color:var(--warn)">${esc(l.flag)}</span>` : ''}<div class="text-xs text-muted">${esc(l.src || '')}</div></td><td class="py-1 text-right num nowrap ${k === 'NET' ? 'font-semibold' : ''}" style="${num(l.value) < 0 ? 'color:var(--bad)' : ''}${k === 'NET' ? ';font-size:1.25rem;color:var(--red)' : ''}">${crM(l.value)}</td></tr>`; }).join('')}</table>`;
 }
-const CR_KEYS = ['K27', 'K28', 'K29', 'K30', 'K31', 'K32', 'K33', 'K34', 'K35', 'K36', 'K37', 'K38', 'K39', 'K40', 'K44', 'K42', 'K43', 'ADJ', 'K45', 'OLD'];
+const CR_KEYS = ['K27', 'K28', 'K29', 'K30', 'K31', 'K32', 'K33', 'K34', 'K35', 'K36', 'K37', 'K38', 'K39', 'K40', 'OLD', 'K42', 'K43', 'K44', 'ADJ', 'NET'];
 function crSumView(D, st) {
   const R = st.round, sellers = crSellers(D, R);
   if (!sellers.length) return `<p class="text-sm text-muted">รอบ ${fmtM(R)} ยังไม่มีคันที่ผู้จัดการยืนยัน · ยืนยันที่แท็บ "รอยืนยัน" หรือ "ข้อมูลครบ · เซลล์ยังไม่ส่ง" แล้วยอดจะคิดที่นี่</p>`;
   const cur = sellers.some(x => x.s === st.crS) ? st.crS : sellers[0].s; st.crS = cur;
   const list = sellers.map(x => { const c = x.ok ? crCalc(D, R, x.s) : null, rn = c ? c.run : {};
     const tag = !x.ok ? chip('รอยืนยันคัน', 'neutral') : rn.checked ? chip('ผจก. ตรวจแล้ว', 'good') : !c.csiOk ? chip('ยังไม่กรอก CSI', 'warn') : c.warn ? chip('ต้องเลือกช่อง', 'warn') : chip('รอ ผจก. ตรวจ', 'neutral');
-    return `<tr class="border-t border-line cursor-pointer ${x.s === cur ? 'font-semibold' : ''}" style="${x.s === cur ? 'background:var(--surface-2)' : ''}" data-act="cr-pick" data-s="${esc(x.s)}"><td class="py-2 pr-2">${salesName(x.s)}<div class="text-xs text-muted font-normal">${esc(x.br || '')}</div></td><td class="text-right num">${x.ok}</td><td class="text-right num">${x.wait}</td><td class="text-right num">${c ? crM(c.L('K45').value) : '—'}</td><td class="pl-2">${tag}</td></tr>`; }).join('');
+    return `<tr class="border-t border-line cursor-pointer ${x.s === cur ? 'font-semibold' : ''}" style="${x.s === cur ? 'background:var(--surface-2)' : ''}" data-act="cr-pick" data-s="${esc(x.s)}"><td class="py-2 pr-2">${salesName(x.s)}<div class="text-xs text-muted font-normal">${esc(x.br || '')}</div></td><td class="text-right num">${x.ok}</td><td class="text-right num">${x.wait}</td><td class="text-right num">${c ? crM(c.L('NET').value) : '—'}</td><td class="pl-2">${tag}</td></tr>`; }).join('');
   const c = crCalc(D, R, cur), rn = c.run, lock = !!rn.checked, dis = lock ? 'disabled' : '';
   const inp = (k, label, v, extra) => `<div class="field"><label for="cr-${k}">${label}</label><input id="cr-${k}" type="number" inputmode="decimal" data-cr="${k}" value="${esc(v ?? '')}" ${dis} ${extra || ''}></div>`;
   const csiA = c.csiOk ? CommCalc.csiAmount(num(rn.csi)) : null;
@@ -210,7 +212,7 @@ function crSumView(D, st) {
   <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr))">
     <div class="min-w-0"><div class="card p-3 mb-3"><h3 class="font-semibold mb-1">เซลล์ในรอบ ${fmtM(R)}</h3><div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr><th class="text-left">เซลล์</th><th class="text-right">ยืนยัน</th><th class="text-right">รอ</th><th class="text-right">ยอดสุทธิ</th><th></th></tr></thead><tbody>${list}</tbody></table></div></div>
       <div class="card p-3 mb-3"><h3 class="font-semibold mb-2">กรอกรายเดือน · ${salesName(cur)}</h3>
-        <div class="grid gap-2" style="grid-template-columns:1fr 1fr">${inp('salary', 'เงินเดือน', rn.salary)}${inp('csi', 'CSI เดือนนี้ (%)', rn.csi, 'step="0.01"')}${inp('absent', 'ขาดงาน (วัน)', rn.absent)}${inp('late', 'สาย (นาที)', rn.late)}${inp('support', 'Sales support (บาท)', rn.support)}${inp('old', 'ค่าคอมรถเก่า (แยกนอกยอดสุทธิ)', rn.old)}${inp('old_n', 'รถเก่าเทิร์นเดือนนี้ (คัน)', rn.old_n)}</div>
+        <div class="grid gap-2" style="grid-template-columns:1fr 1fr">${inp('salary', 'เงินเดือน', rn.salary)}${inp('csi', 'CSI เดือนนี้ (%)', rn.csi, 'step="0.01"')}${inp('absent', 'ขาดงาน (วัน)', rn.absent)}${inp('late', 'สาย (นาที)', rn.late)}${inp('support', 'Sales support (บาท)', rn.support)}${inp('old', 'ค่าคอมรถเก่า (บาท)', rn.old)}${inp('old_n', 'รถเก่าเทิร์นเดือนนี้ (คัน)', rn.old_n)}</div>
         <p class="text-xs text-muted mt-1">${csiA === null ? 'ยังไม่กรอก CSI' : `CSI ${num(rn.csi)}% → ${crM(csiA)}`} · ${esc(sup.src)}${lock ? '' : ` <button class="underline" data-act="cr-sup" data-v="${sup.perMonth}">ใช้ ${crM(sup.perMonth)}</button>`}</p>
         <div class="text-sm font-semibold mt-3 mb-1">รายการปรับแก้ (+/−)</div>${adj || '<p class="text-xs text-muted">ไม่มี</p>'}${lock ? '' : '<button class="btn btn-ghost btn-sm mt-1" data-act="cr-adj-add">+ เพิ่มรายการ</button>'}</div></div>
     <div class="min-w-0"><div class="card p-3 mb-3"><div class="flex flex-wrap items-center gap-2 mb-2"><h3 class="font-semibold flex-1">${salesName(cur)} · ${c.xs.length} คันที่ยืนยัน</h3>
@@ -222,13 +224,13 @@ function crSumView(D, st) {
 // the round at a glance (1/12): one row per seller, for the web only (the printed cover is per seller)
 function crOverview(D, R, sellers) {
   const rs = sellers.filter(x => x.ok).map(x => { const c = crCalc(D, R, x.s), v = k => num(c.L(k).value), mg = c.xs.filter(y => y.chK === 'MG').length;
-    return { x, c, st: c.xs.filter(y => ['S1', 'S2', 'ST'].includes(y.chK)).length, mg, m: v('K30') + v('K31') + v('K32'), ex: v('K33'), sb: v('K34') + v('K35'), mgv: v('K44'), fn: v('K36') + v('K37'), sal: v('K38') + v('K39'), oth: v('K42') + v('K43') + v('ADJ'), net: v('K45'), old: v('OLD') }; });
+    return { x, c, st: c.xs.filter(y => ['S1', 'S2', 'ST'].includes(y.chK)).length, mg, m: v('K30') + v('K31') + v('K32'), ex: v('K33'), sb: v('K34') + v('K35'), mgv: v('K44'), fn: v('K36') + v('K37'), sal: v('K38') + v('K39'), oth: v('K42') + v('K43') + v('ADJ'), net: v('NET'), old: v('OLD') }; });
   if (!rs.length) return '';
   const tot = k => rs.reduce((t, r) => t + num(r[k]), 0), td = (v, b) => `<td class="text-right num ${b ? 'font-semibold' : ''}" style="${v < 0 ? 'color:var(--bad)' : ''}">${crM(v)}</td>`;
   return `<div class="card p-3 mt-3"><h3 class="font-semibold mb-1">ภาพรวมรอบ ${fmtM(R)} · ทุกเซลล์</h3><p class="text-xs text-muted mb-2">ดูในเว็บเท่านั้น · ใบปะหน้าพิมพ์แยกรายคน</p><div class="overflow-x-auto"><table class="w-full text-sm">
-    <thead><tr><th class="text-left">เซลล์</th><th class="text-right">STEP</th><th class="text-right">เหมา</th><th class="text-right">คอม Margin</th><th class="text-right">หักส่วนเกิน</th><th class="text-right">STEP + Bonus</th><th class="text-right">เหมา (บาท)</th><th class="text-right">FN + อุปกรณ์ + ประกัน + Ontop</th><th class="text-right">เงินเดือน + Support</th><th class="text-right">CSI / ขาด-สาย / ปรับแก้</th><th class="text-right">ยอดสุทธิ</th><th class="text-right">รถเก่า (แยก)</th><th class="text-left">ผจก. ตรวจ</th></tr></thead>
-    <tbody>${rs.map(r => `<tr class="border-t border-line cursor-pointer" data-act="cr-pick" data-s="${esc(r.x.s)}"><td class="py-1 pr-2">${salesName(r.x.s)} <span class="text-xs text-muted">${esc(r.x.br || '')}</span></td><td class="text-right num">${r.st}</td><td class="text-right num">${r.mg}</td>${td(r.m)}${td(r.ex)}${td(r.sb)}${td(r.mgv)}${td(r.fn)}${td(r.sal)}${td(r.oth)}${td(r.net, true)}${td(r.old)}<td class="pl-2 text-xs">${r.c.run.checked ? fmtDT(r.c.run.checked_at) : '<span style="color:var(--warn)">ยังไม่ตรวจ</span>'}</td></tr>`).join('')}
-    <tr class="border-t border-line font-semibold"><td class="py-1">รวม ${rs.length} คน</td><td class="text-right num">${tot('st')}</td><td class="text-right num">${tot('mg')}</td>${['m', 'ex', 'sb', 'mgv', 'fn', 'sal', 'oth', 'net', 'old'].map(k => td(tot(k), true)).join('')}<td></td></tr></tbody></table></div></div>`;
+    <thead><tr><th class="text-left">เซลล์</th><th class="text-right">STEP</th><th class="text-right">เหมา</th><th class="text-right">คอม Margin</th><th class="text-right">หักส่วนเกิน</th><th class="text-right">STEP + Bonus</th><th class="text-right">เหมา (บาท)</th><th class="text-right">FN + อุปกรณ์ + ประกัน + Ontop</th><th class="text-right">เงินเดือน + Support</th><th class="text-right">CSI / ขาด-สาย / ปรับแก้</th><th class="text-right">รถเก่า</th><th class="text-right">สรุปรวมค่าคอม</th><th class="text-left">ผจก. ตรวจ</th></tr></thead>
+    <tbody>${rs.map(r => `<tr class="border-t border-line cursor-pointer" data-act="cr-pick" data-s="${esc(r.x.s)}"><td class="py-1 pr-2">${salesName(r.x.s)} <span class="text-xs text-muted">${esc(r.x.br || '')}</span></td><td class="text-right num">${r.st}</td><td class="text-right num">${r.mg}</td>${td(r.m)}${td(r.ex)}${td(r.sb)}${td(r.mgv)}${td(r.fn)}${td(r.sal)}${td(r.oth)}${td(r.old)}${td(r.net, true)}<td class="pl-2 text-xs">${r.c.run.checked ? fmtDT(r.c.run.checked_at) : '<span style="color:var(--warn)">ยังไม่ตรวจ</span>'}</td></tr>`).join('')}
+    <tr class="border-t border-line font-semibold"><td class="py-1">รวม ${rs.length} คน</td><td class="text-right num">${tot('st')}</td><td class="text-right num">${tot('mg')}</td>${['m', 'ex', 'sb', 'mgv', 'fn', 'sal', 'oth', 'old', 'net'].map(k => td(tot(k), true)).join('')}<td></td></tr></tbody></table></div></div>`;
 }
 // Sales support suggestion: the seller's cars confirmed in the 3 rounds of the previous quarter (new cars; old cars as typed in those rounds)
 function crSupport(D, R, seller) {
@@ -240,23 +242,28 @@ function crSalesBox(D, R) {
   const me = D.at.find(a => isMine(a.sales)), seller = me ? me.sales : null; if (!seller) return '';
   const run = crunDoc(R, seller); if (!run.checked) return crCars(D, R, seller).length ? `<div class="card p-3 mb-3 text-sm text-muted">ยอดค่าคอมรอบ ${fmtM(R)} จะขึ้นที่นี่เมื่อผู้จัดการตรวจยอดแล้ว</div>` : '';
   const c = crCalc(D, R, seller);
-  return `<div class="card p-3 mb-3"><div class="text-center"><div class="text-xs text-muted">ยอดค่าคอมรอบ ${fmtM(R)} (${c.xs.length} คันที่ยืนยัน)</div><div class="text-3xl font-semibold num" style="color:var(--red)">${crM(c.L('K45').value)}</div><div class="text-xs text-muted">ก่อนหัก ภงด./ปกส. · ยังไม่ใช่ยอดจ่ายจนผู้บริหารอนุมัติ</div></div>
-    <details class="mt-2"><summary class="text-sm cursor-pointer">ที่มาของตัวเลข</summary>${crLinesTable(c, CR_KEYS.filter(k => k !== 'OLD'))}</details></div>`;
+  return `<div class="card p-3 mb-3"><div class="text-center"><div class="text-xs text-muted">ยอดค่าคอมรอบ ${fmtM(R)} (${c.xs.length} คันที่ยืนยัน)</div><div class="text-3xl font-semibold num" style="color:var(--red)">${crM(c.L('NET').value)}</div><div class="text-xs text-muted">ก่อนหัก ภงด./ปกส. · ยังไม่ใช่ยอดจ่ายจนผู้บริหารอนุมัติ</div></div>
+    <details class="mt-2"><summary class="text-sm cursor-pointer">ที่มาของตัวเลข</summary>${crLinesTable(c, CR_KEYS)}</details></div>`;
 }
 function crPrint(D, R, seller) {
   const c = crCalc(D, R, seller); if (!c.xs.length) return;
-  const rows = c.xs.map((x, i) => { const rc = c.res.cars[i]; return [String(i + 1), `${x.a.cust || ''}\n${x.a.model || ''} ${x.a.grade || ''}`, CommCalc.CH[x.chK] ? CommCalc.CH[x.chK].replace('STEP ', '') : '—', crM(x.r.margin), crM(x.r.foc), crM(rc.o), typeof rc.p === 'number' ? crM(rc.p) : rc.p, crM(rc.fnAt), crM(rc.accSum + rc.insSum)]; });
-  const kv = ['K30', 'K31', 'K32', 'K33', 'K34', 'K35', 'K44', 'K36', 'K37', 'K38', 'K39', 'K42', 'K43', 'ADJ'].map(k => { const l = c.L(k); return [String(l.label || ''), String(l.src || ''), crM(l.value)]; });
-  kv.push(['ยอดสุทธิ (ก่อนหัก ภงด./ปกส.)', '', crM(c.L('K45').value)]);
-  const nMg = c.xs.filter(x => x.chK === 'MG').length, nSt = c.xs.filter(x => ['S1', 'S2', 'ST'].includes(x.chK)).length;
-  const spec = { title: 'ใบปะหน้าสรุปค่าคอม', sub: `รอบ ${fmtM(R)} · ${c.run.checked ? 'ผู้จัดการตรวจแล้ว' : 'ผู้จัดการยังไม่ได้ตรวจ'} · รอผู้บริหารอนุมัติ`, font: '"Sarabun"', fs: 13, compact: true, letter: { lines: brLetter(c.xs[0].a.br), logo: hondaLogo(), logoH: 26 },
-    meta: [`รอบ ${fmtM(R)}`, `พิมพ์ ${fmtD(todayISO())}`, 'เอกสารภายใน'],
-    blocks: [{ kv: [['ที่ปรึกษาการขาย', String(salesName(seller)).replace(/<[^>]*>/g, ''), 'สาขา', c.xs[0].a.br || ''], ['จำนวนคันที่ยืนยัน', `${c.xs.length} คัน (STEP ${nSt} · เหมา ${nMg})`, 'ผจก. ตรวจ', `${c.run.checked_by || '–'} ${c.run.checked_at ? fmtDT(c.run.checked_at) : ''}`], ['ยอดสุทธิ', `${crM(c.L('K45').value)} บาท`, 'สูตร', CommCalc.VERSION]] },
-      { items: { cols: ['รายการ', 'ที่มา', 'บาท'], widths: [0.3, 0.53, 0.17], rows: kv } },
-      { items: { cols: ['#', 'ลูกค้า / รถ', 'ช่อง', 'Margin', 'FOC', 'คงเหลือ', 'ส่วนพิเศษ', 'FN (AT)', 'อุปกรณ์+ประกัน'], widths: [0.04, 0.26, 0.08, 0.1, 0.1, 0.1, 0.1, 0.1, 0.12], rows } },
-      { note: `ยอดสุทธิ ${crM(c.L('K45').value)} บาท ก่อนหัก ภงด. 5% และ ปกส. · ค่าคอมรถเก่า ${crM(c.L('OLD').value)} บาท แยกนอกยอดนี้` },
+  const v = k => crM(c.L(k).value), [y, m] = R.split('-').map(Number), nMg = c.xs.filter(x => x.chK === 'MG').length;
+  const step = k => k === 'MG' ? 'เหมา' : CommCalc.CH[k] || '—';
+  const cars = c.xs.map((x, i) => { const rc = c.res.cars[i], fl = x.a.flow || {};
+    return [String(i + 1), `${x.a.cust || ''}\n${x.a.model || ''} ${x.a.grade || ''}\n${atVin(x.a) || ''}`, `${x.a.date ? fmtD(x.a.date) : '–'}\n${fl.deliveredDate ? fmtD(fl.deliveredDate) : '–'}`, crM(rc.ontop), step(x.chK).replace('STEP ', ''), crM(x.r.margin), crM(x.r.foc), crM(rc.fnAt), crM(rc.insSum), crM(rc.accSum), x.a.rec.source || '', crM(rc.o), typeof rc.p === 'number' ? (x.chK === 'S1' ? '' : crM(rc.p)) : rc.p]; });
+  const m1 = c.xs.filter(x => x.chK === 'S1'), sm = k => m1.reduce((t, x) => t + num(x.r[k]), 0);
+  const sum = [['ยอดขาย', `ขายจริง ${c.xs.length} · หักเหมาเหลือ STEP ${c.L('L25').value}`], ['รวม (Margin / FOC) ช่อง 1', `${crM(sm('margin'))} / ${crM(sm('foc'))}`],
+    ['คงเหลือ ช่อง 1', v('K27')], ['คงเหลือ ช่อง 2', v('K28')], ['คงเหลือ รถ STOCK', v('K29')], ['คอม MG ช่อง 1 (STEP)', v('K30')], ['คอม MG ช่อง 2 (20%)', v('K31')], ['คอม MG 50% สูงสุด 3,000/คัน', v('K32')],
+    ['ยอดหักส่วนเกิน', v('K33')], ['Bonus', v('K34')], ['STEP', v('K35')], ['คอม Ontop', v('K36')], ['คอม FN + อุปกรณ์ + ประกัน', v('K37')], ['เงินเดือน', v('K38')], ['เงินสนับสนุนการขาย', v('K39')],
+    ['รวม คอม', v('K40')], ['รถเก่า', v('OLD')], ['CSI', `${v('K42')}${c.run.csi !== undefined && c.run.csi !== '' ? ` (CSI ${c.run.csi}%)` : ''}`], ['ขาดงาน / สาย (นาทีละ 5 บาท)', v('K43')], ['เหมา (ไม่นับคัน ไม่นับ Margin)', v('K44')],
+    ...(num(c.L('ADJ').value) ? [['รายการปรับแก้', `${v('ADJ')} · ${c.L('ADJ').src}`]] : []), ['สรุปรวมค่าคอม', v('NET')]];
+  const spec = { title: `ค่าคอมประจำเดือน ${TH_MON_FULL()[m - 1]} ${y + 543}`, sub: `${String(salesName(seller)).replace(/<[^>]*>/g, '')} · สาขา ${c.xs[0].a.br || ''} · ${c.run.checked ? `ผจก. ตรวจแล้ว ${c.run.checked_by || ''} ${c.run.checked_at ? fmtDT(c.run.checked_at) : ''}` : 'ผจก. ยังไม่ได้ตรวจ'}`, font: '"Sarabun"', fs: 12, compact: true,
+    meta: [`รอบ ${fmtM(R)}`, `สูตร ${CommCalc.VERSION}`, `พิมพ์ ${fmtD(todayISO())}`],
+    blocks: [{ items: { cols: ['#', 'ลูกค้า / รุ่น / ตัวถัง', 'จอง / ออกรถ', 'On top', 'STEP / เหมา', 'Margin', 'FOC ที่ใช้', 'FN', 'ประ\nกัน', 'อุป\nกรณ์', 'ที่มา', 'คงเหลือ', 'MG พิเศษ'], widths: [0.035, 0.215, 0.09, 0.055, 0.07, 0.08, 0.08, 0.065, 0.055, 0.065, 0.06, 0.075, 0.055], rows: cars } },
+      { items: { cols: ['สรุป', 'บาท'], widths: [0.5, 0.5], rows: sum } },
+      { kv: [['สำหรับเจ้าหน้าที่ฝ่ายบัญชี', ''], ['Commission', ''], ['เงินเดือน', ''], ['หัก ภงด. 5%', ''], ['หัก ปกส.', '']] },
       { sign: ['ที่ปรึกษาการขาย', 'ผู้จัดการฝ่ายขาย', 'ผู้บริหาร'] }] };
-  openDoc(spec, docName('ใบปะหน้าค่าคอม', String(seller).split(/\s+/)[0], R));
+  openDoc(spec, docName('ค่าคอม', String(seller).split(/\s+/)[0], R));
 }
 // STEP channel changed in the round summary goes back into the booking's sale terms (1/12): at_step, the AT campaign margin for that
 // step (the month's standard table) and the total margin follow, the old values kept in the terms' history
@@ -280,7 +287,7 @@ Object.assign(ACTIONS, {
   async 'cr-check'() { const D = derive(), st = claimState(D), c = crCalc(D, st.round, st.crS), on = !c.run.checked;
     if (on && !c.csiOk) { toast('กรอก CSI ก่อน', 'bad'); return; }
     if (on && c.warn) { toast('ยังมีคันที่ต้องเลือกช่อง / ใส่ Fn %', 'bad'); return; }
-    await crSave(st.round, st.crS, r => ({ ...r, checked: on, checked_at: on ? new Date().toISOString() : null, checked_by: on ? S.me.name || '' : null, k45: on ? c.L('K45').value : null, ver: CommCalc.VERSION }), on ? 'ผจก. ตรวจยอดค่าคอม' : 'uncheck'); render(); },
+    await crSave(st.round, st.crS, r => ({ ...r, checked: on, checked_at: on ? new Date().toISOString() : null, checked_by: on ? S.me.name || '' : null, k45: on ? c.L('NET').value : null, ver: CommCalc.VERSION }), on ? 'ผจก. ตรวจยอดค่าคอม' : 'uncheck'); render(); },
   'cr-print'() { const D = derive(), st = claimState(D); crPrint(D, st.round, st.crS); },
   async 'cr-sup'(el) { const D = derive(), st = claimState(D); await crSave(st.round, st.crS, r => ({ ...r, support: num(el.dataset.v) }), 'Sales support ตามอันดับ'); },
   async 'cr-adj-add'() { const D = derive(), st = claimState(D); await crSave(st.round, st.crS, r => ({ ...r, adj: [...(r.adj || []), { label: 'รายการใหม่', amount: 0 }] }), 'เพิ่มรายการปรับแก้'); },
