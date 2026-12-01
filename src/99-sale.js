@@ -17,9 +17,9 @@ function saleSum(a, D) {
   // เหลือ / เกิน only from the accessories order: the booking's FOC field is sometimes discount + gifts (as in the sheet),
   // sometimes gifts only, so without the order nothing is worked out ("ต้องทำใบสั่งแต่งก่อน", 28/11)
   const po = (a.rec.flow && a.rec.flow.po) || {}, needPo = !po.at;
-  const foc = saleFoc(a), margin = has ? num(d.margin) : null;
+  const com = has ? dealCom(a, D) : null, foc = saleFoc(a), margin = has ? (com ? com.margin : num(d.margin)) : null, marginAcct = has ? num(d.margin) : null;
   const bal = margin !== null && !needPo ? margin - num(disc) - num(foc.v) : null;
-  return { d, has, margin, disc, foc, bal, needPo, ...saleDates(a, D) };
+  return { d, has, margin, marginAcct, com, disc, foc, bal, needPo, ...saleDates(a, D) };
 }
 function saleSumBox(a, D) {
   if (a.cancelled || a.demo) return '';
@@ -33,7 +33,7 @@ function saleSumBox(a, D) {
     <button class="btn btn-ghost btn-sm" data-act="sale-ddate" data-id="${esc(a.id)}">บันทึกวันส่งมอบ</button></div>` : '';
   return `<div class="pt-2 border-t border-line flex flex-col gap-2">
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm">
-      ${cell('Margin รวม', s.margin === null ? '–' : money(s.margin), s.has ? '' : 'ยังไม่ใส่เงื่อนไข')}
+      ${cell(s.com && !s.com.same ? 'Margin (ค่าคอม)' : 'Margin รวม', s.margin === null ? '–' : money(s.margin), !s.has ? 'ยังไม่ใส่เงื่อนไข' : s.com && !s.com.same ? `บัญชี ${money(s.marginAcct)}` : '', s.com && !s.com.same ? 'warn' : '')}
       ${cell('ส่วนลด', s.disc === null ? '–' : money(s.disc), s.has && num(s.d.down_disc) ? `รวมส่วนลดดาวน์ ${money(s.d.down_disc)}` : '')}
       ${cell('FOC รวม', s.foc.v === null ? '–' : money(s.foc.v), s.foc.src)}
       ${cell('เหลือ / เกิน', balTxt, s.needPo && s.has ? 'FOC ในใบจองอาจรวมส่วนลดแล้ว จึงยังไม่คิด' : 'Margin − ส่วนลด − FOC', s.needPo && s.has ? 'warn' : s.bal === null ? '' : s.bal < 0 ? 'bad' : 'good')}

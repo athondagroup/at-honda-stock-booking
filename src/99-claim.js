@@ -62,6 +62,7 @@ function claimCarCard(a, D, o) {
     <div class="text-xs text-muted"><a class="underline" data-act="at-open" data-id="${esc(a.id)}">${esc(a.cust || '')}</a> · ${esc(atVin(a) || 'ยังไม่ match เลขตัวถัง')}${(soldInv(a, D) || {}).idate ? ' · ใบกำกับ ' + fmtD(soldInv(a, D).idate) : ''}${a.flow && a.flow.deliveredDate ? ' · ส่งมอบ ' + fmtD(a.flow.deliveredDate) : ''}</div>
     ${claimPayBox(a)}
     ${s.has ? `<div class="text-xs mt-2 text-muted">Margin ${money(s.margin)} − ส่วนลด ${money(num(s.disc))} − FOC ${s.needPo ? '—' : money(num(s.foc.v))} = <b style="color:${s.bal !== null && s.bal < 0 ? 'var(--bad)' : 'var(--good)'}">${esc(bal)}</b></div>` : ''}
+    ${dealComNote(a, D, true)}${s.com && s.com.pend ? '<div class="text-xs mt-1" style="color:var(--warn)">ยังไม่ได้เลือกแคมเปญ Honda · Honda แคมเปญในค่าคอม = 0</div>' : ''}${o.pick || (c && c.status === 'back') ? `<div class="mt-1">${dealComBtn(a)}</div>` : ''}
     ${gaps.length ? `<ul class="text-xs mt-1" style="color:var(--bad)">${gaps.map(g => `<li>• ${esc(g)}</li>`).join('')}</ul><button class="text-xs underline mt-1" data-act="at-open" data-id="${esc(a.id)}">เปิดใบจองเพื่อเติมข้อมูล</button>` : ''}
     ${c && c.status === 'back' ? `<div class="text-xs mt-1 p-2 rounded" style="background:var(--warn-soft);color:var(--warn)">ผจก. ส่งกลับ: ${esc(c.back_why || '')}${c.back_by ? ' · ' + esc(c.back_by) : ''}</div>` : ''}
     ${o.extra || ''}</div></div></div>`;
@@ -102,7 +103,7 @@ function claimMgrView(D) {
   const tr = (x, act) => { const s = saleSum(x.a, D), inv = soldInv(x.a, D) || {}, pf = payFullDate(x.a), M = v => v === null || v === undefined ? '—' : money(v);
     return `<tr class="cursor-pointer" data-act="at-open" data-id="${esc(x.a.id)}"><td>${esc(x.a.model || '')} ${esc(x.a.grade || '')} ${esc(x.a.color || '')}<div class="text-xs text-muted code">${esc(atVin(x.a) || '')}</div></td><td>${esc(x.a.cust || '')}</td><td class="nowrap">${inv.idate ? fmtD(inv.idate) : '—'}</td><td class="nowrap">${x.a.flow && x.a.flow.deliveredDate ? fmtD(x.a.flow.deliveredDate) : '—'}</td>
       <td class="num text-right">${M(payRequired(x.a))}</td><td class="num text-right">${money(payPaid(x.a))}</td><td class="nowrap">${pf ? fmtD(pf) : '<span style="color:var(--bad)">ยังไม่ครบ</span>'} · ${payItems(x.a).length} ใบ</td>
-      <td class="num text-right">${M(s.margin)}</td><td class="num text-right">${money(num(s.disc))}</td><td class="num text-right">${s.needPo ? '—' : money(num(s.foc.v))}</td><td class="num text-right font-semibold">${s.needPo ? 'ต้องทำใบสั่งแต่งก่อน' : M(s.bal)}</td>
+      <td class="num text-right">${M(s.margin)}${s.com && !s.com.same ? `<div class="text-xs nowrap" style="color:var(--warn)">≠ บัญชี ${money(s.marginAcct)}</div>` : ''}</td><td class="num text-right">${money(num(s.disc))}</td><td class="num text-right">${s.needPo ? '—' : money(num(s.foc.v))}</td><td class="num text-right font-semibold">${s.needPo ? 'ต้องทำใบสั่งแต่งก่อน' : M(s.bal)}</td>
       <td onclick="event.stopPropagation()">${act ? `<button class="btn btn-ghost btn-sm" data-act="cl-back-open" data-id="${esc(x.a.id)}">ส่งกลับคันนี้…</button>` : ''}</td></tr>`; };
   let body = '';
   if (tab === 'wait') body = sets.length ? sets.map(b => { const xs = wait.filter(x => x.c.batch === b), c0 = xs[0].c;

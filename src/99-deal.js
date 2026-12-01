@@ -93,7 +93,8 @@ function dealBoxIn(a, m, D) {
     ${req && req.at ? `<div class="mt-2 p-2 rounded-lg text-sm" style="background:var(--warn-soft)"><b>เซลล์ขอแก้ไข รออนุมัติ</b> · ${who(req)} ${fmtDT(req.at)}${req.why ? ` · เหตุผล: ${esc(req.why)}` : ''}
       <div class="mt-1">${dealDiff(d, req.vals).join(' · ') || 'ไม่มีตัวเลขเปลี่ยน'}</div>
       ${st.admin ? `<div class="flex gap-2 mt-2"><button class="btn btn-red btn-sm" data-act="deal-approve" data-id="${esc(a.id)}">อนุมัติ</button><button class="btn btn-ghost btn-sm" data-act="deal-reject" data-id="${esc(a.id)}">ไม่อนุมัติ</button></div>` : '<div class="text-xs mt-1">รอแอดมินสาขาหรือผู้จัดการอนุมัติ</div>'}</div>` : ''}
-    <div class="flex flex-wrap gap-2 mt-2">${st.mayAdmin ? `<button class="btn btn-ghost btn-sm" data-act="deal-open" data-mode="admin" data-id="${esc(a.id)}">แก้ไขเงื่อนไข</button>` : ''}
+    ${dealComNote(a, D)}
+    <div class="flex flex-wrap gap-2 mt-2">${dealComBtn(a)}${st.mayAdmin ? `<button class="btn btn-ghost btn-sm" data-act="deal-open" data-mode="admin" data-id="${esc(a.id)}">แก้ไขเงื่อนไข</button>` : ''}
       ${st.mayReq ? `<button class="btn btn-ghost btn-sm" data-act="deal-open" data-mode="req" data-id="${esc(a.id)}">ขอแก้ไขเงื่อนไข (เหลือ 1 ครั้ง · แอดมินอนุมัติ)</button>` : ''}</div>
     ${!st.admin && canEditBooking(a) && !st.reqOpen && !st.mayReq && !poLocked(a) ? `<div class="text-xs text-muted mt-1">${st.usedReq ? 'ใช้สิทธิ์ขอแก้ไขครบแล้ว ต้องแก้อีก แจ้งแอดมินสาขาหรือผู้จัดการ' : !st.salesWindow ? 'ขอแก้ไขได้ 1 ครั้งเมื่อไฟแนนซ์ผ่าน' : ''}</div>` : ''}
     ${hist.length ? `<details class="mt-1"><summary class="text-xs cursor-pointer">ประวัติการแก้ไข</summary>${hist.slice().reverse().map(h => `<div class="text-xs text-muted">· ${fmtDT(h.at)} ${who(h)}${h.how ? ` (${esc(h.how)})` : ''}: ราคา ${money(h.price)} · ส่วนลด ${money(h.disc)}${h.down !== null && h.down !== undefined ? ` · ดาวน์ ${money(h.down)} · ${h.rate ?? '–'}% ${h.term ?? '–'} งวด` : ''} · ${esc(h.campaign || '–')} · Margin ${money(h.margin)}</div>`).join('')}</details>` : ''}</div>`;
@@ -148,7 +149,7 @@ Object.assign(ACTIONS, {
     const paint = web && num(v.price) === dealPriceAt(web, v) ? web.paint : 0;
     const vals = { ...termsRecord(x, v, paint), price_src: web && num(v.price) === web.price ? web.src : web && num(v.price_add) && num(v.price) === dealPriceAt(web, v) ? web.src + ' + บวกราคา' : 'ใส่เอง', cash: x.cash, price_add: num(v.price_add) || null, price_add_note: num(v.price_add) ? String(v.price_add_note || '').trim() : null };
     // sales' pick vs the admin's: the sales' own choice is kept, the admin's is the one that counts
-    if (!st.admin) { vals.sales_camp_id = vals.campaign_id; vals.sales_camp = vals.campaign; }
+    if (!st.admin) { vals.sales_camp_id = vals.campaign_id; vals.sales_camp = vals.campaign; vals.com = { campaign_id: vals.campaign_id, ...Object.fromEntries(COM_PRIV.map(k => [k, vals[k] ?? null])), ...actor(), src: 'เงื่อนไขขายที่เซลล์บันทึก' }; }
     else { vals.sales_camp_id = v.sales_camp_id || (prev.sales_camp_id ?? null) || null; vals.sales_camp = v.sales_camp || prev.sales_camp || null; vals.adm_mode = v.adm_mode || 'own'; vals.adm_file = v.adm_mode === 'own' ? v.adm_file || null : null; vals.adm_camp_by = vals.sales_camp_id && vals.campaign_id !== vals.sales_camp_id ? actor() : null; }
     if (mode === 'req') {
       const why = String(S.modal.dealWhy || '').trim(); if (!why) { toast('ใส่เหตุผลที่ขอแก้', 'bad'); $('#dl-why')?.focus(); return; }
@@ -181,5 +182,82 @@ Object.assign(ACTIONS, {
     const a = atById(el.dataset.id); if (!a) return;
     if (!stepAllowed(a, 'po') || !(stepOpen(a, 'po') || poLocked(a)) || a.flow.done.po || a.flow.poSkip || poRO(a)) { toast('ข้ามใบสั่งแต่งรถไม่ได้ในขั้นตอนนี้', 'bad'); return; }   // any time before delivery, not only when it is the next step (ตกลง 3/11)
     await saveFlow(a, { flow: { po_skip: { ...actor() } } }, poLocked(a) ? 'ข้ามใบสั่งแต่งรถแล้ว (ส่งมอบแล้ว) · แอดมินขึ้นไปทำใบสั่งแต่งรถภายหลังได้' : 'ข้ามใบสั่งแต่งรถ ไว้ก่อนแล้ว ทำใบสั่งแต่งรถ ภายหลังได้จนถึงก่อนส่งมอบ');
+  }
+});
+// ---- the commission set (1/12): the commission follows what the seller declared (the campaign option and the Honda privileges);
+// the sale terms above are the accounting set, which the branch admin / manager may change to what Honda really pays. The seller's
+// own changes (booking, sale terms keyed by the seller, "แคมเปญที่เบิกค่าคอม" before the claim is sent / when sent back) set it;
+// the admin's changes never do. Not declared ("รอเลือกแคมเปญ") = no Honda campaign money in the commission. The manager checks
+// a car whose commission set differs from the accounting set before confirming it.
+// deal.com = { campaign_id, priv_gtg, priv_ln, priv_td, priv_hk, at, by, role, src }
+const COM_PRIV = ['priv_gtg', 'priv_ln', 'priv_td', 'priv_hk'];
+function dealComPick(d) {
+  if (d.com && d.com.at) return { ...d.com, from: d.com.src || 'เซลล์เลือก (ค่าคอม)' };
+  // older bookings: the seller's last own save, else the first entry (the booking / quotation); the campaign the seller picked if kept
+  const vs = [...(d.hist || []), d], sv = [...vs].reverse().find(v => /^เซลล์/.test(v.role || '')), b = sv || vs[0] || d;
+  // nothing the seller declared on record (keyed before the campaign field existed): the commission follows the sale terms
+  if (!sv && (d.sales_camp_id === undefined || d.sales_camp_id === null || d.sales_camp_id === '') && !b.campaign_id) return { campaign_id: d.campaign_id || null, ...Object.fromEntries(COM_PRIV.map(k => [k, d[k] ?? null])), from: 'ตามเงื่อนไขขาย (ไม่มีข้อมูลที่เซลล์เลือกไว้)' };
+  const p = Object.fromEntries(COM_PRIV.map(k => [k, b[k] ?? null]));
+  const cid = d.sales_camp_id !== undefined && d.sales_camp_id !== null && d.sales_camp_id !== '' ? d.sales_camp_id : b.campaign_id || null;
+  if (cid === 'other') return { campaign_id: d.campaign_id || null, ...p, from: 'เซลล์พิมพ์ชื่อแคมเปญเอง · ใช้แคมเปญตามบัญชี' };
+  if (cid === b.campaign_id && !termEmpty(b.margin_honda)) p.margin_honda = b.margin_honda;
+  return { campaign_id: cid, ...p, from: sv ? 'ตามที่เซลล์บันทึก' : d.sales_camp_id ? 'ตามที่เซลล์เลือก' : 'ตามที่บันทึกครั้งแรก (ใบจอง)' };
+}
+const COM_CACHE = new WeakMap();
+function dealCom(a, D) {
+  const d = a.rec.deal || {}; if (!d.at) return null;
+  const c0 = COM_CACHE.get(d); if (c0 && c0.v === S.dataV) return c0.r;
+  const p = dealComPick(d), pend = !p.campaign_id || p.campaign_id === 'pending';
+  const same = (p.campaign_id || '') === (d.campaign_id || '') && COM_PRIV.every(k => String(p[k] ?? '') === String(d[k] ?? '')) && (termEmpty(p.margin_honda) || num(p.margin_honda) === num(d.margin_honda));
+  let r;
+  if (same) r = { same: true, pick: p, pend, campaign: d.campaign, privileges: d.privileges, margin_honda: num(d.margin_honda), margin_priv: num(d.margin_priv), margin: num(d.margin), diff: 0, bad: '' };
+  else {
+    const x = termsCtxAt(a, D || derive()), { v, ok } = dealComVals(x, d, p, pend);
+    r = { same: false, pick: p, pend, campaign: pend ? 'รอเลือกแคมเปญ (ไม่ได้เลือก)' : ok ? v.campaign : 'แคมเปญที่เซลล์เลือกใช้กับคันนี้ไม่ได้', privileges: v.privileges, margin_honda: v.margin_honda, margin_priv: v.margin_priv, margin: v.margin, diff: v.margin - num(d.margin), bad: !pend && !ok ? 'แคมเปญที่เซลล์เลือกใช้กับคันนี้ไม่ได้ (เดือนไม่ตรง) · คิด Honda แคมเปญ 0' : '' };
+  }
+  COM_CACHE.set(d, { v: S.dataV, r }); return r;
+}
+// the commission margin of a pick: car margin / AT Step / extras as in the sale terms; not declared (or not usable) = Honda campaign 0,
+// the privileges then follow the month of the accounting campaign
+function dealComVals(x, d, p, pend) {
+  const ok = pend || campOptions(x).opts.some(y => y.ok && y.value === p.campaign_id);
+  const v = termsRecord(x, { ...d, campaign_id: pend || !ok ? (d.campaign_id === 'pending' ? '' : d.campaign_id || '') : p.campaign_id, ...Object.fromEntries(COM_PRIV.map(k => [k, p[k] ?? ''])), margin_honda: pend || !ok ? 0 : termEmpty(p.margin_honda) ? '' : p.margin_honda, margin_priv: '', margin_car: d.margin_car, margin_at: d.margin_at, at_step: d.at_step }, d.paint || 0);
+  return { v, ok };
+}
+function dealComCan(a) { const d = a.rec.deal || {}; return !!d.at && isSales() && isMine(a.sales) && !a.cancelled && perms().write && !(typeof claimLocked === 'function' && claimLocked(a)); }
+// the line under the sale terms / on the claim cards when the two sets differ
+function dealComNote(a, D, short) {
+  const c = dealCom(a, D); if (!c || c.same) return '';
+  const sg = c.diff > 0 ? '+' : '', t = `ค่าคอมคิดตามที่เซลล์เลือก: ${c.campaign}${c.privileges ? ' · ' + c.privileges : ''} · Margin ${money(c.margin)} (บัญชี ${money(num((a.rec.deal || {}).margin))} · ต่าง ${sg}${money(c.diff)})`;
+  return short ? `<div class="text-xs mt-1 p-1 px-2 rounded" style="background:var(--warn-soft);color:var(--warn)">ค่าคอมตามเซลล์ ≠ บัญชี ${sg}${money(c.diff)} · ${esc(c.campaign)}${c.privileges ? ' · ' + esc(c.privileges) : ''}</div>` : `<div class="mt-2 p-2 rounded-lg text-sm" style="background:var(--warn-soft)">${esc(t)}${c.bad ? `<div class="text-xs" style="color:var(--bad)">${esc(c.bad)}</div>` : ''}<div class="text-xs text-muted">${esc(c.pick.from)} · แอดมินแก้เงื่อนไขฝั่งบัญชีไม่เปลี่ยนชุดค่าคอม · ผจก. ตรวจก่อนยืนยันเบิก</div></div>`;
+}
+function dealComBtn(a) { return dealComCan(a) ? `<button class="btn btn-ghost btn-sm" data-act="dcom-open" data-id="${esc(a.id)}">แคมเปญที่เบิกค่าคอม</button>` : ''; }
+function dealComModal(m, D) {
+  const a = atById(m.id); if (!a) return '';
+  const d = a.rec.deal || {}, x = termsCtxAt(a, D), opts = campOptions(x).opts.filter(y => y.value !== 'pending'), v = m.v, pend = !v.campaign_id || v.campaign_id === 'pending';
+  const pcid = pend ? d.campaign_id : v.campaign_id, camp = opts.find(y => y.value === pcid), pv = privDefault(x, { ...v, campaign_id: pcid }, camp);
+  const fill = dealComVals(x, d, v, pend).v;
+  const S2 = (k, label, list) => `<div class="field"><label for="dc-${k}">${label}</label><select id="dc-${k}" data-modal="v.${k}">${list.map(([val, t, off]) => `<option value="${val}" ${String(v[k] || '') === val ? 'selected' : ''} ${off ? 'disabled' : ''}>${esc(t)}</option>`).join('')}</select></div>`;
+  const groups = [...new Set(opts.map(y => y.group))], g = pv.pr.gtg, ln = pv.pr.ln;
+  const sel = `<div class="field"><label for="dc-camp">แคมเปญ Honda ที่เซลล์เลือก</label><select id="dc-camp" data-modal="v.campaign_id"><option value="pending" ${!v.campaign_id || v.campaign_id === 'pending' ? 'selected' : ''}>ไม่เลือก (Honda แคมเปญ = 0)</option>${groups.map(gn => { const os = opts.filter(y => y.group === gn).map(y => `<option value="${esc(y.value)}" ${v.campaign_id === y.value ? 'selected' : ''} ${y.ok ? '' : 'disabled'}>${esc(y.name)}${y.ok ? '' : ' · ใช้ไม่ได้'}</option>`).join(''); return gn ? `<optgroup label="${esc(gn)}">${os}</optgroup>` : os; }).join('')}</select></div>`;
+  return `<h2 class="font-head text-xl font-semibold mb-1">แคมเปญที่เบิกค่าคอม</h2><p class="text-sm text-muted mb-3">${esc(a.cust || '')} · ${esc(a.model || '')} ${esc(a.grade || '')} · แก้ได้ก่อนส่งเบิก หรือเมื่อ ผจก. ส่งกลับ · ไม่เปลี่ยนเงื่อนไขฝั่งบัญชี</p>
+    <div class="flex flex-col gap-3">${sel}<div class="grid sm:grid-cols-2 gap-3">
+      ${S2('priv_gtg', 'Gen to Gen', [['', 'ไม่ใช้'], ...(g && !pv.bl.gtg ? [['1', `รถฮอนด้าเดิม 1 คัน · ${money(g.a1)}`], ['2', `2 คันขึ้นไป · ${money(g.a2)}`]] : [])])}
+      ${S2('priv_ln', 'Local Native', [['', 'ไม่ใช้'], ...(ln && !pv.bl.ln ? [['cash', `รับเงิน · ${money(ln.a1)}`], ['care', 'รับ Ultimate Care (ไม่เข้า Margin)']] : [])])}
+      ${pv.pr.td ? S2('priv_td', 'e:N2 Test Drive', [['', 'ไม่ใช้'], ['1', `ทดลองขับ · ${money(pv.pr.td.a1)}`]]) : ''}
+      <div class="field"><label for="dc-hk">ฮอนด้าเคียงข้างคุณ (บาท)</label><input id="dc-hk" type="number" min="0" step="1000" data-modal="v.priv_hk" value="${esc(v.priv_hk ?? '')}"></div></div>
+      <table class="tbl text-sm"><tbody><tr><td class="text-muted">Honda แคมเปญ</td><td class="num">${money(fill.margin_honda)}</td><td class="text-muted">บัญชี ${money(d.margin_honda)}</td></tr><tr><td class="text-muted">สิทธิพิเศษ</td><td class="num">${money(fill.margin_priv)}</td><td class="text-muted">บัญชี ${money(d.margin_priv)}</td></tr><tr><td><b>Margin ที่ใช้คิดค่าคอม</b></td><td class="num"><b>${money(fill.margin)}</b></td><td class="text-muted">บัญชี ${money(d.margin)}</td></tr></tbody></table>
+      <div class="flex gap-2 justify-end"><button class="btn btn-ghost" data-act="close">ยกเลิก</button><button class="btn btn-dark" data-act="dcom-save">บันทึก</button></div></div>`;
+}
+Object.assign(ACTIONS, {
+  'dcom-open'(el) {
+    const a = atById(el.dataset.id); if (!a || !dealComCan(a)) return;
+    const p = dealComPick(a.rec.deal); S.modal = { kind: 'dealcom', id: a.id, v: { campaign_id: p.campaign_id || 'pending', ...Object.fromEntries(COM_PRIV.map(k => [k, p[k] ?? ''])) } }; render();
+  },
+  async 'dcom-save'() {
+    const m = S.modal; if (!m || m.kind !== 'dealcom') return; const a = atById(m.id); if (!a || !dealComCan(a)) return;
+    const v = m.v; if (num(v.priv_hk) && (v.priv_gtg || v.priv_ln)) { toast('ฮอนด้าเคียงข้างคุณ ใช้ร่วมกับ Gen to Gen / Local Native ไม่ได้', 'bad'); return; }
+    const d = a.rec.deal, com = { campaign_id: v.campaign_id || 'pending', ...Object.fromEntries(COM_PRIV.map(k => [k, k === 'priv_hk' ? (num(v.priv_hk) || null) : (v[k] || null)])), ...actor(), src: 'เซลล์เลือก (ค่าคอม)' };
+    if (await saveFlow(a, { deal: { ...d, com, com_hist: [...(d.com_hist || []), d.com || { ...dealComPick(d), at: null }].slice(-20) } }, 'บันทึกแคมเปญที่เบิกค่าคอมแล้ว')) { S.modal = null; render(); }
   }
 });
