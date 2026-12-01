@@ -591,3 +591,8 @@ rep("!atStdGifts().some(t => t.l === r.name.trim())", "!atIsStd(r.name)")
 rep("const std = atStdGifts().some(t => t.l === x.g);", "const std = atIsStd(x.g);")
 rep("{giftRows.some(r => !String(r.cost || '').trim()) && <p className=\"text-[10px] text-amber-700\">ยังไม่มีทุน {giftRows.filter(r => !String(r.cost || '').trim()).length} รายการ",
     "{giftRows.some(r => !String(r.cost || '').trim() && !giftAutoKind(r.name)) && <p className=\"text-[10px] text-amber-700\">ยังไม่มีทุน {giftRows.filter(r => !String(r.cost || '').trim() && !giftAutoKind(r.name)).length} รายการ")
+
+# 23. รหัสสีของรุ่นจากหลังบ้าน (AT stock) ใช้ชื่อสีที่ตั้งในหลังบ้านก่อน — กันชื่อคล้ายรุ่นเดิมจับผิดรหัส
+#     (Avancier "สีขาวแพลทินัม (มุก) หลังคาดำ" ต้องเป็น PMB ไม่ใช่ PMW → สต็อกไม่ขึ้น 1/12)
+rep("const atColorCode = (name) => { const hit = AT_COLOR_CODE.find(([re]) => re.test(String(name || ''))); return hit ? hit[1] : (AT_DYN_NAMES[name] || ''); };",
+    "const atColorCode = (name) => { if (AT_DYN_NAMES[name]) return AT_DYN_NAMES[name]; const hit = AT_COLOR_CODE.find(([re]) => re.test(String(name || ''))); return hit ? hit[1] : ''; };")

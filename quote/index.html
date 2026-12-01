@@ -4912,8 +4912,10 @@ const AT_COLOR_CODE = [
   [/twilight/i, "TWB"]
 ];
 const atColorCode = (name) => {
+  if (AT_DYN_NAMES[name])
+    return AT_DYN_NAMES[name];
   const hit = AT_COLOR_CODE.find(([re]) => re.test(String(name || "")));
-  return hit ? hit[1] : AT_DYN_NAMES[name] || "";
+  return hit ? hit[1] : "";
 };
 const AT_DYN_NAMES = {};
 const AT_AVAIL = { specs: null, at: "" };
