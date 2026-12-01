@@ -87,7 +87,7 @@ function claimSalesView(D) {
       ${st.sel.size ? `<div class="sticky bottom-20 mt-4 p-3 rounded-xl flex items-center gap-3" style="background:var(--ink);color:var(--surface)"><span>เลือก <b>${st.sel.size} คัน</b> · เหลือรวม ${money(ready.filter(x => st.sel.has(x.a.id)).reduce((t, x) => t + num(saleSum(x.a, D).bal), 0))}</span><span class="flex-1"></span><button class="btn btn-red" data-act="cl-send-open">ส่งเบิก ›</button></div>` : ''}`;
   } else if (tab === 'sent') body = sets.length ? sets.map(b => { const xs = sent.filter(x => x.c.batch === b); return `<div class="mb-4"><div class="font-semibold mb-1">ชุด ${esc(b)} · รอบ ${fmtM(xs[0].c.round)} · ส่ง ${fmtDT(xs[0].c.sent_at)} · ${xs.length} คัน</div>${xs.map(x => claimCarCard(x.a, D, {})).join('')}</div>`; }).join('') : '<p class="text-sm text-muted">ไม่มีชุดที่รอ ผจก. ยืนยัน</p>';
   else if (tab === 'back') body = back.map(x => claimCarCard(x.a, D, { gaps: x.gaps })).join('') || '<p class="text-sm text-muted">ไม่มีคันที่ถูกส่งกลับ</p>';
-  else body = claimOkList(ok, D);
+  else body = crSalesBox(D, R) + claimOkList(ok, D);
   return `<div class="flex flex-wrap items-center gap-3 mb-3"><h1 class="font-head text-2xl font-semibold flex-1">ค่าคอมของฉัน</h1>${claimRoundSel(D, st)}</div>
     <div class="flex flex-wrap gap-2 mb-3">${tb('pick', 'เลือกส่งเบิก', ready.length)}${tb('sent', 'รอ ผจก. ยืนยัน', sets.length)}${tb('back', 'ส่งกลับแก้', back.length)}${tb('ok', 'ยืนยันแล้ว', ok.length)}</div>${body}`;
 }
@@ -113,10 +113,28 @@ function claimMgrView(D) {
         <button class="btn btn-red btn-sm" data-act="cl-ok" data-b="${esc(b)}">ยืนยันทั้งชุด (${xs.length} คัน)</button></div>
         <div class="overflow-x-auto"><table class="w-full text-sm"><thead>${th}</thead><tbody>${xs.map(x => tr(x, true)).join('')}</tbody></table></div>
         <p class="text-xs text-muted mt-2">กดแถวเพื่อเปิดใบจอง · ผจก. แก้ตัวเลขแทนเซลล์ไม่ได้ · ส่งกลับต้องใส่เหตุผล</p></div>`; }).join('') : '<p class="text-sm text-muted">ไม่มีชุดที่รอยืนยัน</p>';
+  else if (tab === 'ready') body = claimReadyMgr(D, st, th, tr);
+  else if (tab === 'sum') body = crSumView(D, st);
   else if (tab === 'ok') body = claimOkList(ok, D);
   else body = back.length ? `<div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr><th>เซลล์</th><th>ลูกค้า</th><th>เหตุผล</th><th>ส่งกลับเมื่อ</th></tr></thead><tbody>${back.map(x => `<tr class="cursor-pointer" data-act="at-open" data-id="${esc(x.a.id)}"><td>${salesName(x.a.sales)}</td><td>${esc(x.a.cust || '')}</td><td>${esc(x.c.back_why || '')}</td><td>${fmtDT(x.c.back_at)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="text-sm text-muted">ไม่มี</p>';
-  return `<div class="flex flex-wrap items-center gap-3 mb-3"><h1 class="font-head text-2xl font-semibold flex-1">อนุมัติค่าคอม</h1>${tab === 'ok' ? claimRoundSel(D, st) : ''}</div>
-    <div class="flex flex-wrap gap-2 mb-3">${tb('wait', 'รอยืนยัน', sets.length)}${tb('ok', 'ยืนยันแล้ว', 0)}${tb('back', 'ส่งกลับแล้ว', back.length)}</div>${body}`;
+  return `<div class="flex flex-wrap items-center gap-3 mb-3"><h1 class="font-head text-2xl font-semibold flex-1">อนุมัติค่าคอม</h1>${['ok', 'ready', 'sum'].includes(tab) ? claimRoundSel(D, st) : ''}</div>
+    <div class="flex flex-wrap gap-2 mb-3">${tb('wait', 'รอยืนยัน', sets.length)}${tb('ready', 'ข้อมูลครบ · เซลล์ยังไม่ส่ง', claimMgrRows(D, st.round).ready.length)}${tb('ok', 'ยืนยันแล้ว', 0)}${tb('sum', 'สรุปค่าคอมรอบ', 0)}${tb('back', 'ส่งกลับแล้ว', back.length)}</div>${body}`;
+}
+// 30/11: managers and the executive see every car of their branches whose data is complete (and the ones still missing data),
+// not only what the sales sent; they can confirm a seller's complete cars at once (a claim made by the manager)
+function claimMgrRows(D, R) {
+  const rows = D.at.filter(a => !a.cancelled && !a.demo && claimScopeOk(a) && (!claimOf(a) || claimOf(a).status === 'back') && atVin(a))
+    .map(a => ({ a, cm: claimMonthOf(a, D), gaps: commGaps(a, D) }));
+  const pfOld = x => { const pf = payFullDate(x.a); return pf && pf.slice(0, 7) < claimFrom(); };
+  return { ready: rows.filter(x => x.cm && x.cm.m === R && !x.gaps.length), todo: rows.filter(x => x.gaps.length && (x.cm ? x.cm.m === R : R === D.today.slice(0, 7) && !pfOld(x))) };
+}
+function claimReadyMgr(D, st, th, tr) {
+  const { ready, todo } = claimMgrRows(D, st.round), by = {}; ready.forEach(x => (by[x.a.sales || ''] ||= []).push(x));
+  const grp = Object.entries(by).sort((p, q) => q[1].length - p[1].length).map(([s, xs]) => `<div class="card p-3 mb-3"><div class="flex flex-wrap items-center gap-2 mb-2"><b class="text-base">${salesName(s)}</b><span class="text-xs text-muted">รอบ ${fmtM(st.round)} · ${xs.length} คัน · เซลล์ยังไม่ได้ส่งเบิก</span><span class="flex-1"></span>
+      <button class="btn btn-red btn-sm" data-act="cl-mgr-ok" data-s="${esc(s)}">ยืนยันเลย (${xs.length} คัน)</button></div>
+      <div class="overflow-x-auto"><table class="w-full text-sm"><thead>${th}</thead><tbody>${xs.map(x => tr(x, false)).join('')}</tbody></table></div></div>`).join('');
+  const td = todo.length ? `<details class="mt-4"><summary class="font-semibold cursor-pointer">ข้อมูลยังไม่ครบ (${todo.length})</summary><div class="overflow-x-auto mt-2"><table class="w-full text-sm"><thead><tr><th>เซลล์</th><th>ลูกค้า</th><th>รถ</th><th>ที่ยังขาด</th></tr></thead><tbody>${todo.map(x => `<tr class="cursor-pointer" data-act="at-open" data-id="${esc(x.a.id)}"><td>${salesName(x.a.sales)}</td><td>${esc(x.a.cust || '')}</td><td>${esc(x.a.model || '')} ${esc(x.a.grade || '')}<div class="text-xs text-muted code">${esc(atVin(x.a) || '')}</div></td><td class="text-xs" style="color:var(--bad)">${x.gaps.map(esc).join(' · ')}</td></tr>`).join('')}</tbody></table></div></details>` : '';
+  return `<p class="text-sm text-muted mb-2">รถที่ข้อมูลครบและลูกค้าชำระครบในรอบ ${fmtM(st.round)} ที่เซลล์ยังไม่ได้กดส่ง · กดยืนยันได้เลย หรือรอเซลล์ส่ง</p>${grp || '<p class="text-sm text-muted">ไม่มีคันที่ข้อมูลครบในรอบนี้</p>'}${td}`;
 }
 function claimBadge(D) {
   if (isSales()) return D.at.filter(a => isMine(a.sales) && claimOf(a) && claimOf(a).status === 'back').length;
@@ -187,6 +205,18 @@ Object.assign(ACTIONS, {
     let n = 0;
     for (const a of xs) if (await claimSet(a.id, c => ({ ...c, status: 'ok', ok_at: new Date().toISOString(), ok_by: S.me.name || '', ok_role: actor().role || '' }), r => r.claim && r.claim.status === 'sent' && r.claim.batch === b, 'ผจก. ยืนยันเบิกค่าคอม', `ชุด ${b}`)) n++;
     toast(n ? `ยืนยันแล้ว ${n} คัน · เซลล์พิมพ์ใบปะหน้าส่งผู้บริหารได้` : 'ยืนยันไม่สำเร็จ', n ? 'good' : 'bad'); render();
+  },
+  async 'cl-mgr-ok'(el) {
+    if (!claimApprover()) return;
+    const D = derive(), st = claimState(D), s = el.dataset.s || '', xs = claimMgrRows(D, st.round).ready.filter(x => (x.a.sales || '') === s); if (!xs.length) return;
+    el.disabled = true;
+    const batch = claimBatchId(D, xs[0].a.br), now = new Date().toISOString(); let n = 0;
+    for (const x of xs) {
+      const snap = claimSnap(x.a, D), prev = claimOf(x.a);
+      if (await claimSet(x.a.id, c => ({ ...c, status: 'ok', round: st.round, batch, sent_at: now, sent_by: S.me.name || '', by_mgr: true, resend: !!(prev && prev.status === 'back'), snap, back_why: null, ok_at: now, ok_by: S.me.name || '', ok_role: actor().role || '' }),
+        r => !r.claim || r.claim.status === 'back', 'ผจก. ยืนยันเบิกค่าคอม (เซลล์ยังไม่ได้ส่ง)', `รอบ ${fmtM(st.round)} · ชุด ${batch}`)) n++;
+    }
+    st.tab = 'ok'; toast(n ? `ยืนยันแล้ว ${n} คัน · เซลล์พิมพ์ใบปะหน้าส่งผู้บริหารได้` : 'ยืนยันไม่สำเร็จ', n ? 'good' : 'bad'); render();
   },
   'cl-back-open'(el) { if (!claimApprover()) return; S.modal = { kind: 'clback', id: el.dataset.id, pick: '', note: '' }; render(); },
   'cl-back-pick'(el) { const m = S.modal; const t = document.getElementById('cl-why'); if (t) m.note = t.value; m.pick = el.dataset.v; render(); },

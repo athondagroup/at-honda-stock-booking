@@ -493,7 +493,7 @@ function historyList(D) {
 
 // ---------- delivery flow
 // a booking with its car allocated waits for delivery; the paperwork still missing is listed and filled at delivery (ตกลง 13/10)
-const FLOW_TABS = [['booked', 'รอเลขที่ใบเสร็จจอง'], ['fin', 'รอไฟแนนซ์ผ่าน'], ['assign', 'รอจัดสรรรถ'], ['delivered', 'จัดสรรแล้ว รอส่งมอบ'], ['confirmed', 'รอผู้จัดการยืนยัน'], ['done', 'ยืนยันแล้ว']];
+const FLOW_TABS = [['booked', 'รอเลขที่ใบเสร็จจอง'], ['fin', 'รอไฟแนนซ์ผ่าน'], ['assign', 'รอจัดสรรรถ'], ['delivered', 'จัดสรรแล้ว รอส่งมอบ'], ['done', 'ส่งมอบแล้ว']];
 function flowTab(a) {
   const f = a.flow;
   if (f.history) return null;
@@ -508,7 +508,7 @@ function viewFlow(D) {
   const inTab = (a, t) => flowTab(a) === t;
   const sub = FLOW_TABS.some(t => t[0] === S.sub.flow) ? S.sub.flow : 'booked';
   const list = vis.filter(a => inTab(a, sub)).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-  return `${pageHead('ขั้นตอนส่งมอบ', 'จอง (เลขที่ใบเสร็จมัดจำ) → ไฟแนนซ์ผ่าน (ยืนยันบริษัท + แนบใบอนุมัติ) → จัดสรรรถ → ใบสั่งแต่งรถ → แต่งรถ → ชำระดาวน์ (เลขที่ใบเสร็จ) → ส่งมอบ (ป้ายแดง + ประกัน) → ผู้จัดการยืนยัน เพื่อไปขั้นตอนจ่ายค่าคอม ต้องทำตามลำดับ ข้ามขั้นไม่ได้')}
+  return `${pageHead('ขั้นตอนส่งมอบ', 'จอง (เลขที่ใบเสร็จมัดจำ) → ไฟแนนซ์ผ่าน (ยืนยันบริษัท + แนบใบอนุมัติ) → จัดสรรรถ → ใบสั่งแต่งรถ → แต่งรถ → ชำระดาวน์ (เลขที่ใบเสร็จ) → ส่งมอบ (ป้ายแดง + ประกัน) · ผู้จัดการยืนยันค่าคอมที่หน้าอนุมัติค่าคอม')}
   ${brSeg()}${flowBody(D)}`;
 }
 // the same list as a view of the booking page: one booking, seen by its step
@@ -517,7 +517,7 @@ function flowBody(D) {
   const inTab = (a, t) => flowTab(a) === t;
   const sub = FLOW_TABS.some(t => t[0] === S.sub.flow) ? S.sub.flow : 'booked';
   const list = vis.filter(a => inTab(a, sub)).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-  return `<p class="text-sm text-muted mb-2">ใบจองเดียวกับแท็บ "ใบจอง" ดูแยกตามขั้นที่อยู่ · จอง → ไฟแนนซ์ผ่าน → จัดสรรรถ → PO → ชำระ → ส่งมอบ → ผู้จัดการยืนยัน</p>
+  return `<p class="text-sm text-muted mb-2">ใบจองเดียวกับแท็บ "ใบจอง" ดูแยกตามขั้นที่อยู่ · จอง → ไฟแนนซ์ผ่าน → จัดสรรรถ → PO → ชำระ → ส่งมอบ</p>
   ${tabs('flow', FLOW_TABS.map(([k, t]) => [k, t, String(vis.filter(a => inTab(a, k)).length)]))}
   ${list.length ? `<div class="bg-surface border border-line rounded-lg scroll-x"><table class="tbl">
     <thead><tr><th>วันที่จอง</th><th>ชื่อลูกค้า</th><th>เซลล์ / สาขา</th><th>รุ่น / เกรด / สี</th><th>IDS</th><th>ทำแล้ว</th><th></th></tr></thead>
@@ -530,4 +530,4 @@ function flowBody(D) {
     : `<div class="bg-surface border border-line rounded-lg">${emptyBox('ไม่มีรายการในขั้นนี้', 'เปิดใบจองจากหน้า Booking เพื่ออัปเดตขั้นตอน')}</div>`}
   ${sub === 'delivered' ? '<p class="text-xs text-muted mt-2">ใบจองที่ได้รถแล้ว (จัดสรรในระบบนี้หรือ IDS) รอส่งมอบ · เอกสารที่ยังขาดใส่ได้ตอนกด "ส่งมอบ" ในหน้าต่างเดียว</p>' : sub === 'confirmed' ? '<p class="text-xs text-muted mt-2">รวมใบจองที่ IDS แสดงว่าส่งมอบแล้วเดือนนี้แต่เซลล์ยังไม่อัปเดตในระบบ AT</p>' : ''}`;
 }
-const flowDots = a => FLOW.map(k => `<span title="${FLOW_LABEL[k]}" class="inline-block w-2.5 h-2.5 rounded-full mr-1" style="background:${a.flow.done[k] ? 'var(--good)' : (a.flow.next === k ? 'var(--warn)' : 'var(--line)')}"></span>`).join('');
+const flowDots = a => FLOW.filter(k => k !== 'confirmed').map(k => `<span title="${FLOW_LABEL[k]}" class="inline-block w-2.5 h-2.5 rounded-full mr-1" style="background:${a.flow.done[k] ? 'var(--good)' : (a.flow.next === k ? 'var(--warn)' : 'var(--line)')}"></span>`).join('');

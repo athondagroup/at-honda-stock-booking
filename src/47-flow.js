@@ -220,9 +220,21 @@ function flowPanel(m, a, D) {
   const planRow = canEditBooking(a) && !fl.done.delivered && !a.done ? `<div class="grid sm:grid-cols-[1fr_auto] gap-2 items-end mb-1"><div class="field"><label for="fl-plan">วันนัดรับรถ</label><input id="fl-plan" type="date" data-modal="plan" value="${esc(m.plan ?? r.delivery_plan ?? '')}"></div>
       <button class="btn btn-ghost btn-sm" data-act="plan-save" data-id="${esc(a.id)}">บันทึกวันนัด</button></div><p class="text-xs text-muted mb-2">มีวันนัดรับรถแล้ว ล็อกรถจะถือไว้จนส่งมอบ ไม่ต้องปลดทุก 15 วัน</p>` : (r.delivery_plan ? `<p class="text-sm mb-2">วันนัดรับรถ ${fmtD(r.delivery_plan)}</p>` : '');
   return `<section data-flow-steps><div class="flex flex-wrap items-center justify-between gap-2 mb-2"><h3 class="font-head font-semibold">ขั้นตอนส่งมอบ</h3>${fixBtn}</div>${fixNote}${planRow}${invManBox(a, D)}
-    ${step('booked', bookedBody())}${step('fin', finBody())}${step('assign', assignBody())}${step('po', poBody())}${step('down', downBody())}${step('delivered', delivBody() + discBox(a, m, D, 'deliv'))}${step('confirmed', confBody())}</section>`;
+    ${step('booked', bookedBody())}${step('fin', finBody())}${step('assign', assignBody())}${step('po', poBody())}${step('down', downBody())}${step('delivered', delivBody() + discBox(a, m, D, 'deliv'))}${flowCommBox(a, D)}</section>`;
 }
 
+// 30/11: step 7 (manager confirms) is gone: the manager confirms the commission once, in "อนุมัติค่าคอม" (sent by the sales).
+// The booking shows where its commission claim is instead (an old step-7 confirmation stays as a note)
+function flowCommBox(a, D) {
+  const fl = a.flow, f = a.rec.flow || {}, c = typeof claimOf === 'function' ? claimOf(a) : null;
+  if (!(fl.done.delivered || fl.lateUpdate) && !c) return '';
+  const gaps = !c && typeof commGaps === 'function' ? commGaps(a, D) : [];
+  const st = c ? `${claimChip(a)}${c.status === 'back' && c.back_why ? ` <span class="text-xs" style="color:var(--warn)">${esc(c.back_why)}</span>` : ''}${c.ok_at ? ` <span class="text-xs text-muted">ยืนยัน ${fmtDT(c.ok_at)}</span>` : ''}`
+    : gaps.length ? `${chip('ค่าคอม: ข้อมูลยังไม่ครบ', 'warn')} <span class="text-xs text-muted">${gaps.map(esc).join(' · ')}</span>` : chip('ค่าคอม: พร้อมเบิก · เซลล์ยังไม่ส่ง', 'neutral');
+  const old = f.confirm && f.confirm.at ? `<div class="text-xs text-muted mt-1">ผู้จัดการยืนยัน (ขั้นเดิม) ${fmtDT(f.confirm.at)}</div>` : '';
+  return `<div class="mt-3 p-3 rounded-lg border border-line"><div class="flex flex-wrap items-center gap-2"><b class="text-sm">เบิกค่าคอม</b>${st}
+    <button class="text-xs underline ml-auto" data-act="nav" data-view="comm">${isSales() ? 'ไปหน้าค่าคอม' : 'ไปหน้าอนุมัติค่าคอม'}</button></div>${old}</div>`;
+}
 // ---------- PO: accessories order (ใบแต่งรถ)
 // the insurance / registration / discount lines come from the sale terms (and the booking), first rows of the PO
 // fee tables from the sheet (ref/fees): registration by person / company, insurance premium by plan years and year

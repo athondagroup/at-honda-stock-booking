@@ -47,10 +47,9 @@ function dashSales(D) {
   const myLocks = D.locks.filter(l => l.live && isMine(l.owner));
   return `${pageHead(`สวัสดี ${esc(S.role.sales)}`, `งานของฉัน ณ ${fmtD(D.today)}`, perms().book ? `<button class="btn btn-red" data-act="go" data-view="book" data-sub="new">+ ใบจอง AT Honda</button>` : '')}
   ${tiles([
-    tile('รถว่างขายได้ (ทุกสาขา)', fmtN(free.length), { view: 'stock', tone: 'good' }),
     tile('ฉันจองเดือนนี้', fmtN(mine.filter(a => !a.cancelled && (a.date || '') >= ms).length), { st: 'active' }),
     tile('ฉันส่งมอบเดือนนี้', fmtN(mine.filter(a => !a.cancelled && (a.flow.deliveredDate || '') >= ms).length), { st: 'done' }),
-    tile('คำขอของฉันที่รออนุมัติ', fmtN(reqN), { view: 'inbox', tone: reqN ? 'warn' : '' })
+    tile('คำขอของฉันที่รออนุมัติ', fmtN(reqN), { tone: reqN ? 'warn' : '' })
   ])}
   ${tiles([
     tile('ใบจองของฉันที่ยังไม่ส่งมอบ', fmtN(active.length), { st: 'active' }),
@@ -59,15 +58,10 @@ function dashSales(D) {
     tile('ฟอร์มยังไม่อยู่ใน IDS', fmtN(noIds.length), { st: 'noids', tone: noIds.length ? 'bad' : '' }),
     tile('มีใน IDS แต่ไม่มีฟอร์ม', fmtN(noForm.length), { st: 'noat', tone: noForm.length ? 'bad' : '' })
   ], 'lg:grid-cols-5')}
-  <div class="grid lg:grid-cols-2 gap-x-5">
-    ${sectionBox(`งานที่ต้องทำ <span class="text-muted text-base">${alerts.length}</span>`, go('alerts', '', undefined, 'ดูทั้งหมด', 'text-sm text-red'), listBox(alerts.slice(0, 5).map(alertRow).join(''), ['ไม่มีงานค้าง', 'เมื่อมีเรื่องต้องทำ รายการจะขึ้นที่นี่']))}
-    ${sectionBox(`ล็อกของฉัน <span class="text-muted text-base">${myLocks.length}</span>`, go('lock', 'active', undefined, 'ดูทั้งหมด', 'text-sm text-red'), listBox(myLocks.slice(0, 5).map(l => lockRow(l, D, { compact: true })).join(''), ['ยังไม่มีล็อก', 'ขอล็อกได้จากรถว่างหรือจากใบจอง']))}
-  </div>
+  ${sectionBox(`ล็อกของฉัน <span class="text-muted text-base">${myLocks.length}</span>`, '', listBox(myLocks.map(l => lockRow(l, D, { compact: true })).join(''), ['ยังไม่มีล็อก', 'ล็อกรถให้ใบจองของฉันจะขึ้นที่นี่ (ผู้จัดการเป็นคนล็อก)']))}
   ${sectionBox('ใบจองของฉัน และขั้นถัดไป', `<button class="text-sm text-red" data-act="book-filter" data-st="active" data-br="">ดูทั้งหมด</button>`, next.length ? `<div class="bg-surface border border-line rounded-lg scroll-x"><table class="tbl"><thead><tr><th>วันที่จอง</th><th>ลูกค้า</th><th>รุ่น / เกรด / สี</th><th>สถานะ</th><th>ขั้นถัดไป</th><th></th></tr></thead><tbody>
     ${next.map(a => `<tr><td class="num nowrap">${fmtD(a.date)}</td><td>${esc(a.cust)}</td><td class="nowrap">${specLabel(a.spec)}</td><td class="nowrap">${statusChip(BOOK_STATE, a.row?.state || 'waiting')}${a.row?.state === 'waiting' && a.row.pos ? ` <span class="text-xs text-muted">คิวที่ ${a.row.pos}</span>` : ''}</td>
-      <td class="text-sm">${a.flow.next ? esc(FLOW_LABEL[a.flow.next]) : '–'}</td><td class="text-right"><button class="btn btn-ghost btn-sm" data-act="at-open" data-id="${esc(a.id)}">เปิด</button></td></tr>`).join('')}</tbody></table></div>` : listBox('', ['ยังไม่มีใบจองที่รอส่งมอบ', 'กด "+ ใบจอง AT Honda" เพื่อลงใบจองใหม่']))}
-  ${sectionBox('รถว่างพร้อมขาย (ทุกสาขา)', go('stock', 'list', '', 'ไปหน้าสต็อก', 'text-sm text-red'), specs.length ? `<div class="bg-surface border border-line rounded-lg scroll-x"><table class="tbl"><thead><tr><th>รุ่น / เกรด / สี</th>${BRS.map(b => `<th class="text-right">${b}</th>`).join('')}<th class="text-right">รวม</th></tr></thead><tbody>
-    ${specs.map(s => `<tr><td class="nowrap">${specLabel(s.spec)}</td>${BRS.map(b => `<td class="num text-right">${s.br[b] || '<span class="text-muted">–</span>'}</td>`).join('')}<td class="num text-right font-semibold">${s.n}</td></tr>`).join('')}</tbody></table></div>` : listBox('', ['ยังไม่มีรถว่าง', 'รอรถเข้าหรือดู Quota']))}`;
+      <td class="text-sm">${a.flow.next ? esc(FLOW_LABEL[a.flow.next]) : '–'}</td><td class="text-right"><button class="btn btn-ghost btn-sm" data-act="at-open" data-id="${esc(a.id)}">เปิด</button></td></tr>`).join('')}</tbody></table></div>` : listBox('', ['ยังไม่มีใบจองที่รอส่งมอบ', 'กด "+ ใบจอง AT Honda" เพื่อลงใบจองใหม่']))}`;
 }
 
 // ---- branch admin: operations first

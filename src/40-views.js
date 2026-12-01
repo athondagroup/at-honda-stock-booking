@@ -39,7 +39,7 @@ function badgeCounts(D) {
   };
 }
 // each role sees only the pages it works with: sales do not receive cars or upload IDS files
-const navFor = () => NAV.filter(n => !(isSales() && ['stock', 'quota', 'lock', 'sold'].includes(n.id)) && !(n.id === 'avail' && !isSales()) && !(isSales() && (n.id === 'receive' || n.id === 'upload' || n.id === 'campup' || n.id === 'campdb' || n.id === 'datafix')) && !(n.id === 'admin' && !adminCan()) && !(n.id === 'comm' && !(isSales() || claimApprover())));
+const navFor = () => NAV.filter(n => !(isSales() && ['stock', 'quota', 'lock', 'sold', 'alerts', 'inbox'].includes(n.id)) && !(n.id === 'avail' && !isSales()) && !(isSales() && (n.id === 'receive' || n.id === 'upload' || n.id === 'campup' || n.id === 'campdb' || n.id === 'datafix')) && !(n.id === 'admin' && !adminCan()) && !(n.id === 'comm' && !(isSales() || claimApprover())));
 // the menu shows 6 groups (ตกลง 13/10 แบบ ค); pages of one group switch with the tabs at the top of the page
 // ปรับตามบทวิเคราะห์ 19/10 (ตัวอย่างใน artifact): งานวันนี้ / ใบจอง / รถ / รายงาน + เพิ่มเติม (เครื่องมือแอดมิน/ผู้จัดการ)
 const GROUPS = [
