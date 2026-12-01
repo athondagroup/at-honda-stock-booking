@@ -838,3 +838,15 @@ rep("""        const HistoryModal = (""", """        const QuoteViewModal = ({ e
         const HistoryModal = (""")
 rep("""                    {showHistory && <HistoryModal""", """                    {viewLog && <QuoteViewModal e={viewLog} onClose={() => setViewLog(null)} onLoad={() => { const x = viewLog; setViewLog(null); if (x && x.data) { handleLoad({ data: x.data }); setViewMode('quotation'); } }} />}
                     {showHistory && <HistoryModal""")
+
+# 28. (1/12) แถบปุ่มล่าง: มือถือแสดงครบทุกปุ่ม ไม่มี "เพิ่มเติม" · ตัดปุ่ม "บันทึก" (บันทึกรูปบันทึกให้อยู่แล้ว)
+#     รายงาน: ปุ่มเลือก ทั้งหมด / ใบจอง / ใบเสนอราคา ที่หัวรายการ
+resub(r"""\n\s*\{ k: 'save', icon: 'fa-solid fa-floppy-disk'.*?\},(?=\n)""", "", 1)
+rep("""<div className="container mx-auto px-2 sm:px-4 py-2 grid grid-cols-4 gap-1.5 sm:flex sm:flex-wrap sm:justify-center sm:gap-2">""",
+    """<div className="container mx-auto px-2 sm:px-4 py-2 grid gap-1.5 sm:flex sm:flex-wrap sm:justify-center sm:gap-2" style={{ gridTemplateColumns: `repeat(${(bookingData || customerName) ? 5 : 4}, minmax(0, 1fr))` }}>""")
+rep("""className={`${btn.primary || showMoreActions ? 'flex' : 'hidden'} ${btn.k === 'new' && btn.off ? 'sm:hidden' : 'sm:inline-flex'} flex-col""",
+    """className={`${btn.k === 'new' && btn.off ? 'hidden' : 'flex sm:inline-flex'} flex-col""")
+resub(r"""\n\s*<button type="button" onClick=\{\(\) => setShowMoreActions\(v => !v\)\}.*?</button>(?=\n)""", "", 1, re.S)
+rep("""<div className="px-4 py-3 border-b border-gray-100 flex justify-between items-center"><h3 className="font-bold text-gray-800 text-sm">รายการ ({reportFiltered.length})</h3></div>""",
+    """<div className="px-4 py-3 border-b border-gray-100 flex flex-wrap justify-between items-center gap-2"><h3 className="font-bold text-gray-800 text-sm">รายการ ({reportFiltered.length})</h3><div className="flex gap-1.5" role="group" aria-label="ประเภทรายการ">{[['all', 'ทั้งหมด'], ['booking', 'ใบจอง'], ['image', 'ใบเสนอราคา']].map(([k, t]) => <button key={k} type="button" onClick={() => setReportKind(k)} aria-pressed={reportKind === k} className={`px-3 py-1.5 rounded-full text-xs font-bold border ${reportKind === k ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-600 border-gray-200'}`}>{t}</button>)}</div></div>""")
+rep("""short: `เปรียบเทียบ ${savedQuotes.length}/5`""", """short: `เทียบ ${savedQuotes.length}/5`""")
