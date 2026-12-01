@@ -757,3 +757,84 @@ rep("""            if (normalizedMode === 'cash') {
             }""", """            if (normalizedMode === 'cash' || normalizedMode === 'flexi') {
                 return { customerType:false, specialOcc:false, hondaLoyalty:false, hondaCareSupport:false, beginning:false };
             }""")
+
+# 27. (1/12 ค่ำ) ทุน FOC หายตอนเปิดหน้า · รูปใบเสนอราคาไม่แสดงทางเลือกแคมเปญ/ไฟแนนซ์ · ลบจากประวัติ = ซ่อน (รายงานเก็บไว้)
+#     ออกใบจองแล้วล้างชื่อลูกค้า · รายงาน "เปิด" = หน้าต่างดูใบเสนอราคา / ใบสรุป ไม่พาไปหน้าใบเสนอราคา
+# 27a. effect ราคาของแถมจากหลังบ้าน: รอบแรกตอน mount ใช้รายการเริ่มต้น (closure เก่า) แล้วล้างทุนของใบที่ดึงคืนจากเครื่อง → ข้ามรอบแรก
+rep("""            useEffect(() => {
+                setGiftValues(prev => {
+                    let changed = false;
+                    const next = prev.map((current, index) => {
+                        const giftName = gifts[index] || '';""", """            const giftPriceEffReady = useRef(false);
+            useEffect(() => {
+                if (!giftPriceEffReady.current) { giftPriceEffReady.current = true; return; }
+                setGiftValues(prev => {
+                    let changed = false;
+                    const next = prev.map((current, index) => {
+                        const giftName = gifts[index] || '';""")
+# 27b. รูป/พิมพ์ใบเสนอราคา: ไม่แสดงการชำระ·ไฟแนนซ์ และทางเลือกแคมเปญ
+rep("""<span className="text-sm text-gray-600">การชำระ: <b className="text-gray-900">{financeLabel}</b>""",
+    """<span className="hide-in-image no-print text-sm text-gray-600">การชำระ: <b className="text-gray-900">{financeLabel}</b>""")
+rep("""                                            <label className="block">
+                                                <span className="block text-xs font-bold text-gray-500 mb-1">แคมเปญ Honda</span>""",
+    """                                            <label className="block hide-in-image no-print">
+                                                <span className="block text-xs font-bold text-gray-500 mb-1">แคมเปญ Honda</span>""")
+# 27c. ลบจากประวัติ = ซ่อน (hidden) · ทุกใบลบได้ · รายงานยังเห็น
+rep("""            const handleDeleteHistory = async (id) => { await quoteLog.remove(id); };""",
+    """            const handleDeleteHistory = async (id) => { await quoteLog.update(id, { hidden: { at: new Date().toISOString(), by: atCfg.viewer.id || '', name: consultantName || '' } }); };""")
+rep("""            const history = useMemo(() => quoteLog.entries.filter(e => e.data && (atCfg.isAdmin || (e.uid && e.uid === atCfg.viewer.id))).map(e => ({""",
+    """            const history = useMemo(() => quoteLog.entries.filter(e => e.data && !e.hidden && (atCfg.isAdmin || (e.uid && e.uid === atCfg.viewer.id))).map(e => ({""")
+rep("""                                                {(item.kind === 'booking' || item.stock || (item.data && item.data.bookingData)) ? (
+                                                    <span className="px-3 h-full flex items-center text-gray-300" title="ใบที่บันทึกเป็นใบจองแล้ว ลบไม่ได้"><i className="fa-solid fa-lock"></i></span>
+                                                ) : confirmDeleteId === item.id ? (""", """                                                {confirmDeleteId === item.id ? (""")
+resub(r"""\{\(e\.kind === 'booking' \|\| e\.stock \|\| \(e\.data && e\.data\.bookingData\)\) \? <span className="inline-flex items-center gap-1 px-2 py-1 text-\[11px\] text-gray-400" title="ใบที่บันทึกเป็นใบจองแล้ว ลบไม่ได้">.*?ลบ</button>\}""",
+      """{e.hidden && <span className="inline-flex items-center px-2 py-1 text-[10px] text-gray-400" title={`ลบจากประวัติ ${fmtDateTime(e.hidden.at)}`}>ลบจากประวัติแล้ว</span>}""", 1, re.S)
+resub(r"""\{\(e\.kind === 'booking' \|\| e\.stock \|\| \(e\.data && e\.data\.bookingData\)\) \? <span className="inline-flex items-center gap-1 px-2 py-1 text-\[11px\] text-gray-400" title="ใบที่บันทึกเป็นใบจองแล้ว ลบไม่ได้">.*?<i className="fa-solid fa-trash"></i></button>\}""",
+      """{e.hidden && <span className="inline-flex items-center px-2 py-1 text-[10px] text-gray-400" title={`ลบจากประวัติ ${fmtDateTime(e.hidden.at)}`}>ลบจากประวัติแล้ว</span>}""", 1, re.S)
+# 27d. ออกใบจองแล้ว (บันทึกรูปใบจองเสร็จ) ล้างชื่อลูกค้า
+rep("""                setTimeout(async () => { await captureElement('booking-card', `Booking_${formData.customerName}`, 2); }, 500);""",
+    """                setTimeout(async () => { await captureElement('booking-card', `Booking_${formData.customerName}`, 2); setCustomerName(''); }, 500);""")
+# 27e. รายงาน → เปิดดูในหน้าต่าง
+rep("""            const openLogEntry = (e) => { if (e && e.data) handleLoad({ data: e.data }); };""",
+    """            const [viewLog, setViewLog] = useState(null);
+            const openLogEntry = (e) => { if (e) setViewLog(e); };""")
+rep("""        const HistoryModal = (""", """        const QuoteViewModal = ({ e, onClose, onLoad }) => {
+            const [tab, setTab] = useState('quote');
+            const d = e.data || {}, bd = d.bookingData || null, ex = d.expenses || {};
+            const fc = (v) => { const n = Number(String(v ?? '').replace(/,/g, '')); return Number.isFinite(n) && String(v ?? '') !== '' ? formatCurrency(n) : '-'; };
+            const gifts = (d.gifts || []).map((g, i) => ({ g: String(g || '').trim(), v: (d.giftValues || [])[i] })).filter(x => x.g);
+            const focSum = gifts.reduce((s, x) => s + (parseFloat(x.v) || 0), 0);
+            const cash = e.financeLabel === 'ซื้อสด';
+            const Row = ({ k, v, b }) => <div className="flex justify-between gap-3 py-1 border-b border-gray-50 text-sm"><span className="text-gray-500">{k}</span><span className={`text-right ${b ? 'font-bold text-gray-900' : 'text-gray-800'}`}>{v}</span></div>;
+            return (
+                <div className="fixed inset-0 bg-black/60 z-[9999] flex items-center justify-center p-3" onClick={onClose}>
+                    <div className="bg-white rounded-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden" onClick={ev => ev.stopPropagation()} role="dialog" aria-label="ดูใบเสนอราคา">
+                        <div className="px-4 py-3 border-b flex items-center justify-between gap-2">
+                            <div className="min-w-0"><div className="font-bold text-gray-800 truncate">{uiModelShort(e.uiModel)} <span className="text-red-600">{e.grade}</span> · {e.color}</div><div className="text-xs text-gray-500 truncate">{e.customerName || e.name || '-'} · {e.consultantName || '-'} · {new Date(e.at).toLocaleString('th-TH', { day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit' })}</div></div>
+                            <button type="button" onClick={onClose} aria-label="ปิด" className="w-9 h-9 rounded-full bg-gray-100 text-gray-500 shrink-0 text-lg leading-none">×</button>
+                        </div>
+                        <div className="px-4 pt-3 flex gap-2">
+                            {[['quote', 'ใบเสนอราคา'], ['sum', 'ใบสรุป']].map(([k, t]) => <button key={k} type="button" onClick={() => setTab(k)} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${tab === k ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-600'}`}>{t}</button>)}
+                            <span className={`ml-auto self-center text-[10px] font-bold px-2 py-0.5 rounded-full border ${QUOTE_KIND_STYLE[e.kind] || 'bg-gray-50 text-gray-600 border-gray-200'}`}>{QUOTE_KIND_LABEL[e.kind] || e.kind}</span>
+                        </div>
+                        <div className="p-4 overflow-y-auto custom-scroll space-y-4">
+                            {tab === 'quote' ? <>
+                                <div><Row k="ราคารถ" v={fc(e.totalPrice)} /><Row k="ส่วนลด / ซับดาวน์" v={fc(d.priceAdjustment)} /><Row k="ราคาสุทธิ" v={fc(e.netPrice)} b />{!cash && <><Row k={`เงินดาวน์ (${parseFloat(Number(e.downPct || 0).toFixed(2))}%)`} v={fc(e.downAmount)} /><Row k="ยอดจัดไฟแนนซ์" v={fc(Number(e.netPrice) - Number(e.downAmount))} /></>}</div>
+                                {!cash && Array.isArray(e.installments) && e.installments.length > 0 && <div className="rounded-xl border border-gray-100 overflow-hidden"><table className="w-full text-sm"><thead className="bg-gray-900 text-white text-xs"><tr><th className="py-1.5 px-3 text-left">งวด</th><th className="py-1.5 px-3 text-center">ดอกเบี้ย</th><th className="py-1.5 px-3 text-right">ค่างวด / เดือน</th></tr></thead><tbody>{e.installments.map(r => <tr key={r.t} className="border-t border-gray-100"><td className="py-1.5 px-3">{r.t} งวด</td><td className="py-1.5 px-3 text-center">{r.r}%</td><td className="py-1.5 px-3 text-right font-bold">{fc(r.m)}</td></tr>)}</tbody></table></div>}
+                                <div><div className="text-xs font-bold text-gray-500 mb-1">ค่าใช้จ่ายวันรับรถ</div><Row k="ค่าเบี้ยประกันภัย" v={ex.insurance || '-'} /><Row k="ค่าจดทะเบียน" v={d.registrationPayer === 'dealer' ? 'เอทีแถม' : fc(ex.registration)} /><Row k="ค่ามัดจำป้ายแดง" v={fc(ex.redPlate)} />{ex.accessories ? <Row k="ค่าอุปกรณ์ตกแต่ง" v={fc(ex.accessories)} /> : null}<Row k="หัก มัดจำ" v={fc(ex.deposit)} /><Row k="รวมจ่ายวันรับรถ" v={fc(e.totalOnDelivery)} b /></div>
+                                <div><div className="text-xs font-bold text-gray-500 mb-1">รายการของแถม ({gifts.length})</div><ol className="text-sm text-gray-700 list-decimal pl-5 space-y-0.5">{gifts.map((x, i) => <li key={i}>{x.g}</li>)}</ol></div>
+                            </> : <>
+                                <div><Row k="การชำระ" v={e.financeLabel || '-'} />{!cash && <Row k="ไฟแนนซ์" v={e.bankLabel || '-'} />}<Row k="แคมเปญ" v={e.campaignName || '-'} /></div>
+                                <div><div className="text-xs font-bold text-gray-500 mb-1">ของแถม / FOC · ทุนรวม {formatCurrency(focSum)}</div>{gifts.map((x, i) => <Row key={i} k={x.g} v={x.v === undefined || x.v === '' ? '–' : fc(x.v)} />)}</div>
+                                {bd && <div><div className="text-xs font-bold text-gray-500 mb-1">ข้อมูลใบจอง</div><Row k="ลูกค้า" v={`${bd.customerName || '-'} ${bd.customerPhone ? '· ' + bd.customerPhone : ''}`} /><Row k="วันที่จอง" v={bd.bookingDate || '-'} /><Row k="รับรถ" v={[bd.deliveryMonth, bd.deliveryYear].filter(Boolean).join(' ') || '-'} /><Row k="ไฟแนนซ์" v={bd.financeCompany || bd.financeOption || '-'} /><Row k="งวดที่เลือก" v={bd.selectedTerm || '-'} /><Row k="คอม FN %" v={bd.fnPct || '-'} /><Row k="แหล่งที่มา" v={bd.source || '-'} />{bd.dspExtensionDetails ? <Row k="DSP / FLEXI" v={bd.dspExtensionDetails} /> : null}{bd.remark ? <Row k="หมายเหตุ" v={bd.remark} /> : null}</div>}
+                                {e.hidden && <p className="text-[11px] text-gray-400">ลบจากประวัติแล้ว {new Date(e.hidden.at).toLocaleString('th-TH')}</p>}
+                            </>}
+                        </div>
+                        <div className="px-4 py-3 border-t flex justify-end gap-2"><button type="button" onClick={onLoad} className="px-3 py-2 rounded-lg bg-gray-100 text-gray-700 text-xs font-bold"><i className="fa-solid fa-pen-to-square mr-1"></i>โหลดไปแก้ในใบเสนอราคา</button><button type="button" onClick={onClose} className="px-4 py-2 rounded-lg bg-gray-900 text-white text-xs font-bold">ปิด</button></div>
+                    </div>
+                </div>
+            );
+        };
+        const HistoryModal = (""")
+rep("""                    {showHistory && <HistoryModal""", """                    {viewLog && <QuoteViewModal e={viewLog} onClose={() => setViewLog(null)} onLoad={() => { const x = viewLog; setViewLog(null); if (x && x.data) { handleLoad({ data: x.data }); setViewMode('quotation'); } }} />}
+                    {showHistory && <HistoryModal""")
