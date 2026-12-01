@@ -201,7 +201,7 @@ Object.assign(ACTIONS, {
 // a car whose commission set differs from the accounting set before confirming it.
 // deal.com = { campaign_id, priv_gtg, priv_ln, priv_td, priv_hk, at, by, role, src }
 const COM_PRIV = ['priv_gtg', 'priv_ln', 'priv_td', 'priv_hk'];
-const COM_FROM = '2026-12-02T00:00:00+07:00';   // set to the go-live time of the commission set
+const COM_FROM = '2026-12-01T21:50:00+07:00';   // set to the go-live time of the commission set
 function claimPre(a) { const c = a && a.rec && a.rec.claim; return !!(c && c.status === 'ok' && (!c.ok_at || new Date(c.ok_at) < new Date(COM_FROM))); }
 function dealComPick(d, a) {
   if (d.com && d.com.at) return { ...d.com, from: d.com.src || 'เซลล์เลือก (ค่าคอม)' };
