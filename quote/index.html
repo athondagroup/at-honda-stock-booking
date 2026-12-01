@@ -3617,7 +3617,13 @@ const LEGACY_UI_MODEL_ALIASES = {
   "New City ราคาเปิดตัว จองภายใน 30 ก.ย.": "City ราคาแนะนำ – แคมเปญเดิม ก.ย.",
   "New City Hatchback ราคาเปิดตัว จองภายใน 30 ก.ย.": "City Hatchback ราคาแนะนำ – แคมเปญเดิม ก.ย."
 };
-const normalizeUiModelName = (value) => LEGACY_UI_MODEL_ALIASES[value] || value;
+const normalizeUiModelName = (value) => {
+  const v = LEGACY_UI_MODEL_ALIASES[value] || value;
+  if (MODEL_MAPPING[v])
+    return v;
+  const lc = String(v || "").trim().toLowerCase();
+  return UI_MODELS.find((m) => m.toLowerCase() === lc) || v;
+};
 const CITY_SEDAN_MODEL_KEYS = ["New City", "New City Regular"];
 const CITY_HATCH_MODEL_KEYS = ["New City Hatchback", "New City Hatchback Regular"];
 const CITY_SERIES_MODEL_KEYS = [...CITY_SEDAN_MODEL_KEYS, ...CITY_HATCH_MODEL_KEYS];
@@ -11599,6 +11605,15 @@ const App = () => {
   const [reportLimit, setReportLimit] = useState(100);
   const [showMoreActions, setShowMoreActions] = useState(false);
   const quoteLog = useQuoteLog();
+  useEffect(() => {
+    if (MODEL_MAPPING[uiModel])
+      return;
+    const n = normalizeUiModelName(uiModel);
+    if (n !== uiModel && MODEL_MAPPING[n])
+      setUiModel(n);
+    else if (AT_DYN.keys.length && !String(uiModel || "").startsWith("AT:"))
+      setUiModel(UI_MODELS[0]);
+  });
   const selectedModelKey = MODEL_MAPPING[uiModel];
   const currentFinanceModes = useMemo(() => getCampaignFinanceModes(selectedModelKey, campaign?.id), [selectedModelKey, campaign?.id]);
   const isFlexibleCityOption4 = useMemo(() => ["New City Regular", "New City Hatchback Regular"].includes(selectedModelKey) && String(campaign?.id) === "4", [selectedModelKey, campaign?.id]);

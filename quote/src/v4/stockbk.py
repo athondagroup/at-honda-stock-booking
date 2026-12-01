@@ -596,3 +596,15 @@ rep("{giftRows.some(r => !String(r.cost || '').trim()) && <p className=\"text-[1
 #     (Avancier "สีขาวแพลทินัม (มุก) หลังคาดำ" ต้องเป็น PMB ไม่ใช่ PMW → สต็อกไม่ขึ้น 1/12)
 rep("const atColorCode = (name) => { const hit = AT_COLOR_CODE.find(([re]) => re.test(String(name || ''))); return hit ? hit[1] : (AT_DYN_NAMES[name] || ''); };",
     "const atColorCode = (name) => { if (AT_DYN_NAMES[name]) return AT_DYN_NAMES[name]; const hit = AT_COLOR_CODE.find(([re]) => re.test(String(name || ''))); return hit ? hit[1] : ''; };")
+
+# 24. ชื่อรุ่นจากหลังบ้านเปลี่ยน (Avancier → AVANCIER 1/12) ใบที่ค้าง/บันทึกไว้ด้วยชื่อเดิมยังเปิดได้: เทียบชื่อแบบไม่สนตัวพิมพ์
+rep("        const normalizeUiModelName = (value) => LEGACY_UI_MODEL_ALIASES[value] || value;",
+    "        const normalizeUiModelName = (value) => { const v = LEGACY_UI_MODEL_ALIASES[value] || value; if (MODEL_MAPPING[v]) return v; const lc = String(v || '').trim().toLowerCase(); return UI_MODELS.find(m => m.toLowerCase() === lc) || v; };")
+rep("            const selectedModelKey = MODEL_MAPPING[uiModel];",
+    """            useEffect(() => {
+                if (MODEL_MAPPING[uiModel]) return;
+                const n = normalizeUiModelName(uiModel);
+                if (n !== uiModel && MODEL_MAPPING[n]) setUiModel(n);
+                else if (AT_DYN.keys.length && !String(uiModel || '').startsWith('AT:')) setUiModel(UI_MODELS[0]);
+            });
+            const selectedModelKey = MODEL_MAPPING[uiModel];""")
