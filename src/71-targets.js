@@ -1,6 +1,6 @@
 // ------------------------------------------------------------------ sales targets (invoices), branch × model × month (ตกลง 13/10)
 // Kept in ref/targets: { rows: [{ m: 'YYYY-MM', br, model, n }], log }. The executive sets every branch, a manager only their own.
-// Entered by typing, from an Excel form, or read by AI from a photo of the target table; always checked on screen before saving.
+// Entered by typing, or from an Excel form; always checked on screen before saving.
 // Only function declarations here: the first render runs before this part of the file.
 function tgtRows() { return (S.ref.get('targets') || {}).rows || []; }
 function tgtEditBrs() { return S.role.role === 'exec' ? BRS : (MGR_OF[S.role.role] || []); }
@@ -30,7 +30,6 @@ function tgtGrid(m, models) {
 function tgtModal(m) {
   const brs = tgtEditBrs(), models = m.models, g = m.grid;
   const tot = b => g[b].reduce((n, v) => n + (Number(v) || 0), 0);
-  const ai = m.ai || {};
   return `<div class="flex items-start justify-between gap-3 mb-2"><div><h2 class="font-head text-xl font-semibold">เป้าการขาย (ใบกำกับภาษี)</h2>
     <p class="text-sm text-muted">ตั้งเป้าเป็นจำนวนคัน แยกสาขา × รุ่น × เดือน · ${S.role.role === 'exec' ? 'ผู้บริหารแก้ได้ทุกสาขา' : `แก้ได้เฉพาะสาขา ${brs.join(', ')}`}</p></div>
     <button class="btn btn-ghost btn-sm" data-act="close">ปิด</button></div>
@@ -45,7 +44,7 @@ function tgtModal(m) {
     ${models.map((md, i) => `<tr><td class="nowrap">${esc(md)}</td>${brs.map(b => `<td class="text-right"><input type="number" min="0" step="1" inputmode="numeric" aria-label="เป้า ${esc(md)} สาขา ${b}" data-modal="grid.${b}.${i}" data-tgt-cell value="${esc(g[b][i] ?? '')}" class="w-16 text-right num" style="background:${m.changed && m.changed[b + '|' + i] ? 'var(--warn-soft, #fff3cd)' : 'transparent'};border-bottom:1px solid var(--line)"></td>`).join('')}
       <td class="num text-right font-semibold">${fmtN(brs.reduce((n, b) => n + (Number(g[b][i]) || 0), 0))}</td></tr>`).join('')}
     <tr style="font-weight:600"><td>รวม</td>${brs.map(b => `<td class="num text-right">${fmtN(tot(b))}</td>`).join('')}<td class="num text-right">${fmtN(brs.reduce((n, b) => n + tot(b), 0))}</td></tr></tbody></table></div>
-  <p class="text-xs text-muted mt-2">ช่องว่าง = ไม่มีเป้ารุ่นนั้น · ช่องสีเหลือง = ค่าที่ได้จากไฟล์หรือรูป ตรวจก่อนบันทึก</p>
+  <p class="text-xs text-muted mt-2">ช่องว่าง = ไม่มีเป้ารุ่นนั้น · ช่องสีเหลือง = ค่าที่ได้จากไฟล์ ตรวจก่อนบันทึก</p>
   <div class="flex flex-wrap justify-end gap-2 mt-3"><button class="btn btn-ghost" data-act="close">ยกเลิก</button><button class="btn btn-red" data-act="tgt-save">บันทึกเป้า ${fmtM(m.m)}</button></div>`;
 }
 // rows read from a file or a photo: put them into the grid of the chosen month for review
@@ -142,31 +141,11 @@ async function tgtXlsxUp(file) {
   if (!rows.length) { toast('ไม่พบแถวเป้าในไฟล์ ใช้แบบฟอร์มที่ดาวน์โหลดจากหน้านี้', 'bad'); return; }
   tgtApply(S.modal, rows, `ไฟล์ ${esc(file.name)}`); render();
 }
-const TGT_PROMPT = () => `This photo shows a monthly sales target table for AT Honda (a Honda dealer in Thailand), counted in cars (invoices).
-Branches: ${BRS.map(b => `${b} = ${BR[b].name}`).join(', ')}.
-Honda models used here: ${tgtModels().join(', ')}.
-Read every target number. Return JSON only: {"rows":[{"month":"YYYY-MM or null","branch":"branch code or null","model":"model name as in the list","target":number}]}
-Use the Gregorian year (Thai Buddhist year minus 543). If the month or branch is not shown, use null. Skip totals rows. Do not guess numbers you cannot read.`;
-async function tgtImg(file) {
-  const m = S.modal; m.ai = { busy: true }; render();
-  try {
-    const blob = await shrink(file);
-    const res = await aiRead(TGT_PROMPT(), [blob]);
-    const rows = (res && res.rows || []).map(r => ({ m: r.month ? tgtMonthOf(r.month) : null, br: tgtMatchBr(r.branch), model: r.model, n: r.target }));
-    if (S.modal !== m) return;
-    m.ai = {};
-    if (!rows.length) { m.note = 'AI ไม่พบตัวเลขเป้าในรูปนี้ ลองถ่ายใหม่ให้เห็นตารางชัด ๆ หรือพิมพ์เอง'; render(); return; }
-    tgtApply(m, rows, 'AI อ่านจากรูป'); render();
-  } catch (e) { if (S.modal === m) { m.ai = {}; m.note = esc(aiMsg(e)); render(); } }
-}
 document.addEventListener('change', ev => {
   const t = ev.target; if (!t || !S.modal || S.modal.kind !== 'tgt') return;
   if (t.dataset.tgtMonth !== undefined && /^\d{4}-\d{2}$/.test(t.value)) { S.modal.m = t.value; S.modal.grid = tgtGrid(t.value, S.modal.models); S.modal.note = ''; S.modal.changed = {}; render(); return; }
   if (t.dataset.tgtCell !== undefined) { softRender(); return; }
-  if (t.dataset.tgtXlsx !== undefined || t.dataset.tgtImg !== undefined) {
-    const f = t.files && t.files[0]; t.value = ''; if (!f) return;
-    if (t.dataset.tgtXlsx !== undefined) tgtXlsxUp(f); else tgtImg(f);
-  }
+  if (t.dataset.tgtXlsx !== undefined) { const f = t.files && t.files[0]; t.value = ''; if (f) tgtXlsxUp(f); }
 });
 Object.assign(ACTIONS, {
   'tgt-open'() { if (!tgtCanEdit()) return; const m = todayISO().slice(0, 7), models = tgtModels(); S.modal = { kind: 'tgt', m, models, grid: tgtGrid(m, models), note: '', changed: {} }; render(); },

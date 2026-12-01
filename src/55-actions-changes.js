@@ -294,29 +294,12 @@ Object.assign(ACTIONS, {
     const a = atById(el.dataset.id); if (!a || !a.cancelled || !canEditBooking(a)) return;
     const rf = a.rec.refund || {};
     S.files.passbook.forEach(x => { try { URL.revokeObjectURL(x.url); } catch (e) { /* ignore */ } });
-    S.files.passbook = []; S.ai.refund = null;
+    S.files.passbook = [];
     if (!S.modal || S.modal.id !== a.id) S.modal = { kind: 'at', id: a.id };
     S.modal.refund = { bank: rf.bank || '', bank_other: rf.bank_other || '', account_no: rf.account_no || '', account_name: rf.account_name || a.cust || '', img: rf.img || null, passbook_ok: !!rf.passbook_ok, phone: (a.rec.cancel || {}).phone || a.rec.phone || '' };
     render();
   },
   'refund-back'() { S.modal.refund = null; render(); },
-  async 'ai-passbook'() {
-    const f = S.files.passbook[0], m = S.modal; if (!f || !m || !m.refund) return;
-    S.ai.refund = { state: 'running' }; render();
-    try {
-      const res = await aiRead(REFUND_PROMPT, [f.blob]);
-      if (!res || typeof res !== 'object') throw { code: 'invalid_json' };
-      const bank = String(res.bank || '');
-      const hit = THAI_BANKS.find(b => { const [th, code] = b.replace(')', '').split(' ('); return (code && bank.toUpperCase().includes(code.toUpperCase())) || (th && bank.includes(th)); });
-      if (S.modal && S.modal.refund) {
-        if (hit) S.modal.refund.bank = hit; else if (bank) { S.modal.refund.bank = 'อื่น ๆ'; S.modal.refund.bank_other = bank; }
-        if (res.account_no) S.modal.refund.account_no = String(res.account_no);
-        if (res.account_name) S.modal.refund.account_name = String(res.account_name);
-      }
-      S.ai.refund = { state: 'done' };
-    } catch (e) { S.ai.refund = { state: 'error', msg: aiMsg(e) }; }
-    render();
-  },
   async 'refund-save'(el) {
     const a = atById(el.dataset.id), f = S.modal.refund; if (!a || !f || !canEditBooking(a)) return;
     const bank = f.bank, acct = String(f.account_no || '').trim(), name = String(f.account_name || '').trim();

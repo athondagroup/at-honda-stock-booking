@@ -43,7 +43,7 @@ async function qbkOpen(id) {
   if (g.price_tier === 'old') { d.price_tier = 'old'; d.price_year = g.price_year || ''; }
   d.quote_id = id;
   d.quote = { id, at: st.at || null, by: st.by || null, sum: g.sum || null, po: Array.isArray(g.po) ? g.po : [] };
-  d.aiFields = filled;
+  d.filled = filled;
   const blob = await qbkImage(st.img);
   if (blob) S.files.bk.push({ blob, url: URL.createObjectURL(blob), name: 'ใบจองจากใบเสนอราคา.png', quote: true });
   S.qbk = { id, state: blob ? 'ready' : 'noimg' };
@@ -133,7 +133,7 @@ function withOwnBr(fn) {
   const pb = S.br, ps = S.brScope; S.br = own; S.brScope = [own];
   try { return fn(); } finally { S.br = pb; S.brScope = ps; }
 }
-// ---- "+ ใบจอง AT Honda" on the web: start from the quotation page (recommended, ขอ 29/11) or the old form (keyed by hand, no AI)
+// ---- "+ ใบจอง AT Honda" on the web: start from the quotation page (recommended, ขอ 29/11) or the old form (keyed by hand)
 function qbkPickModal(m) {
   const v = m.v || 'quote', o = (id, t, d, tag) => `<label class="flex gap-3 items-start p-3 rounded-lg border cursor-pointer" style="border-color:${v === id ? 'var(--red)' : 'var(--line)'};${v === id ? 'box-shadow:0 0 0 3px var(--red-soft, #fbe7e7)' : ''}">
     <input type="radio" name="bkpick" value="${id}" data-bkpick ${v === id ? 'checked' : ''} class="mt-1"><span><b class="font-head">${t}</b>${tag ? ' <span class="chip" style="background:var(--red);color:#fff">แนะนำ</span>' : ''}<span class="block text-sm text-muted mt-0.5">${d}</span></span></label>`;

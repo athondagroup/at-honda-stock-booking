@@ -1,15 +1,6 @@
 // ---------- production date (วันที่ผลิต). IDS is the reference; when the IDS file has none, the admin keys it from the label
-// on the car (a photo of the label can be attached and read by AI). Car age counts from this date.
+// on the car (a photo of the label can be attached). Car age counts from this date.
 const PROD_MIN = '2015-01-01';
-const PROD_PROMPT = `This photo shows a label on a new Honda car in Thailand (for example the VIN / certification plate on the door pillar, or a label under the hood) that states when the car was manufactured.
-Reply with only this JSON:
-{"date":"YYYY-MM-DD"|null,"month":"YYYY-MM"|null,"vin":string|null,"text":string|null}
-Rules:
-- date is the date of manufacture when the label prints day, month and year. If it prints only month and year, set date to null and fill month.
-- Thai labels may use the Buddhist Era (for example 2569); convert to the Gregorian year by subtracting 543.
-- vin is the 17-character frame number when it is visible on the label (it never contains the letters I, O or Q).
-- text is the manufacture date exactly as printed on the label (for example "09/2026" or "MFD 2026.09.15").
-- Use null when a value cannot be read with confidence. Do not guess.`;
 // the branch admin, or the manager of the car's branch (the executive: every branch)
 const canProd = c => !!c && perms().write && canAllocBr(c.br);
 const prodPlain = c => c && c.prod ? `ผลิต ${fmtD(c.prod)}` : 'ไม่มีวันผลิต';
@@ -20,20 +11,17 @@ function prodText(c) {
 }
 const ageFromNote = c => !c || c.age === null || c.age === undefined || c.ageFrom === 'prod' ? '' : c.ageFrom === 'consign' ? 'นับจากวันที่รถฝากศูนย์ (ยังไม่มีวันผลิต)' : 'นับจากวันที่ stock in (ยังไม่มีวันผลิต)';
 const prodBtn = (c, short) => canProd(c) && !c.prodIds ? `<button class="underline text-xs" data-act="prod-open" data-vin="${esc(c.vin)}">${c.prodKey ? (short ? 'แก้' : 'แก้วันผลิต') : (short ? 'ใส่' : 'ใส่วันผลิต')}</button>` : '';
-// where the label photo and the AI read live: the production-date window itself, or one car of a delivery note
+// where the label photo lives: the production-date window itself, or one car of a delivery note
 const prodSlot = i => (i === '' || i === undefined || i === null) ? S.modal : ((S.modal.pimg ||= [])[Number(i)] ||= {});
-// date field + label photo + AI read; o = { id, path, val, max, img, i, required, dis, note }
+// date field + label photo; o = { id, path, val, max, img, i, required, dis, note }
 function prodField(o) {
-  const slot = o.slot || {}, pic = slot.pic, ai = slot.ai, img = o.img;
-  const aiLine = ai ? (ai.state === 'running' ? '<span class="spin"></span> AI กำลังอ่านวันผลิตจากป้าย…'
-    : `<span style="color:var(--${ai.state === 'error' ? 'bad' : ai.tone === 'warn' ? 'warn' : 'good'})">${esc(ai.msg)}</span>${pic && aiReady() ? ` <button class="underline" data-act="prod-ai" data-i="${o.i ?? ''}">อ่านอีกครั้ง</button>` : ''}`)
-    : pic && aiReady() ? `<button class="btn btn-ghost btn-sm" data-act="prod-ai" data-i="${o.i ?? ''}">ให้ AI อ่านวันผลิต</button>` : '<span class="text-muted">ตรวจวันที่ในช่องกับรูปป้ายก่อนบันทึก</span>';
+  const pic = (o.slot || {}).pic, img = o.img;
   return `<div class="grid grid-cols-[1fr_auto] gap-2 items-end">
       <div class="field"><label for="${o.id}" class="${o.required ? 'req' : ''}">วันที่ผลิต (วัน/เดือน/ปี จากป้ายที่รถ)</label><input id="${o.id}" type="date" data-modal="${o.path}" value="${esc(o.val || '')}" min="${PROD_MIN}" max="${o.max || todayISO()}" ${o.dis || ''}></div>
       <label class="btn btn-ghost btn-sm relative ${o.dis ? 'opacity-50' : ''}">${pic || img ? 'เปลี่ยนรูปป้าย' : 'ถ่ายรูปป้ายที่รถ'}<input type="file" accept="image/*" capture="environment" data-prodfile="${o.i ?? ''}" class="absolute w-px h-px opacity-0" ${o.dis || ''} aria-label="รูปป้ายวันผลิตที่รถ"></label>
     </div>
     ${o.note ? `<div class="text-xs text-muted">${o.note}</div>` : ''}
-    ${pic || img ? `<div class="flex items-start gap-3"><img class="thumb" style="width:72px;height:72px;object-fit:cover" src="${pic ? pic.url : imgSrc(img)}" alt="รูปป้ายวันผลิตที่รถ"><div class="text-xs flex-1 min-w-0">${aiLine}</div></div>` : ''}`;
+    ${pic || img ? `<div class="flex items-start gap-3"><img class="thumb" style="width:72px;height:72px;object-fit:cover" src="${pic ? pic.url : imgSrc(img)}" alt="รูปป้ายวันผลิตที่รถ"><div class="text-xs flex-1 min-w-0 text-muted">ตรวจวันที่ในช่องกับรูปป้ายก่อนบันทึก</div></div>` : ''}`;
 }
 function prodModal(m, D) {
   const c = D.cars.get(m.vin);

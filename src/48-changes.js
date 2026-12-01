@@ -185,7 +185,7 @@ function cancelledBox(m, a) {
     <div class="text-xs mt-1 text-muted">ยกเลิกใบจองใน IDS ด้วย ถ้ายังไม่ได้ยกเลิก</div>`);
 }
 function refundPanel(m, a) {
-  const f = m.refund, c = a.rec.cancel || {}, ai = S.ai.refund;
+  const f = m.refund, c = a.rec.cancel || {};
   const ok = f.account_name ? nameOk(f.account_name, a.cust) : null;
   const pic = S.files.passbook[0] ? S.files.passbook[0].url : f.img ? imgSrc(f.img) : null;
   return `<div class="flex items-start justify-between gap-3 mb-3"><div><h2 class="font-head text-xl font-semibold">บัญชีคืนเงินจองลูกค้า</h2>
@@ -204,9 +204,6 @@ function refundPanel(m, a) {
         <div class="flex flex-wrap gap-2"><button class="btn btn-red" data-act="refund-save" data-id="${esc(a.id)}">บันทึกและพิมพ์</button><button class="btn btn-ghost" data-act="refund-back">กลับ</button></div>
       </div></div>`;
 }
-const REFUND_PROMPT = `This photo is the first page of a Thai bank savings passbook (หน้าสมุดบัญชี) or a bank account screen.
-Copy exactly as printed. Return JSON only: {"bank": "<bank name in Thai or English as printed, or null>", "account_no": "<account number digits with dashes as printed, or null>", "account_name": "<account holder name as printed, or null>"}.
-Use null for anything you cannot read with confidence. Do not output national ID numbers, addresses or balances.`;
 // the refund request for accounting, saved as a PDF or a picture (printing is not available inside claude.ai)
 function printRefund(a) {
   const c = a.rec.cancel || {}, rf = a.rec.refund || {}, req = c.req || {};

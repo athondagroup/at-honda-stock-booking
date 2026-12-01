@@ -134,22 +134,6 @@ function exportSummary(m) {
   openDoc(docSpec, docName('สรุปสต็อก', m.br || 'ทุกสาขา', todayISO()), { ...m, busy: false });
 }
 
-// ---------- the same delivery note photographed twice: warned before a second receipt is made
-function recvDupModal(m) {
-  const ds = m.dups.map(id => ({ id, ...(S.receipts.get(id) || {}) }));
-  const st = r => r.status === 'confirmed' ? 'ยืนยันแล้ว' : 'รอแอดมินยืนยัน';
-  return `<div class="flex items-start justify-between gap-3 mb-2"><h2 class="font-head text-xl font-semibold">ใบนี้ส่งเข้ามาแล้ว</h2><button class="btn btn-ghost btn-sm" data-act="close">ปิด</button></div>
-  <p class="text-sm mb-3">เลขที่เอกสาร <span class="code">${esc(m.doc.doc_no || '–')}</span> · ${(m.doc.cars || []).map(c => `<span class="code">${esc(c.vin || '?')}</span>`).join(', ')}</p>
-  <div class="border border-line rounded-lg divide-y divide-line mb-4">${ds.map(r => `<div class="p-3 text-sm flex flex-wrap gap-x-4 gap-y-1 items-center">
-    <span class="code font-medium">${esc(r.doc_no || 'ไม่มีเลขที่')}</span><span>${esc(r.br || '')}</span><span>${chip(st(r), r.status === 'confirmed' ? 'good' : 'warn')}</span>
-    <span class="text-muted">ส่งโดย ${who(r)} ${fmtDT(r.created_at)}</span><span class="text-muted">${(r.cars || []).length} คัน</span></div>`).join('')}</div>
-  <p class="text-sm text-muted mb-3">ยังไม่ได้บันทึกรูปนี้เป็นใบใหม่ เลือกว่าจะทำอย่างไร</p>
-  <div class="flex flex-wrap justify-end gap-2">
-    <button class="btn btn-ghost" data-act="close">ไม่บันทึก</button>
-    <button class="btn btn-ghost" data-act="recvdup-new">เป็นคนละใบ บันทึกเป็นใบใหม่</button>
-    <button class="btn btn-red" data-act="recvdup-attach">แนบรูปนี้เพิ่มในใบเดิม</button></div>`;
-}
-
 // ---------- every cancellation, with what happened to the deposit and the documents to print again
 function cancelHistory(D) {
   const f = S.filters, months = [...new Set(D.at.filter(a => a.cancelled).map(a => ((a.rec.cancel && a.rec.cancel.at) || a.rec.cancelled_at || '').slice(0, 7)).filter(Boolean))].sort().reverse();
@@ -233,13 +217,6 @@ Object.assign(ACTIONS, {
   'export-fmt'(el) { S.modal.fmt = el.dataset.v; render(); },
   async 'export-go'() { const m = S.modal; if (m.brLock) m.br = bookOwnBr() || m.br; m.busy = true; render(); try { await exportXlsx(m); } finally { if (S.modal === m) { m.busy = false; render(); } } },
   'export-sum'() { exportSummary(S.modal); },
-  async 'recvdup-attach'() {
-    const m = S.modal, id = m.dups[0], cur = S.receipts.get(id);
-    if (!cur) { toast('ไม่พบใบเดิมแล้ว', 'bad'); return; }
-    const extra = [...(cur.extra_imgs || [])]; if (m.doc.img) extra.push(m.doc.img);
-    if (await write('receipts', id, { ...cur, extra_imgs: extra })) { S.modal = null; S.ai.receive = { state: 'done', msg: 'แนบรูปเพิ่มในใบเดิมแล้ว ไม่ได้สร้างใบซ้ำ' }; toast('แนบรูปเพิ่มในใบเดิมแล้ว'); render(); }
-  },
-  async 'recvdup-new'() { const doc = S.modal.doc; S.modal = null; await saveReceipt(doc); },
   async 'cancel-print'(el) { const a = atById(el.dataset.id); if (a && a.cancelled) await printCancelDoc(a); },
   'export-preview'() { S.modal.preview = !S.modal.preview; render(); },
   'export-pv'(el) { S.modal.pv = el.dataset.k; render(); },

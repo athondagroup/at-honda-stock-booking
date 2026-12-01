@@ -167,11 +167,7 @@ async function cdbReadFile(file) {
   const B = S.cdb || (S.cdb = {}); B.busy = 'กำลังอ่านเอกสาร…'; B.err = ''; B.done = ''; render();
   try {
     let text = '';
-    if (/^image\//.test(file.type)) {
-      const imgs = await shrink(file).catch(() => null);
-      const res = await aiRead('This is a Honda sales campaign document from Thailand. Transcribe every campaign option line as plain text, keeping the words "ทางเลือกที่ N" at the start of each option, with interest rates, free insurance, sales support baht and conditions exactly as written. Return JSON only: {"text":"all lines joined by newline"}', [imgs || file]);
-      text = String(res && res.text || '');
-    } else { const X = await loadXLSX(), wb = /\.(csv|txt)$/i.test(file.name) ? X.read(await file.text(), { type: 'string' }) : X.read(await file.arrayBuffer(), { type: 'array' }); text = wb.SheetNames.map(n => X.utils.sheet_to_csv(wb.Sheets[n]).replace(/,/g, ' ')).join('\n'); }
+    const X = await loadXLSX(), wb = /\.(csv|txt)$/i.test(file.name) ? X.read(await file.text(), { type: 'string' }) : X.read(await file.arrayBuffer(), { type: 'array' }); text = wb.SheetNames.map(n => X.utils.sheet_to_csv(wb.Sheets[n]).replace(/,/g, ' ')).join('\n');
     const rows = cdbParseText(text), ref = (text.match(/SP\d{3}\/\d{2}/) || [''])[0];
     B.draft = { rows, file: file.name, month: S.filters.cdbMonth || '', key: '', ref, deliver_by: '' }; B.busy = '';
   } catch (e) { B.busy = ''; B.err = 'อ่านเอกสารไม่ได้ ลองไฟล์อื่น หรือเพิ่มเอง'; }

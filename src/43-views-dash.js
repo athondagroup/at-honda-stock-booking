@@ -1,5 +1,5 @@
 // ---------- dashboards by role: sales (own work), branch admin (operations), managers (approvals and queue),
-// executive (sales vs bookings with charts and an AI read-out)
+// executive (sales vs bookings with charts)
 const TH_MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const monLabel = m => { const [y, mo] = m.split('-'); return `${TH_MON[Number(mo) - 1]} ${String(Number(y) + 543).slice(2)}`; };
 const fmtN = n => Number(n || 0).toLocaleString('th-TH');
@@ -133,7 +133,7 @@ function dashManager(D) {
     <tbody>${BRS.map(b => row(b, D.sum[b])).join('')}${row(null, tot, 'รวม 4 สาขา')}</tbody></table></div>`)}`;
 }
 
-// ---- executive: sales (deliveries) vs bookings, cash vs finance, finance companies, with an AI read-out
+// ---- executive: sales (deliveries) vs bookings, cash vs finance, finance companies
 const EXEC_PERIODS = [['ytd', 'ปีนี้ (ม.ค.–ปัจจุบัน)'], ['q', 'ไตรมาสนี้'], ['m', 'เดือนนี้'], ['pm', 'เดือนก่อน'], ['custom', 'เลือกช่วงวันที่']];
 function execRange(today, key) { return periodRange(today); }
 function execData(D, rng) {
@@ -256,7 +256,6 @@ function dashExec(D) {
   const series2 = [{ name: 'ไฟแนนซ์', color: '--viz-1', drill: { m: 'sales', fin: 'fin' }, values: E.buckets.map(b => E.count(E.sales, b, s => !!s.fin)) }, { name: 'ซื้อสด', color: '--viz-2', drill: { m: 'sales', fin: 'cash' }, values: E.buckets.map(b => E.count(E.sales, b, s => !s.fin)) }];
   const finRows = Object.entries(E.fin).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ k, v, pct: pct(v, finN), drill: { m: 'sales', fin: k, from: E.from, to: E.to } }));
   const modelRows = Object.entries(E.models).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => ({ k, v, drill: { m: 'sales', model: k === '?' ? 'ไม่ระบุ' : k, from: E.from, to: E.to } }));
-  const ai = S.ai.exec && S.ai.exec.key === aiKey(E) ? S.ai.exec : null;
   const card = (title, body, note) => `<section class="bg-surface border border-line rounded-lg p-4 min-w-0"><h2 class="font-head font-semibold mb-2">${title}</h2>${body}${note ? `<p class="text-xs text-muted mt-2">${note}</p>` : ''}</section>`;
   return `${pageHead('สรุปผู้บริหาร', `ยอดขายนับจากการส่งมอบ (ใบกำกับใน DL และที่บันทึกส่งมอบในระบบนี้) แยกจากยอดจอง · ${fmtD(E.from)} – ${fmtD(E.to)}`)}
   ${execSeg()}
@@ -285,10 +284,7 @@ function dashExec(D) {
   <div class="flex flex-col gap-5 mb-5">${branchCompare(D, E, 'exec', 'inv')}</div>
   ${card('แยกตามสาขาที่ออกรถ', `<div class="scroll-x"><table class="tbl"><thead><tr><th>สาขา</th><th class="text-right">ใบกำกับภาษี</th><th class="text-right">ยอดขาย (ส่งมอบ)</th><th class="text-right">ไฟแนนซ์</th><th class="text-right">สด</th><th class="text-right">ยอดจอง</th><th class="text-right">ยกเลิก</th><th class="text-right">รอรถตอนนี้</th><th class="text-right">รถว่างตอนนี้</th></tr></thead><tbody>
     ${E.byBr.map(r => `<tr><td><b>${r.br}</b> <span class="text-xs text-muted">${BR[r.br].name}</span></td><td class="num text-right">${drillNum(r.inv, { m: 'invoiced', br: r.br, from: E.from, to: E.to })}</td><td class="num text-right font-semibold">${drillNum(r.sales, { m: 'sales', br: r.br, from: E.from, to: E.to })}</td><td class="num text-right">${drillNum(r.sales - r.cash, { m: 'sales', fin: 'fin', br: r.br, from: E.from, to: E.to })}</td><td class="num text-right">${drillNum(r.cash, { m: 'sales', fin: 'cash', br: r.br, from: E.from, to: E.to })}</td><td class="num text-right">${drillNum(r.booked, { m: 'bk', br: r.br, from: E.from, to: E.to })}</td><td class="num text-right">${drillNum(r.cancel, { m: 'cx', br: r.br, from: E.from, to: E.to })}</td><td class="num text-right">${drillNum(r.waiting, { m: 'wait', br: r.br })}</td><td class="num text-right">${drillNum(r.free, { m: 'free', br: r.br })}</td></tr>`).join('')}</tbody></table></div>`,
-    'ยอดขายนับให้สาขาที่ออกรถ ค่าคอมนับตามเซลล์เจ้าของเคส · ยอดจองนับจากฟอร์ม AT Honda ตามวันที่จอง')}
-  <div class="mt-5">${card('AI วิเคราะห์', `${ai && ai.state === 'done' ? `<div class="text-sm" style="white-space:pre-line">${esc(ai.text)}</div>` : ai && ai.state === 'error' ? `<p class="text-sm" style="color:var(--bad)">${esc(ai.msg)}</p>` : '<p class="text-sm text-muted">ให้ Claude อ่านตัวเลขในหน้านี้ แล้วสรุปแนวโน้ม จุดที่ควรระวัง และสิ่งที่ควรทำต่อ</p>'}
-    <div class="mt-3"><button class="btn btn-dark btn-sm" data-act="exec-ai" ${ai && ai.state === 'running' ? 'disabled' : ''}>${ai && ai.state === 'running' ? '<span class="spin"></span> กำลังวิเคราะห์…' : ai && ai.state === 'done' ? 'วิเคราะห์ใหม่' : 'ให้ AI วิเคราะห์'}</button></div>`,
-    'AI อ่านเฉพาะตัวเลขสรุปในหน้านี้ ไม่ส่งชื่อลูกค้า ตรวจตัวเลขกับตารางก่อนใช้ในรายงาน')}</div>`;
+    'ยอดขายนับให้สาขาที่ออกรถ ค่าคอมนับตามเซลล์เจ้าของเคส · ยอดจองนับจากฟอร์ม AT Honda ตามวันที่จอง')}`;
 }
 function tradeCard(E, card, pct) {
   const sv = E.buckets.map(b => E.count(E.sales, b)), tv = E.buckets.map(b => E.count(E.trades, b));
@@ -300,32 +296,6 @@ function tradeCard(E, card, pct) {
     ${E.trades.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '')).map(t => `<tr><td class="num nowrap">${fmtD(t.date)}</td><td>${esc(t.br || '')}</td><td>${esc(t.brand)} ${esc(t.model)} ${t.year || ''}</td><td class="num text-right">${money(t.price)}</td><td>${esc(t.newModel || '')}</td><td>${esc(t.sales || '')}</td><td><button class="btn btn-ghost btn-sm" data-act="at-open" data-id="${esc(t.id)}">เปิด</button></td></tr>`).join('')}</tbody></table></div></details>` : '';
   return card(`ยอดขาย เทียบ ลูกค้ามีรถเก่าเทิร์น <span class="text-muted text-sm font-normal">${fmtN(E.trades.length)} คัน · ${E.sales.length ? pct(E.trades.length, E.sales.length) : 0}%</span>`, chart + pr + list, 'รถเก่าบันทึกตอนชำระดาวน์ในขั้นตอนส่งมอบ นับในเดือนที่ส่งมอบ · ยอดขายรวม DL ซึ่งไม่มีข้อมูลรถเก่า % จึงนับเฉพาะที่บันทึกในระบบนี้');
 }
-const aiKey = E => `${E.key}|${E.from}|${E.to}|${S.br || 'all'}|${E.sales.length}|${E.booked.length}`;
-function execSummary(D, E) {
-  return {
-    ช่วงเวลา: `${E.from} ถึง ${E.to}`, สาขา: S.br || 'ทุกสาขา', ข้อมูลDLถึง: E.dlAsof,
-    รายช่วง: E.buckets.map(b => ({ ช่วง: b.label, ยอดจอง: E.count(E.booked, b), ยอดขายใบกำกับภาษี: E.count(E.invoiced, b), ยอดขาย: E.count(E.sales, b), ไฟแนนซ์: E.count(E.sales, b, s => !!s.fin), สด: E.count(E.sales, b, s => !s.fin) })),
-    ยอดขายรวม: E.sales.length, ยอดขายใบกำกับภาษีรวม: E.invoiced.length, ยอดจองรวม: E.booked.length, ยกเลิก: E.cancelled.length,
-    บริษัทไฟแนนซ์: E.fin, รุ่นขายดี: Object.fromEntries(Object.entries(E.models).sort((a, b) => b[1] - a[1]).slice(0, 8)),
-    แยกสาขา: E.byBr,
-    สเปกรถไม่พอคิว: Object.values(D.specs).filter(s => s.low).slice(0, 8).map(s => ({ สเปก: specLabelText(s.key), รอรถ: s.waiting, ว่าง: s.free, quotaว่าง: s.incoming }))
-  };
-}
-const EXEC_PROMPT = data => `You are a sales analyst for AT Honda, a Honda dealer group in Thailand with 4 branches (PSC ภาษีเจริญ, ATE เอกชัย-บางบอน, SPH สามพราน, KPA กำแพงแสน).
-"ยอดขาย" means cars delivered (by delivery date); "ยอดขายใบกำกับภาษี" means tax invoices issued (by invoice date, may be before delivery); "ยอดจอง" means bookings by booking date. Delivery data from the DL file may stop before the end of the period (see ข้อมูลDLถึง); say so if the last period looks low because of it.
-Use ONLY the numbers in the data below. Do not invent figures, names or causes you cannot see in the data.
-Write in Thai, short and practical, for the company executive, in this plain-text format:
-สรุป:
-(2-3 sentences)
-จุดที่น่าสนใจ:
-- (3-5 bullets with numbers)
-สิ่งที่ควรระวัง:
-- (2-3 bullets)
-ข้อเสนอสิ่งที่ควรทำ:
-- (3 bullets, concrete)
-
-DATA (JSON):
-${JSON.stringify(data)}`;
 // one tooltip for every chart mark: follows the pointer, also shows on keyboard focus
 (function vizTip() {
   let tip = null;

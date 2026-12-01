@@ -88,11 +88,10 @@ const S = {
   bookings: new Map(), locks: new Map(), vehicles: new Map(), receipts: new Map(), ids: new Map(), uploads: new Map(), ref: new Map(),
   idsV: 0, dataV: 0, cache: null,
   draft: { booking: null }, files: { bk: [], slip: [], fin: [], passbook: [], trade: [] },
-  ai: { booking: null, receive: null, refund: null, exec: null }, ctl: { booking: null, receive: null },
   upl: { results: [], busy: false, msg: '' },
   filters: { model: '', status: '', q: '', specOpen: null, qModel: '', qMine: false, bq: '', bState: '', aq: '', qm: '', qs: '', rq: '' },
   modal: null, toast: null, pendingRender: false, profiles: {}, assetUrls: {},
-  cap: { sample: null, images: null, assets: null, downloads: null }
+  cap: { assets: null, downloads: null }
 };
 (function readHash() {
   const [v, sub] = (location.hash || '').replace('#', '').split('/');
@@ -185,7 +184,7 @@ function buildCatalog(lists) {
   return out;
 }
 const norm = s => String(s || '').toLowerCase().replace(/[\s'’\-_.()]/g, '');
-// Best catalog match for a model/grade/color that AI read off a form.
+// Best catalog match for a model/grade/color given as text (a quote, a sheet row, an IDS line).
 function fitSpec({ model, grade, color, text }) {
   const cat = CATALOG;
   if (text && /'\d{2}/.test(text)) {

@@ -6,32 +6,9 @@ const prodDateOk = (d, cap) => {
   if (cap && d > cap) return `วันที่ผลิตต้องไม่หลังวันที่รถเข้าศูนย์ (${fmtD(cap)})`;
   return null;
 };
-async function readProdLabel(i) {
-  const slot = prodSlot(i), pic = slot.pic;
-  if (!pic || !pic.blob || !aiReady()) return;
-  slot.ai = { state: 'running' }; render();
-  let res;
-  try { res = await aiRead(PROD_PROMPT, [pic.blob]); if (!res || typeof res !== 'object') throw { code: 'invalid_json' }; }
-  catch (e) { slot.ai = { state: 'error', msg: aiMsg(e) }; render(); return; }
-  if (!S.modal) return;
-  const isCar = !(i === '' || i === undefined || i === null);
-  const car = isCar ? S.modal.r && S.modal.r.cars[Number(i)] : null;
-  const vin = String(isCar ? (car && car.vin) || '' : S.modal.vin || '').toUpperCase();
-  const rv = String(res.vin || '').toUpperCase().replace(/\s/g, '');
-  const vinNote = rv && VIN_RE.test(rv) && vin && rv !== vin ? ` · เลขตัวถังบนป้าย ${rv} ไม่ตรงกับคันนี้ ตรวจว่าถ่ายป้ายถูกคัน` : '';
-  const d = validDate(res.date), mo = /^\d{4}-\d{2}$/.test(res.month || '') ? res.month : null, printed = res.text ? ` (บนป้าย: ${res.text})` : '';
-  slot.read = { date: d, month: mo, text: res.text || null, vin: rv || null };
-  if (d && d >= PROD_MIN && d <= todayISO()) {
-    if (isCar) car.prod = d; else S.modal.date = d;
-    slot.ai = { state: 'done', tone: vinNote ? 'warn' : 'good', msg: `AI อ่านได้ ${fmtD(d)}${printed} ตรวจกับรูปอีกครั้ง${vinNote}` };
-  } else if (mo) slot.ai = { state: 'done', tone: 'warn', msg: `ป้ายระบุแค่เดือน/ปี ${fmtM(mo)}${printed} ใส่วันที่เอง${vinNote}` };
-  else slot.ai = { state: 'error', msg: `AI อ่านวันผลิตจากรูปนี้ไม่ได้ ใส่วันที่เอง${vinNote}` };
-  render();
-}
 
 Object.assign(ACTIONS, {
   'prod-open'(el) { S.modal = { kind: 'prod', vin: el.dataset.vin }; render(); },
-  'prod-ai'(el) { readProdLabel(el.dataset.i); },
   async 'prod-save'() {
     const m = S.modal, D = derive(), c = D.cars.get(m.vin);
     if (!c || !canProd(c)) { toast('ใส่วันผลิตได้เฉพาะแอดมินหรือผู้จัดการสาขาของรถ', 'bad'); return; }
@@ -42,7 +19,7 @@ Object.assign(ACTIONS, {
     let img = (c.prodInfo && c.prodInfo.img) || null;
     if (m.pic && m.pic.blob) { const id = await storeImage(m.pic.blob); if (id) img = id; }
     const cur = S.vehicles.get(m.vin) || { added: null, removed: null, branch: null };
-    const doc = { ...cur, prod_info: { date: d, img, read: m.read || null, ...actor() } };
+    const doc = { ...cur, prod_info: { date: d, img, ...actor() } };
     if (await write('vehicles', m.vin, doc)) { S.modal = null; toast(`บันทึกวันผลิต ${fmtD(d)} แล้ว อายุรถนับจากวันผลิต`); render(); }
   },
   noprod(el) { S.filters.noProd = el.dataset.on === '1' ? true : !S.filters.noProd; if (S.filters.noProd) { S.view = 'stock'; S.sub.stock = 'list'; S.modal = null; setHash(); } render(); },
@@ -113,7 +90,6 @@ document.addEventListener('change', async ev => {
   if (slot.pic) { try { URL.revokeObjectURL(slot.pic.url); } catch (e) { /* ignore */ } }
   let blob;
   try { blob = await shrink(f); } catch (e) { toast(e.message || 'เปิดรูปนี้ไม่ได้', 'bad'); return; }
-  slot.pic = { blob, url: URL.createObjectURL(blob) }; slot.ai = null;
+  slot.pic = { blob, url: URL.createObjectURL(blob) };
   render();
-  if (aiReady()) readProdLabel(i);
 });

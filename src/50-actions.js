@@ -21,7 +21,6 @@ function renderModal(D) {
   else if (m.kind === 'qtf') body = qtModal(m, D);
   else if (m.kind === 'doc') { body = docModal(m); wide = true; }
   else if (m.kind === 'export') body = exportModal(m, D);
-  else if (m.kind === 'recvdup') body = recvDupModal(m);
   else if (m.kind === 'idspair') { body = idsPairModal(m, D); wide = true; }
   else if (m.kind === 'idsfix') { body = idsFixModal(m, D); wide = true; }
   else if (m.kind === 'vinfill') { body = idsVinFillModal(m, D); wide = true; }
@@ -359,95 +358,15 @@ async function saveUploads() {
 
 // ------------------------------------------------------------------ receiving from a photo
 const validDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') ? s : null;
-// several delivery notes picked at once: read and save them one after another; a note already sent is skipped
-async function handleReceiveFiles(files) {
-  if (!perms().write || !files.length) return;
-  const ctl = new AbortController(), sum = { ok: 0, cars: 0, dup: 0, noai: 0, bad: 0 };
-  S.ctl.receive = ctl;
-  for (const [i, f] of files.entries()) {
-    if (ctl.signal.aborted) break;
-    const r = await handleReceiveFile(f, { ctl, tag: `ใบที่ ${i + 1}/${files.length}: ` });
-    if (!r) { if (ctl.signal.aborted) break; sum.bad++; continue; }
-    if (r.dup) sum.dup++; else { sum.ok++; sum.cars += r.cars; if (!r.ai) sum.noai++; }
-  }
-  S.modal = null; S.sub.receive = 'pending';
-  const stop = ctl.signal.aborted ? ' · หยุดก่อนครบ' : '';
-  S.ai.receive = { state: sum.ok ? 'done' : 'error', msg: `ส่งแล้ว ${sum.ok} ใบ รวม ${sum.cars} คัน รอแอดมินตรวจและยืนยัน${sum.noai ? ` · AI อ่านไม่ได้ ${sum.noai} ใบ (เก็บรูปไว้ให้แอดมินกรอก)` : ''}${sum.dup ? ` · ซ้ำกับใบที่ส่งแล้ว ${sum.dup} ใบ ไม่ได้บันทึก` : ''}${sum.bad ? ` · เปิดรูปไม่ได้ ${sum.bad} ใบ` : ''}${stop}` };
-  render();
-}
-async function handleReceiveFile(file, batch) {
-  if (!perms().write || !file) return null;
-  const ctl = batch ? batch.ctl : new AbortController(), tag = batch ? batch.tag : '';
-  if (!batch) S.ctl.receive = ctl;
-  S.ai.receive = { state: 'running', msg: tag + 'กำลังเตรียมรูป…' }; render();
-  let blob;
-  try { blob = await shrink(file); } catch (e) { if (!batch) { S.ai.receive = { state: 'error', msg: e.message || 'เปิดรูปนี้ไม่ได้' }; render(); } return null; }
-  S.ai.receive.msg = tag + 'กำลังเก็บรูป…'; render();
-  const img = await storeImage(blob);
-  if (ctl.signal.aborted) { S.ai.receive = null; render(); return null; }
-  let res = null, why = '';
-  if (aiReady()) {
-    S.ai.receive.msg = tag + 'AI กำลังอ่านใบ New Car ใช้เวลาประมาณ 10–60 วินาที'; render();
-    try { res = await aiRead(RECEIVE_PROMPT(), [blob], ctl.signal); if (!res || typeof res !== 'object') { res = null; why = 'AI ตอบไม่ครบ'; } }
-    catch (e) { if (e && e.code === 'cancelled') { S.ai.receive = null; render(); return null; } why = aiMsg(e); }
-  } else why = 'กรอกข้อมูลจากรูปใบ New Car เอง';
-  const br = myBranch() || IDS.dealerBr(res?.dealer_code || '') || IDS.dealerBr((String(res?.ship_to || '').match(/D\s*(\d{3,4})/) || [])[1] || '')
-    || (S.role.role === 'sales' ? salesBranch(S.role.sales) : null) || S.br || 'PSC';
-  const cars = Array.isArray(res?.cars) && res.cars.length ? res.cars.slice(0, 6).map(c => receiveCarFromAi(c, br)) : [{ vin: '', model: '', grade: '', color: '', engine: '', br }];
-  const doc = {
-    img, img_missing: !img, doc_no: res?.doc_no || '', doc_date: validDate(res?.doc_date) || todayISO(), dealer_code: res?.dealer_code || '', br,
-    ref_no: res?.ref_no || '', transporter: res?.transporter || '', plate: res?.truck_plate || '', sign_date: validDate(res?.dealer_sign_date),
-    cars, unreadable: (Array.isArray(res?.unreadable) ? res.unreadable : []).slice(0, 10).map(String), ai_ok: !!res, ai_msg: res ? '' : why,
-    status: 'pending', created_at: new Date().toISOString(), by: S.me.id || null, role: roleLabel()
-  };
-  // the same delivery note sent again (same document number, or the same frame numbers): warn instead of a second receipt
-  const dups = receiptDups(doc);
-  if (dups.length) {
-    if (batch) return { dup: true };
-    S.ai.receive = { state: 'error', msg: 'ใบนี้ส่งเข้ามาแล้ว ยังไม่ได้บันทึกซ้ำ' }; S.modal = { kind: 'recvdup', doc, dups: dups.map(r => r.id) }; render(); return { dup: true };
-  }
-  const ok = await saveReceipt(doc, !!batch);
-  return ok ? { cars: doc.cars.length, ai: doc.ai_ok } : null;
-}
 // receipts already holding this delivery note: same document number, or any of the same frame numbers (rejected ones skipped)
 function receiptDups(doc) {
   const no = String(doc.doc_no || '').trim().toUpperCase(), vins = new Set((doc.cars || []).map(c => c.vin).filter(v => VIN_RE.test(v || '')));
   return [...S.receipts.entries()].map(([id, r]) => ({ id, ...r })).filter(r => !r.hidden && r.status !== 'rejected'
     && ((no && String(r.doc_no || '').trim().toUpperCase() === no) || (r.cars || []).some(c => vins.has(String(c.vin || '').toUpperCase()))));
 }
-async function saveReceipt(doc, quiet) {
-  const res = doc.ai_ok, cars = doc.cars, br = doc.br, why = doc.ai_msg;
-  const id = newId('receipts');
-  const saved = await write('receipts', id, doc);
-  if (saved && quiet) return true;
-  if (saved) {
-    S.ai.receive = res ? { state: 'done', msg: `อ่านแล้ว ${cars.length} คัน (${cars.map(c => c.vin || '?').join(', ')}) รอแอดมินตรวจและยืนยัน` } : { state: 'error', msg: `${why} เก็บรูปไว้ให้แอดมินแล้ว` };
-    S.sub.receive = 'pending';
-    if (perms().confirmReceive && branchOk(br)) S.modal = { kind: 'receive', id, r: JSON.parse(JSON.stringify(doc)), status: 'pending', note: '' };
-  } else S.ai.receive = null;
-  render();
-  return saved;
-}
 
 // ------------------------------------------------------------------ AT Honda booking
 const num = v => v === '' || v === null || v === undefined || isNaN(Number(v)) ? null : Number(v);
-async function runBookingAi() {
-  const f = S.files;
-  if (!f.bk.length) return;
-  const ctl = new AbortController();
-  S.ctl.booking = ctl;
-  S.ai.booking = { state: 'running' }; render();
-  const max = S.cap.images?.maxCount || 5;
-  const bk = f.bk.slice(0, Math.max(1, max - Math.min(f.slip.length, 2)));
-  const slip = f.slip.slice(0, Math.max(0, max - bk.length));
-  try {
-    const res = await aiRead(BOOKING_PROMPT(bk.length, slip.length), [...bk, ...slip].map(x => x.blob), ctl.signal);
-    if (!res || typeof res !== 'object') throw { code: 'invalid_json' };
-    applyBookingAi(res);
-    S.ai.booking = { state: 'done' };
-  } catch (e) { S.ai.booking = e && e.code === 'cancelled' ? null : { state: 'error', msg: aiMsg(e) }; }
-  render();
-}
 async function saveBooking() {
   const d = S.draft.booking, D = derive(), msg = $('#booking-msg');
   const missing = [];
@@ -481,7 +400,7 @@ async function saveBooking() {
     delivery_plan: validDate(d.delivery_plan), lead_id: d.lead_id || null, note: d.note || null, ids_claim: d.ids_claim || null,
     price_tier: d.price_tier === 'old' ? 'old' : null, quote_id: d.quote_id || null, quote: d.quote ? { id: d.quote.id, at: d.quote.at, by: d.quote.by, sum: d.quote.sum, po: d.quote.po } : null,
     doc_imgs, slip_imgs, img_missing: imgMissing, slip: S.files.slip.length > 0, flow: {},
-    ai: d.ai, ai_ok: !!d.ai, ai_fields: d.aiFields, checks: checks.map(({ t, bad }) => ({ t, bad: !!bad })),
+    checks: checks.map(({ t, bad }) => ({ t, bad: !!bad })),
     status: 'active', created_at: new Date().toISOString(), created_by: S.me.id || null, created_role: roleLabel()
   };
   const dups = dupBookings(d, D);
@@ -514,7 +433,6 @@ function resetBooking() {
   S.files.bk.concat(S.files.slip).forEach(x => { try { URL.revokeObjectURL(x.url); } catch (e) { /* ignore */ } });
   S.files.bk = []; S.files.slip = [];
   S.draft.booking = newBookingDraft();
-  S.ai.booking = null;
 }
 
 // ------------------------------------------------------------------ actions
@@ -593,8 +511,6 @@ const ACTIONS = {
   'open-role'() { S.modal = { kind: 'role' }; render(); },
   'booking-reset'() { resetBooking(); render(); },
   'file-remove'(el) { const a = S.files[el.dataset.kind]; const [x] = a.splice(Number(el.dataset.i), 1); if (x) URL.revokeObjectURL(x.url); render(); },
-  'ai-booking'() { runBookingAi(); },
-  'ai-stop'(el) { S.ctl[el.dataset.kind]?.abort(); },
   'at-open'(el) {
     S.files.fin.forEach(x => { try { URL.revokeObjectURL(x.url); } catch (e) { /* ignore */ } });
     S.files.fin = [];
@@ -964,7 +880,7 @@ const ACTIONS = {
     if (!perms().write || !perms().confirmReceive) return;
     const br = myBranch() || S.br || 'PSC';
     const r = { img: null, img_missing: true, manual: true, doc_no: '', doc_date: todayISO(), dealer_code: '', br, ref_no: '', transporter: '', plate: '', sign_date: null,
-      cars: [{ vin: '', model: '', grade: '', color: '', engine: '', br }], unreadable: [], ai_ok: false, ai_msg: 'คีย์ข้อมูลเองโดยไม่มีรูป', status: 'pending',
+      cars: [{ vin: '', model: '', grade: '', color: '', engine: '', br }], status: 'pending',
       created_at: new Date().toISOString(), by: S.me.id || null, role: roleLabel() };
     S.modal = { kind: 'receive', id: null, r, status: 'pending', note: '' }; render();
   },
@@ -1004,14 +920,14 @@ const ACTIONS = {
         prod: c.prod || null, ref: c.ref || q?.ref || null, dn: r.doc_no || null, engine: c.engine || null, receipt: m.id, ...actor() };
       const cur = S.vehicles.get(c.vin) || { removed: null, branch: null };
       const doc = { ...cur, added };
-      if (c.prod) doc.prod_info = { date: c.prod, img: c.prod_img || null, read: slot.read || null, via: 'receive', ...actor() };
+      if (c.prod) doc.prod_info = { date: c.prod, img: c.prod_img || null, via: 'receive', ...actor() };
       if (!await write('vehicles', c.vin, doc)) return;
       const mv = await recvMoveLocks(c.vin, added.ref || (D.cars.get(c.vin) || {}).ref || null);
       moved += mv.moved; queued += mv.queued;
     }
     const orig = S.receipts.get(m.id) || {};
     if (await write('receipts', m.id, { ...orig, ...r, status: 'confirmed', review: { ...actor(), note: (m.note || '').trim() || null } })) {
-      S.modal = null; S.ai.receive = null; toast(`รับรถเข้าสต็อกแล้ว ${r.cars.length} คัน${moved ? ` · ย้ายล็อกจาก Quota ${moved} รายการ` : ''}${queued ? ` · ล็อกซ้อน ${queued} รายการ รอผู้จัดการเลือก (แจ้งเตือน "ตรวจ: Quota → รถ")` : ''}`, queued ? 'bad' : 'good'); render();
+      S.modal = null; toast(`รับรถเข้าสต็อกแล้ว ${r.cars.length} คัน${moved ? ` · ย้ายล็อกจาก Quota ${moved} รายการ` : ''}${queued ? ` · ล็อกซ้อน ${queued} รายการ รอผู้จัดการเลือก (แจ้งเตือน "ตรวจ: Quota → รถ")` : ''}`, queued ? 'bad' : 'good'); render();
     }
   },
   // the same delivery note sent twice: close this one without adding any car (ขอ 13/10)
@@ -1021,14 +937,14 @@ const ACTIONS = {
     const d = recvDupsOf({ ...r0, id }, derive());
     const base = S.modal && S.modal.kind === 'receive' && S.modal.id === id ? { ...r0, ...S.modal.r } : r0;
     if (await write('receipts', id, { ...base, status: 'rejected', review: { ...actor(), dup: true, note: 'ซ้ำ ไม่รับเข้าระบบ' + (d.length ? ` · ${d.join(' · ')}` : '') } })) {
-      if (S.modal && S.modal.id === id) S.modal = null; S.ai.receive = null; toast('บันทึกว่าซ้ำแล้ว ไม่ได้รับรถเข้าระบบ'); render();
+      if (S.modal && S.modal.id === id) S.modal = null; toast('บันทึกว่าซ้ำแล้ว ไม่ได้รับรถเข้าระบบ'); render();
     }
   },
   async 'recv-reject'() {
     const m = S.modal, note = (m.note || '').trim();
     if (!note) { toast('ใส่หมายเหตุว่าทำไมไม่ผ่าน', 'bad'); $('#rv-note')?.focus(); return; }
     const orig = S.receipts.get(m.id) || {};
-    if (await write('receipts', m.id, { ...orig, ...m.r, status: 'rejected', review: { ...actor(), note } })) { S.modal = null; S.ai.receive = null; toast('ตีกลับแล้ว'); render(); }
+    if (await write('receipts', m.id, { ...orig, ...m.r, status: 'rejected', review: { ...actor(), note } })) { S.modal = null; toast('ตีกลับแล้ว'); render(); }
   },
   'upl-save'() { saveUploads(); },
   'upl-clear'() { S.upl = { results: [], busy: false, msg: '' }; render(); },
@@ -1131,8 +1047,7 @@ document.addEventListener('change', async ev => {
     if (!files.length) return;
     const kind = t.dataset.file;
     if (kind === 'ids') { handleIdsFiles(files); return; }
-    if (kind === 'recv') { if (files.length > 1) handleReceiveFiles(files); else handleReceiveFile(files[0]); return; }
-    if (kind === 'passbook') { S.files.passbook.forEach(x => { try { URL.revokeObjectURL(x.url); } catch (e) { /* ignore */ } }); S.files.passbook = []; S.ai.refund = null; }
+    if (kind === 'passbook') { S.files.passbook.forEach(x => { try { URL.revokeObjectURL(x.url); } catch (e) { /* ignore */ } }); S.files.passbook = []; }
     const max = kind === 'bk' ? 3 : kind === 'fin' || kind === 'trade' ? 4 : kind === 'passbook' ? 1 : 2, room = max - S.files[kind].length;
     if (files.length > room) toast(`แนบได้สูงสุด ${max} รูป`, 'bad');
     for (const f of files.slice(0, Math.max(0, room))) {

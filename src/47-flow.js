@@ -61,17 +61,6 @@ function tradeFields(pre, v, idp) {
       <div class="field"><label for="${idp}-ty">ปี</label><input id="${idp}-ty" type="number" min="1980" max="2030" inputmode="numeric" data-modal="${pre}.t_year" value="${esc(v.t_year ?? '')}"></div>
       <div class="field"><label for="${idp}-tp">ราคารับซื้อ / ตีราคา (บาท)</label><input id="${idp}-tp" type="number" min="0" step="1000" inputmode="numeric" data-modal="${pre}.t_price" value="${esc(v.t_price ?? '')}"></div></div>` : ''}</div>`;
 }
-// returns the trade-in record, or a message saying what is missing
-function tradeOf(v, idp) {
-  if (v.trade !== 'yes' && v.trade !== 'no') return { err: 'เลือกว่าลูกค้ามีรถเก่าเทิร์นหรือไม่', id: null };
-  if (v.trade === 'no') return { rec: { has: false } };
-  const brand = String(v.t_brand || '').trim(), model = String(v.t_model || '').trim(), year = parseInt(v.t_year, 10) || null, price = num(v.t_price);
-  if (!brand) return { err: 'ใส่ยี่ห้อรถเก่า', id: idp + '-tb' };
-  if (!model) return { err: 'ใส่รุ่นรถเก่า', id: idp + '-tm' };
-  if (!year || year < 1980 || year > 2030) return { err: 'ใส่ปีรถเก่า', id: idp + '-ty' };
-  if (!price) return { err: 'ใส่ราคารับซื้อ / ตีราคา', id: idp + '-tp' };
-  return { rec: { has: true, brand, model, year, price } };
-}
 function tradeText(t) { return !t ? '' : t.has ? ` · รถเก่า ${esc(t.brand)} ${esc(t.model)} ${t.year} ตีราคา ${money(t.price)} บาท` : ' · ไม่มีรถเก่า'; }
 function atModal(m, D) {
   const a = D.at.find(x => x.id === m.id);

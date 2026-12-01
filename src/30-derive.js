@@ -898,12 +898,10 @@ async function connect() {
   const cl = window.claude;
   if (!cl || typeof cl.use !== 'function') { S.mode = 'local'; render(); return; }
   try {
-    const [db, user, sample, assets, downloads] = await Promise.all([cl.use('db'), cl.use('user'), cl.use('sample'), cl.use('assets'), cl.use('downloads')]);
+    const [db, user, assets, downloads] = await Promise.all([cl.use('db'), cl.use('user'), cl.use('assets'), cl.use('downloads')]);
     S.cap.downloads = downloads || null;
     USER = user;
-    S.cap.sample = sample || null;
     S.cap.assets = assets || null;
-    if (sample) { try { const lim = await sample.limits(); S.cap.images = lim && lim.images ? lim.images : null; } catch (e) { S.cap.images = null; } }
     if (user) {
       S.me = await user.me();
       if (await user.can('data.write') === false) S.mode = 'readonly';
@@ -957,10 +955,10 @@ const who = h => {
   return n ? `${esc(n)} <span class="text-muted">· ${esc(h?.role || '')}</span>` : `<span class="text-muted">${esc(h?.role || '')}</span>`;
 };
 
-// ------------------------------------------------------------------ photos and AI reading
+// ------------------------------------------------------------------ photos
 async function shrink(file, max = 2000, q = 0.85) {
   // decode with createImageBitmap, falling back to an <img> element (iPhone gallery photos are often HEIC,
-  // which some phones only decode that way); always hand back a JPEG so storage and AI accept it
+  // which some phones only decode that way); always hand back a JPEG so storage accepts it
   let src = null, w = 0, h = 0, url = null;
   try { src = await createImageBitmap(file, { imageOrientation: 'from-image' }); w = src.width; h = src.height; } catch (e) { src = null; }
   if (!src) {
@@ -1000,28 +998,6 @@ async function storeImage(blob) {
 }
 // on the AT Honda website (Supabase) photos come from private storage; in claude.ai from the artifact's store
 const imgSrc = id => S.assetUrls[id] || (window.__assetUrl ? window.__assetUrl(id) : '/_blob/' + id);
-const AI_ERR = {
-  unavailable: 'หน้านี้ใช้ AI อ่านรูปไม่ได้ในมุมมองนี้ กรอกข้อมูลเองได้',
-  not_granted: 'ยังไม่ได้อนุญาตให้หน้านี้ใช้ Claude อ่านรูป กรอกข้อมูลเองได้',
-  sampling_disabled: 'บัญชีนี้ใช้ Claude อ่านรูปไม่ได้ กรอกข้อมูลเองได้',
-  images_unavailable: 'มุมมองนี้ส่งรูปให้ AI ไม่ได้ กรอกข้อมูลเองได้',
-  image_rejected: 'อ่านรูปนี้ไม่ได้ ลองถ่ายใหม่เป็น JPG หรือ PNG',
-  rate_limited: 'ใช้ AI ถี่เกินไป รอสักครู่แล้วลองใหม่',
-  invalid_json: 'AI ตอบไม่ครบ ลองกดอ่านอีกครั้ง',
-  refused: 'AI ไม่อ่านรูปนี้ ลองรูปอื่นหรือกรอกเอง',
-  session_expired: 'ต้องเข้าสู่ระบบ claude.ai ใหม่'
-};
-// ตกลง 29/11: ปิดการอ่านรูปด้วย AI ทุกช่องทาง ทุกช่องคีย์เอง
-AI_ERR.off = 'ปิดการอ่านด้วย AI แล้ว กรอกข้อมูลเอง';
-const aiMsg = e => AI_ERR[e && e.code] || 'AI อ่านไม่สำเร็จ ลองอีกครั้งหรือกรอกเอง';
-async function aiRead(prompt, images, signal) {
-  throw { code: 'off' };
-  const sample = S.cap.sample; // eslint-disable-line no-unreachable
-  if (!sample || !S.cap.images) throw { code: sample ? 'images_unavailable' : 'unavailable' };
-  return sample.json(prompt, { images, signal, modelTier: 'default', cache: false });
-}
-const catalogHint = () => Object.entries(CATALOG).map(([m, gs]) => Object.entries(gs).map(([g, cs]) => `${m} | ${g} | ${cs.join(' ')}`).join('\n')).join('\n');
-
 // vin -> {model, grade, color} from the stock files and the DL, built once per data version
 let _vsm = null, _vsmK = null;
 function vinSpecMap(X) {

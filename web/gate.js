@@ -5,7 +5,6 @@
 //   user      → Supabase Auth (Google or e-mail link) + table public.members (role, branch, sales name)
 //   assets    → Storage bucket "assets" (private; shown through short-lived signed links)
 //   downloads → an ordinary browser download
-//   sample    → Edge Function "ai-read" (Claude API), only when the company API key is set
 //   mcp       → Edge Function "gsheet" (Google Form sheet), only when it is set up
 (function () {
   'use strict';
@@ -175,24 +174,6 @@
     }
   };
 
-  // ---- AI (Claude API through the Edge Function; the key never reaches the browser)
-  const toB64 = b => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = bad; r.readAsDataURL(b); });
-  async function ai(body) {
-    const { data, error } = await sb.functions.invoke('ai-read', { body });
-    if (error) { let code = 'unavailable'; try { const j = await error.context.json(); code = j.code || code; } catch (e) { /* plain error */ } throw Object.assign(new Error(code), { code }); }
-    return data;
-  }
-  async function makeSample() {
-    let ready = false;
-    try { ready = !!(await ai({ ping: true })).ready; } catch (e) { ready = false; }
-    if (!ready) return null;
-    const imgs = async list => Promise.all((list || []).map(async b => ({ type: b.type || 'image/jpeg', data: await toB64(b) })));
-    const sample = async (input, o = {}) => { const r = await ai({ prompt: typeof input === 'string' ? input : JSON.stringify(input), images: await imgs(o.images), mode: 'text' }); return { text: r.text || '', truncated: false }; };
-    sample.json = async (prompt, o = {}) => (await ai({ prompt, images: await imgs(o.images), mode: 'json' })).json;
-    sample.limits = async () => ({ maxPromptBytes: 200000, images: { maxCount: 5, maxInputBytes: 5e6, mediaTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] } });
-    return sample;
-  }
-
   // ---- Google Form sheet (Edge Function), same call shape as the claude.ai connector
   // 30/11: a phone that wakes after a long time can still hold an expired login token for a moment — every function then
   // answers 401 and the page said "ใช้ Google Sheets ไม่ได้". Refresh the token first, and try once more after a refresh.
@@ -260,8 +241,7 @@
       }
     };
     await freshToken(false);
-    const [sample, mcp, notify] = await Promise.all([makeSample(), makeMcp(),
-      pingFn('booking-notify')]);
+    const [mcp, notify] = await Promise.all([makeMcp(), pingFn('booking-notify')]);
     // a booking keyed here goes to the Telegram groups and the form's sheet (Edge Function booking-notify)
     window.__WEB.notifyReady = notify && (notify.mgr || notify.sales || notify.sheet) ? notify : null;
     window.__WEB.sheetUpdate = async q => { try { const { data, error } = await sb.functions.invoke('booking-notify', { body: { sheetUpdate: q } }); return error ? { sheet: 'error' } : data; } catch (e) { return { sheet: 'error' }; } };
@@ -271,7 +251,7 @@
     window.__WEB.docsLog = async ids => { const { data, error } = await sb.from('docs_log').select('id,data,at').eq('col', 'ids').in('id', ids).order('seq'); if (error) throw error; return data || []; };
     window.__WEB.tgText = async q => { try { const { data, error } = await sb.functions.invoke('booking-notify', { body: { tgText: q } }); return error ? { mgr: 'error', sales: 'error' } : data; } catch (e) { return { mgr: 'error', sales: 'error' }; } };
     window.__WEB.notify = async body => { const { data, error } = await sb.functions.invoke('booking-notify', { body }); if (error) throw Object.assign(new Error('notify'), { code: 'unavailable' }); return data; };
-    const caps = { db, user, assets, downloads, sample, mcp };
+    const caps = { db, user, assets, downloads, mcp };
     window.claude = { use: async n => caps[n] || null };
     window.__startApp();
   }

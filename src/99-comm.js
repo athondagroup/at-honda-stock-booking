@@ -376,14 +376,9 @@ async function campUpload(file) {
   m.campMatch = { busy: true, file: file.name, found: [] }; render();
   try {
     let found = [], note = '';
-    if (/^image\//.test(file.type)) {
-      const res = await aiRead(`This photo or screenshot shows a Honda sales campaign for a Honda dealer in Thailand. Match it to ONE to THREE of these campaign options (id: text):\n${opts.map(y => `${y.value}: ${campFull(y)}`).join('\n')}\nReturn JSON only: {"matches":[{"id":"option id","percent":0-100,"why":"short reason in Thai"}]}. Return an empty list when none fits. Do not guess.`, [await shrink(file)]);
-      found = (res && res.matches || []).map(h => ({ opt: opts.find(y => y.value === h.id), pct: Math.round(Number(h.percent) || 0), why: h.why || 'AI อ่านจากรูป' })).filter(h => h.opt);
-    } else {
-      const X = await loadXLSX(), wb = /\.(csv|txt)$/i.test(file.name) ? X.read(await file.text(), { type: 'string' }) : X.read(await file.arrayBuffer(), { type: 'array' });
-      const text = wb.SheetNames.map(n => X.utils.sheet_to_csv(wb.Sheets[n])).join(' ');
-      found = campMatchText(opts, text);
-    }
+    const X = await loadXLSX(), wb = /\.(csv|txt)$/i.test(file.name) ? X.read(await file.text(), { type: 'string' }) : X.read(await file.arrayBuffer(), { type: 'array' });
+    const text = wb.SheetNames.map(n => X.utils.sheet_to_csv(wb.Sheets[n])).join(' ');
+    found = campMatchText(opts, text);
     if (!found.length) note = 'ไม่พบแคมเปญที่ตรงกับไฟล์นี้ เลือกเองจากรายการได้';
     if (S.modal === m) { m.campMatch = { file: file.name, found, note }; render(); }
   } catch (e) { if (S.modal === m) { m.campMatch = { file: file.name, found: [], note: 'อ่านไฟล์ไม่ได้ ลองไฟล์อื่นหรือเลือกเอง' }; render(); } }

@@ -220,18 +220,13 @@ async function campUpRead(file) {
   const U = S.campUp || (S.campUp = { pick: {} }); U.busy = true; U.msg = ''; render();
   try {
     let text = '';
-    if (/^image\//.test(file.type)) {
-      const res = await aiRead('This is a photo or screenshot of a Honda sales campaign sheet from a Honda dealer in Thailand. Transcribe every campaign line as plain text (interest rates, free insurance, support baht, conditions) exactly as written in Thai. Return JSON only: {"text":"all lines joined by newline"}', [await shrink(file)]);
-      text = String(res && res.text || '');
-    } else {
-      const X = await loadXLSX(), wb = file.paste !== undefined ? { SheetNames: ['paste'], Sheets: { paste: X.utils.aoa_to_sheet(idsTsv(file.paste)) } }   // copied from Excel (ตกลง 2/11)
-        : /\.(csv|txt)$/i.test(file.name) ? X.read(await file.text(), { type: 'string' }) : X.read(await file.arrayBuffer(), { type: 'array' });
-      const dir = campParseDIR(X, wb);
-      if (dir) { Object.assign(U, { pay: null, items: dir.items, dups: dir.dups || [], report: dir.report, text: '', file: file.name, pick: {}, br: myBranch() || dir.br || '', brAuto: !!dir.br }); U.sel = new Set(campUpVinRows(derive()).filter(r => !r.done && !r.chg).map(r => r.it.vin)); U.busy = false; render(); campUpAuto(); return; }
-      const pay = campParsePay(X, wb);
-      if (pay) { Object.assign(U, { pay, items: null, text: '', file: file.name, br: myBranch() || pay.br || '' }); U.busy = false; render(); return; }
-      text = wb.SheetNames.map(n => X.utils.sheet_to_csv(wb.Sheets[n])).join(' ');
-    }
+    const X = await loadXLSX(), wb = file.paste !== undefined ? { SheetNames: ['paste'], Sheets: { paste: X.utils.aoa_to_sheet(idsTsv(file.paste)) } }   // copied from Excel (ตกลง 2/11)
+      : /\.(csv|txt)$/i.test(file.name) ? X.read(await file.text(), { type: 'string' }) : X.read(await file.arrayBuffer(), { type: 'array' });
+    const dir = campParseDIR(X, wb);
+    if (dir) { Object.assign(U, { pay: null, items: dir.items, dups: dir.dups || [], report: dir.report, text: '', file: file.name, pick: {}, br: myBranch() || dir.br || '', brAuto: !!dir.br }); U.sel = new Set(campUpVinRows(derive()).filter(r => !r.done && !r.chg).map(r => r.it.vin)); U.busy = false; render(); campUpAuto(); return; }
+    const pay = campParsePay(X, wb);
+    if (pay) { Object.assign(U, { pay, items: null, text: '', file: file.name, br: myBranch() || pay.br || '' }); U.busy = false; render(); return; }
+    text = wb.SheetNames.map(n => X.utils.sheet_to_csv(wb.Sheets[n])).join(' ');
     if (!text.trim()) U.msg = 'อ่านข้อความจากไฟล์ไม่ได้ ลองไฟล์อื่น';
     else { U.text = text; U.items = null; U.pay = null; U.report = ''; U.file = file.name; U.pick = {}; }
   } catch (e) { U.msg = 'อ่านไฟล์ไม่ได้ ลองไฟล์อื่น'; }
