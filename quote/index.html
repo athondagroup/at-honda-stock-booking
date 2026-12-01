@@ -383,6 +383,9 @@
   .z-\[90\] {
     z-index: 90;
   }
+  .z-\[9999\] {
+    z-index: 9999;
+  }
   .order-1 {
     order: 1;
   }
@@ -686,6 +689,9 @@
   .w-px {
     width: 1px;
   }
+  .max-w-2xl {
+    max-width: var(--container-2xl);
+  }
   .max-w-3xl {
     max-width: var(--container-3xl);
   }
@@ -777,6 +783,9 @@
   .resize-y {
     resize: vertical;
   }
+  .list-decimal {
+    list-style-type: decimal;
+  }
   .appearance-none {
     appearance: none;
   }
@@ -860,6 +869,11 @@
   }
   .gap-10 {
     gap: calc(var(--spacing) * 10);
+  }
+  :where(.space-y-0\.5 > :not(:last-child)) {
+    --tw-space-y-reverse: 0;
+    margin-block-start: calc(calc(var(--spacing) * 0.5) * var(--tw-space-y-reverse));
+    margin-block-end: calc(calc(var(--spacing) * 0.5) * calc(1 - var(--tw-space-y-reverse)));
   }
   :where(.space-y-1 > :not(:last-child)) {
     --tw-space-y-reverse: 0;
@@ -1162,6 +1176,10 @@
   }
   .bg-black\/40 {
     background-color: rgba(0, 0, 0, 0.4);
+    
+  }
+  .bg-black\/60 {
+    background-color: rgba(0, 0, 0, 0.6);
     
   }
   .bg-black\/90 {
@@ -1494,6 +1512,9 @@
   }
   .pl-2 {
     padding-left: calc(var(--spacing) * 2);
+  }
+  .pl-5 {
+    padding-left: calc(var(--spacing) * 5);
   }
   .pl-8 {
     padding-left: calc(var(--spacing) * 8);
@@ -11301,6 +11322,181 @@ const ActionModal = ({ defaultName, onSaveData, onCreateBooking, onCreateSalesSu
     className: "text-xs text-gray-500"
   }, "พรีวิว / แชร์"))))));
 };
+const QuoteViewModal = ({ e, onClose, onLoad }) => {
+  const [tab, setTab] = useState("quote");
+  const d = e.data || {}, bd = d.bookingData || null, ex = d.expenses || {};
+  const fc = (v) => {
+    const n = Number(String(v ?? "").replace(/,/g, ""));
+    return Number.isFinite(n) && String(v ?? "") !== "" ? formatCurrency(n) : "-";
+  };
+  const gifts = (d.gifts || []).map((g, i) => ({ g: String(g || "").trim(), v: (d.giftValues || [])[i] })).filter((x) => x.g);
+  const focSum = gifts.reduce((s, x) => s + (parseFloat(x.v) || 0), 0);
+  const cash = e.financeLabel === "ซื้อสด";
+  const Row = ({ k, v, b }) => /* @__PURE__ */ React.createElement("div", {
+    className: "flex justify-between gap-3 py-1 border-b border-gray-50 text-sm"
+  }, /* @__PURE__ */ React.createElement("span", {
+    className: "text-gray-500"
+  }, k), /* @__PURE__ */ React.createElement("span", {
+    className: `text-right ${b ? "font-bold text-gray-900" : "text-gray-800"}`
+  }, v));
+  return /* @__PURE__ */ React.createElement("div", {
+    className: "fixed inset-0 bg-black/60 z-[9999] flex items-center justify-center p-3",
+    onClick: onClose
+  }, /* @__PURE__ */ React.createElement("div", {
+    className: "bg-white rounded-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden",
+    onClick: (ev) => ev.stopPropagation(),
+    role: "dialog",
+    "aria-label": "ดูใบเสนอราคา"
+  }, /* @__PURE__ */ React.createElement("div", {
+    className: "px-4 py-3 border-b flex items-center justify-between gap-2"
+  }, /* @__PURE__ */ React.createElement("div", {
+    className: "min-w-0"
+  }, /* @__PURE__ */ React.createElement("div", {
+    className: "font-bold text-gray-800 truncate"
+  }, uiModelShort(e.uiModel), " ", /* @__PURE__ */ React.createElement("span", {
+    className: "text-red-600"
+  }, e.grade), " · ", e.color), /* @__PURE__ */ React.createElement("div", {
+    className: "text-xs text-gray-500 truncate"
+  }, e.customerName || e.name || "-", " · ", e.consultantName || "-", " · ", new Date(e.at).toLocaleString("th-TH", { day: "numeric", month: "short", year: "2-digit", hour: "2-digit", minute: "2-digit" }))), /* @__PURE__ */ React.createElement("button", {
+    type: "button",
+    onClick: onClose,
+    "aria-label": "ปิด",
+    className: "w-9 h-9 rounded-full bg-gray-100 text-gray-500 shrink-0 text-lg leading-none"
+  }, "×")), /* @__PURE__ */ React.createElement("div", {
+    className: "px-4 pt-3 flex gap-2"
+  }, [["quote", "ใบเสนอราคา"], ["sum", "ใบสรุป"]].map(([k, t]) => /* @__PURE__ */ React.createElement("button", {
+    key: k,
+    type: "button",
+    onClick: () => setTab(k),
+    className: `px-3 py-1.5 rounded-lg text-xs font-bold ${tab === k ? "bg-gray-900 text-white" : "bg-gray-100 text-gray-600"}`
+  }, t)), /* @__PURE__ */ React.createElement("span", {
+    className: `ml-auto self-center text-[10px] font-bold px-2 py-0.5 rounded-full border ${QUOTE_KIND_STYLE[e.kind] || "bg-gray-50 text-gray-600 border-gray-200"}`
+  }, QUOTE_KIND_LABEL[e.kind] || e.kind)), /* @__PURE__ */ React.createElement("div", {
+    className: "p-4 overflow-y-auto custom-scroll space-y-4"
+  }, tab === "quote" ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement(Row, {
+    k: "ราคารถ",
+    v: fc(e.totalPrice)
+  }), /* @__PURE__ */ React.createElement(Row, {
+    k: "ส่วนลด / ซับดาวน์",
+    v: fc(d.priceAdjustment)
+  }), /* @__PURE__ */ React.createElement(Row, {
+    k: "ราคาสุทธิ",
+    v: fc(e.netPrice),
+    b: true
+  }), !cash && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(Row, {
+    k: `เงินดาวน์ (${parseFloat(Number(e.downPct || 0).toFixed(2))}%)`,
+    v: fc(e.downAmount)
+  }), /* @__PURE__ */ React.createElement(Row, {
+    k: "ยอดจัดไฟแนนซ์",
+    v: fc(Number(e.netPrice) - Number(e.downAmount))
+  }))), !cash && Array.isArray(e.installments) && e.installments.length > 0 && /* @__PURE__ */ React.createElement("div", {
+    className: "rounded-xl border border-gray-100 overflow-hidden"
+  }, /* @__PURE__ */ React.createElement("table", {
+    className: "w-full text-sm"
+  }, /* @__PURE__ */ React.createElement("thead", {
+    className: "bg-gray-900 text-white text-xs"
+  }, /* @__PURE__ */ React.createElement("tr", null, /* @__PURE__ */ React.createElement("th", {
+    className: "py-1.5 px-3 text-left"
+  }, "งวด"), /* @__PURE__ */ React.createElement("th", {
+    className: "py-1.5 px-3 text-center"
+  }, "ดอกเบี้ย"), /* @__PURE__ */ React.createElement("th", {
+    className: "py-1.5 px-3 text-right"
+  }, "ค่างวด / เดือน"))), /* @__PURE__ */ React.createElement("tbody", null, e.installments.map((r) => /* @__PURE__ */ React.createElement("tr", {
+    key: r.t,
+    className: "border-t border-gray-100"
+  }, /* @__PURE__ */ React.createElement("td", {
+    className: "py-1.5 px-3"
+  }, r.t, " งวด"), /* @__PURE__ */ React.createElement("td", {
+    className: "py-1.5 px-3 text-center"
+  }, r.r, "%"), /* @__PURE__ */ React.createElement("td", {
+    className: "py-1.5 px-3 text-right font-bold"
+  }, fc(r.m))))))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", {
+    className: "text-xs font-bold text-gray-500 mb-1"
+  }, "ค่าใช้จ่ายวันรับรถ"), /* @__PURE__ */ React.createElement(Row, {
+    k: "ค่าเบี้ยประกันภัย",
+    v: ex.insurance || "-"
+  }), /* @__PURE__ */ React.createElement(Row, {
+    k: "ค่าจดทะเบียน",
+    v: d.registrationPayer === "dealer" ? "เอทีแถม" : fc(ex.registration)
+  }), /* @__PURE__ */ React.createElement(Row, {
+    k: "ค่ามัดจำป้ายแดง",
+    v: fc(ex.redPlate)
+  }), ex.accessories ? /* @__PURE__ */ React.createElement(Row, {
+    k: "ค่าอุปกรณ์ตกแต่ง",
+    v: fc(ex.accessories)
+  }) : null, /* @__PURE__ */ React.createElement(Row, {
+    k: "หัก มัดจำ",
+    v: fc(ex.deposit)
+  }), /* @__PURE__ */ React.createElement(Row, {
+    k: "รวมจ่ายวันรับรถ",
+    v: fc(e.totalOnDelivery),
+    b: true
+  })), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", {
+    className: "text-xs font-bold text-gray-500 mb-1"
+  }, "รายการของแถม (", gifts.length, ")"), /* @__PURE__ */ React.createElement("ol", {
+    className: "text-sm text-gray-700 list-decimal pl-5 space-y-0.5"
+  }, gifts.map((x, i) => /* @__PURE__ */ React.createElement("li", {
+    key: i
+  }, x.g))))) : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement(Row, {
+    k: "การชำระ",
+    v: e.financeLabel || "-"
+  }), !cash && /* @__PURE__ */ React.createElement(Row, {
+    k: "ไฟแนนซ์",
+    v: e.bankLabel || "-"
+  }), /* @__PURE__ */ React.createElement(Row, {
+    k: "แคมเปญ",
+    v: e.campaignName || "-"
+  })), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", {
+    className: "text-xs font-bold text-gray-500 mb-1"
+  }, "ของแถม / FOC · ทุนรวม ", formatCurrency(focSum)), gifts.map((x, i) => /* @__PURE__ */ React.createElement(Row, {
+    key: i,
+    k: x.g,
+    v: x.v === undefined || x.v === "" ? "–" : fc(x.v)
+  }))), bd && /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", {
+    className: "text-xs font-bold text-gray-500 mb-1"
+  }, "ข้อมูลใบจอง"), /* @__PURE__ */ React.createElement(Row, {
+    k: "ลูกค้า",
+    v: `${bd.customerName || "-"} ${bd.customerPhone ? "· " + bd.customerPhone : ""}`
+  }), /* @__PURE__ */ React.createElement(Row, {
+    k: "วันที่จอง",
+    v: bd.bookingDate || "-"
+  }), /* @__PURE__ */ React.createElement(Row, {
+    k: "รับรถ",
+    v: [bd.deliveryMonth, bd.deliveryYear].filter(Boolean).join(" ") || "-"
+  }), /* @__PURE__ */ React.createElement(Row, {
+    k: "ไฟแนนซ์",
+    v: bd.financeCompany || bd.financeOption || "-"
+  }), /* @__PURE__ */ React.createElement(Row, {
+    k: "งวดที่เลือก",
+    v: bd.selectedTerm || "-"
+  }), /* @__PURE__ */ React.createElement(Row, {
+    k: "คอม FN %",
+    v: bd.fnPct || "-"
+  }), /* @__PURE__ */ React.createElement(Row, {
+    k: "แหล่งที่มา",
+    v: bd.source || "-"
+  }), bd.dspExtensionDetails ? /* @__PURE__ */ React.createElement(Row, {
+    k: "DSP / FLEXI",
+    v: bd.dspExtensionDetails
+  }) : null, bd.remark ? /* @__PURE__ */ React.createElement(Row, {
+    k: "หมายเหตุ",
+    v: bd.remark
+  }) : null), e.hidden && /* @__PURE__ */ React.createElement("p", {
+    className: "text-[11px] text-gray-400"
+  }, "ลบจากประวัติแล้ว ", new Date(e.hidden.at).toLocaleString("th-TH")))), /* @__PURE__ */ React.createElement("div", {
+    className: "px-4 py-3 border-t flex justify-end gap-2"
+  }, /* @__PURE__ */ React.createElement("button", {
+    type: "button",
+    onClick: onLoad,
+    className: "px-3 py-2 rounded-lg bg-gray-100 text-gray-700 text-xs font-bold"
+  }, /* @__PURE__ */ React.createElement("i", {
+    className: "fa-solid fa-pen-to-square mr-1"
+  }), "โหลดไปแก้ในใบเสนอราคา"), /* @__PURE__ */ React.createElement("button", {
+    type: "button",
+    onClick: onClose,
+    className: "px-4 py-2 rounded-lg bg-gray-900 text-white text-xs font-bold"
+  }, "ปิด"))));
+};
 const HistoryModal = ({ history, onLoad, onDelete, onClose, onToggleStar, onEditName, onViewBooking, loading }) => {
   const [bkMap, setBkMap] = useState({});
   const stockIds = history.filter((h) => h.stock).map((h) => h.id).join(",");
@@ -11448,12 +11644,7 @@ const HistoryModal = ({ history, onLoad, onDelete, onClose, onToggleStar, onEdit
     className: "flex-1 bg-blue-50 text-blue-600 px-3 py-2 rounded-lg text-sm font-bold hover:bg-blue-600 hover:text-white transition h-full flex items-center justify-center gap-1"
   }, /* @__PURE__ */ React.createElement("i", {
     className: "fa-solid fa-eye"
-  }), " ดูใบจอง"), item.kind === "booking" || item.stock || item.data && item.data.bookingData ? /* @__PURE__ */ React.createElement("span", {
-    className: "px-3 h-full flex items-center text-gray-300",
-    title: "ใบที่บันทึกเป็นใบจองแล้ว ลบไม่ได้"
-  }, /* @__PURE__ */ React.createElement("i", {
-    className: "fa-solid fa-lock"
-  })) : confirmDeleteId === item.id ? /* @__PURE__ */ React.createElement("div", {
+  }), " ดูใบจอง"), confirmDeleteId === item.id ? /* @__PURE__ */ React.createElement("div", {
     className: "flex gap-1 h-full"
   }, /* @__PURE__ */ React.createElement("button", {
     onClick: () => {
@@ -12686,7 +12877,7 @@ const App = () => {
     alert(where === "db" ? `บันทึก "${nm}" แล้ว เปิดได้ที่ “ใบที่บันทึก” และแถบรายงาน` : `บันทึก "${nm}" ไว้ในเครื่องนี้แล้ว`);
   };
   const handleDeleteHistory = async (id) => {
-    await quoteLog.remove(id);
+    await quoteLog.update(id, { hidden: { at: new Date().toISOString(), by: atCfg.viewer.id || "", name: consultantName || "" } });
   };
   const handleToggleStar = async (item) => {
     await quoteLog.update(item.id, { isStarred: !item.isStarred });
@@ -12694,7 +12885,7 @@ const App = () => {
   const handleEditHistoryName = async (id, newName) => {
     await quoteLog.update(id, { name: newName });
   };
-  const history = useMemo(() => quoteLog.entries.filter((e) => e.data && (atCfg.isAdmin || e.uid && e.uid === atCfg.viewer.id)).map((e) => ({
+  const history = useMemo(() => quoteLog.entries.filter((e) => e.data && !e.hidden && (atCfg.isAdmin || e.uid && e.uid === atCfg.viewer.id)).map((e) => ({
     id: e.id,
     name: e.name || e.customerName || `${uiModelShort(e.uiModel)} ${e.grade}`,
     isStarred: !!e.isStarred,
@@ -12988,6 +13179,7 @@ const App = () => {
     setShowBookingForm(false);
     setTimeout(async () => {
       await captureElement("booking-card", `Booking_${formData.customerName}`, 2);
+      setCustomerName("");
     }, 500);
   };
   const handleLoad = (item) => {
@@ -13084,7 +13276,12 @@ const App = () => {
     });
     setManualDealerRegistrationCost("");
   }, [registrationFeeMatch?.price, uiModel, grade?.name, registrationType]);
+  const giftPriceEffReady = useRef(false);
   useEffect(() => {
+    if (!giftPriceEffReady.current) {
+      giftPriceEffReady.current = true;
+      return;
+    }
     setGiftValues((prev) => {
       let changed = false;
       const next = prev.map((current, index) => {
@@ -13548,9 +13745,10 @@ const App = () => {
     document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(url), 4000);
   };
+  const [viewLog, setViewLog] = useState(null);
   const openLogEntry = (e) => {
-    if (e && e.data)
-      handleLoad({ data: e.data });
+    if (e)
+      setViewLog(e);
   };
   const QSEL = "bg-transparent border-b border-dashed border-gray-300 focus:border-red-500 outline-none py-0.5 font-bold text-gray-800 w-full";
   const TAB_ITEMS = [
@@ -13660,6 +13858,17 @@ const App = () => {
       await handleCreateSalesSummary(docName);
     },
     onClose: () => setShowImagePreview(false)
+  }), viewLog && /* @__PURE__ */ React.createElement(QuoteViewModal, {
+    e: viewLog,
+    onClose: () => setViewLog(null),
+    onLoad: () => {
+      const x = viewLog;
+      setViewLog(null);
+      if (x && x.data) {
+        handleLoad({ data: x.data });
+        setViewMode("quotation");
+      }
+    }
   }), showHistory && /* @__PURE__ */ React.createElement(HistoryModal, {
     history,
     onLoad: handleLoad,
@@ -14122,7 +14331,7 @@ const App = () => {
   }, /* @__PURE__ */ React.createElement("i", {
     className: "fa-solid fa-calculator text-red-500 mr-2"
   }), "เงื่อนไขการเงินและแคมเปญ"), /* @__PURE__ */ React.createElement("span", {
-    className: "text-sm text-gray-600"
+    className: "hide-in-image no-print text-sm text-gray-600"
   }, "การชำระ: ", /* @__PURE__ */ React.createElement("b", {
     className: "text-gray-900"
   }, financeLabel), financeType !== "cash" && /* @__PURE__ */ React.createElement(React.Fragment, null, " · ไฟแนนซ์: ", /* @__PURE__ */ React.createElement("b", {
@@ -14130,7 +14339,7 @@ const App = () => {
   }, bankLabelNow)))), /* @__PURE__ */ React.createElement("div", {
     className: "p-3 sm:p-4 space-y-3"
   }, /* @__PURE__ */ React.createElement("label", {
-    className: "block"
+    className: "block hide-in-image no-print"
   }, /* @__PURE__ */ React.createElement("span", {
     className: "block text-xs font-bold text-gray-500 mb-1"
   }, "แคมเปญ Honda"), /* @__PURE__ */ React.createElement("select", {
@@ -15575,27 +15784,10 @@ const App = () => {
     type: "button",
     onClick: () => openLogEntry(e),
     className: "px-3 py-1.5 rounded-lg bg-red-50 text-red-600 text-xs font-bold"
-  }, "เปิด"), e.kind === "booking" || e.stock || e.data && e.data.bookingData ? /* @__PURE__ */ React.createElement("span", {
-    className: "inline-flex items-center gap-1 px-2 py-1 text-[11px] text-gray-400",
-    title: "ใบที่บันทึกเป็นใบจองแล้ว ลบไม่ได้"
-  }, /* @__PURE__ */ React.createElement("i", {
-    className: "fa-solid fa-lock"
-  }), " ลบไม่ได้") : confirmDeleteLog === e.id ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("button", {
-    type: "button",
-    onClick: async () => {
-      await quoteLog.remove(e.id);
-      setConfirmDeleteLog(null);
-    },
-    className: "px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-bold"
-  }, "ยืนยันลบ"), /* @__PURE__ */ React.createElement("button", {
-    type: "button",
-    onClick: () => setConfirmDeleteLog(null),
-    className: "px-3 py-1.5 rounded-lg bg-gray-100 text-gray-600 text-xs font-bold"
-  }, "ยกเลิก")) : /* @__PURE__ */ React.createElement("button", {
-    type: "button",
-    onClick: () => setConfirmDeleteLog(e.id),
-    className: "px-3 py-1.5 rounded-lg bg-gray-50 text-gray-500 text-xs font-bold"
-  }, "ลบ"))))), /* @__PURE__ */ React.createElement("div", {
+  }, "เปิด"), e.hidden && /* @__PURE__ */ React.createElement("span", {
+    className: "inline-flex items-center px-2 py-1 text-[10px] text-gray-400",
+    title: `ลบจากประวัติ ${fmtDateTime(e.hidden.at)}`
+  }, "ลบจากประวัติแล้ว"))))), /* @__PURE__ */ React.createElement("div", {
     className: "table-responsive hidden md:block"
   }, /* @__PURE__ */ React.createElement("table", {
     className: "w-full text-sm min-w-[880px]"
@@ -15658,30 +15850,10 @@ const App = () => {
     type: "button",
     onClick: () => openLogEntry(e),
     className: "px-2 py-1 rounded-lg bg-red-50 text-red-600 text-[11px] font-bold hover:bg-red-100 mr-1"
-  }, "เปิด"), e.kind === "booking" || e.stock || e.data && e.data.bookingData ? /* @__PURE__ */ React.createElement("span", {
-    className: "inline-flex items-center gap-1 px-2 py-1 text-[11px] text-gray-400",
-    title: "ใบที่บันทึกเป็นใบจองแล้ว ลบไม่ได้"
-  }, /* @__PURE__ */ React.createElement("i", {
-    className: "fa-solid fa-lock"
-  }), " ลบไม่ได้") : confirmDeleteLog === e.id ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("button", {
-    type: "button",
-    onClick: async () => {
-      await quoteLog.remove(e.id);
-      setConfirmDeleteLog(null);
-    },
-    className: "px-2 py-1 rounded-lg bg-red-600 text-white text-[11px] font-bold mr-1"
-  }, "ยืนยันลบ"), /* @__PURE__ */ React.createElement("button", {
-    type: "button",
-    onClick: () => setConfirmDeleteLog(null),
-    className: "px-2 py-1 rounded-lg bg-gray-100 text-gray-600 text-[11px] font-bold"
-  }, "ยกเลิก")) : /* @__PURE__ */ React.createElement("button", {
-    type: "button",
-    onClick: () => setConfirmDeleteLog(e.id),
-    className: "px-2 py-1 rounded-lg text-gray-400 hover:text-red-600 text-[11px]",
-    title: "ลบรายการ"
-  }, /* @__PURE__ */ React.createElement("i", {
-    className: "fa-solid fa-trash"
-  })))))))), reportFiltered.length > reportLimit && /* @__PURE__ */ React.createElement("div", {
+  }, "เปิด"), e.hidden && /* @__PURE__ */ React.createElement("span", {
+    className: "inline-flex items-center px-2 py-1 text-[10px] text-gray-400",
+    title: `ลบจากประวัติ ${fmtDateTime(e.hidden.at)}`
+  }, "ลบจากประวัติแล้ว"))))))), reportFiltered.length > reportLimit && /* @__PURE__ */ React.createElement("div", {
     className: "p-3 text-center"
   }, /* @__PURE__ */ React.createElement("button", {
     type: "button",
