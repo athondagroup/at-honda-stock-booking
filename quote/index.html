@@ -401,12 +401,6 @@
   .col-span-3 {
     grid-column: span 3 / span 3;
   }
-  .col-start-4 {
-    grid-column-start: 4;
-  }
-  .row-start-1 {
-    grid-row-start: 1;
-  }
   .container {
     width: 100%;
     @media (width >= 40rem) {
@@ -797,9 +791,6 @@
   }
   .grid-cols-3 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .grid-cols-4 {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   .grid-cols-5 {
     grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -2027,9 +2018,6 @@
     }
     .hover\:bg-blue-600:hover {
       background-color: var(--color-blue-600);
-    }
-    .hover\:bg-blue-700:hover {
-      background-color: var(--color-blue-700);
     }
     .hover\:bg-gray-50:hover {
       background-color: var(--color-gray-50);
@@ -15747,10 +15735,20 @@ const App = () => {
   }, n)))))), /* @__PURE__ */ React.createElement("div", {
     className: "bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden"
   }, /* @__PURE__ */ React.createElement("div", {
-    className: "px-4 py-3 border-b border-gray-100 flex justify-between items-center"
+    className: "px-4 py-3 border-b border-gray-100 flex flex-wrap justify-between items-center gap-2"
   }, /* @__PURE__ */ React.createElement("h3", {
     className: "font-bold text-gray-800 text-sm"
-  }, "รายการ (", reportFiltered.length, ")")), /* @__PURE__ */ React.createElement("ul", {
+  }, "รายการ (", reportFiltered.length, ")"), /* @__PURE__ */ React.createElement("div", {
+    className: "flex gap-1.5",
+    role: "group",
+    "aria-label": "ประเภทรายการ"
+  }, [["all", "ทั้งหมด"], ["booking", "ใบจอง"], ["image", "ใบเสนอราคา"]].map(([k, t]) => /* @__PURE__ */ React.createElement("button", {
+    key: k,
+    type: "button",
+    onClick: () => setReportKind(k),
+    "aria-pressed": reportKind === k,
+    className: `px-3 py-1.5 rounded-full text-xs font-bold border ${reportKind === k ? "bg-gray-900 text-white border-gray-900" : "bg-white text-gray-600 border-gray-200"}`
+  }, t)))), /* @__PURE__ */ React.createElement("ul", {
     className: "md:hidden divide-y divide-gray-100"
   }, reportFiltered.slice(0, reportLimit).map((e) => /* @__PURE__ */ React.createElement("li", {
     key: e.id,
@@ -15867,12 +15865,12 @@ const App = () => {
     className: "fixed bottom-0 inset-x-0 z-40 no-print bg-white/95 border-t border-gray-200 shadow-[0_-6px_18px_rgba(0,0,0,0.06)]",
     style: { paddingBottom: "env(safe-area-inset-bottom, 0px)", paddingLeft: "env(safe-area-inset-left, 0px)", paddingRight: "env(safe-area-inset-right, 0px)" }
   }, /* @__PURE__ */ React.createElement("div", {
-    className: "container mx-auto px-2 sm:px-4 py-2 grid grid-cols-4 gap-1.5 sm:flex sm:flex-wrap sm:justify-center sm:gap-2"
+    className: "container mx-auto px-2 sm:px-4 py-2 grid gap-1.5 sm:flex sm:flex-wrap sm:justify-center sm:gap-2",
+    style: { gridTemplateColumns: `repeat(${bookingData || customerName ? 5 : 4}, minmax(0, 1fr))` }
   }, [
     { k: "img", icon: "fa-regular fa-image", label: "บันทึกรูปใบเสนอราคา", short: "บันทึกรูป", cls: "bg-green-600 text-white hover:bg-green-700", on: () => handleSaveImage(quoteFileName), primary: true },
     { k: "book", icon: "fa-solid fa-file-signature", label: "สร้างใบจอง", short: "ใบจอง", cls: "bg-red-600 text-white hover:bg-red-700", on: () => handleCreateBooking(quoteFileName), primary: true },
-    { k: "save", icon: "fa-solid fa-floppy-disk", label: `บันทึกข้อมูล${bookingData ? "ใบจอง" : ""}`, short: "บันทึก", cls: "bg-blue-600 text-white hover:bg-blue-700", on: () => handleSaveData(quoteFileName), primary: true },
-    { k: "cmp", icon: "fa-solid fa-plus", label: `เพิ่มลงเปรียบเทียบ (${savedQuotes.length}/5)`, short: `เปรียบเทียบ ${savedQuotes.length}/5`, cls: "bg-indigo-50 text-indigo-700 border border-indigo-100 hover:bg-indigo-100", on: handleAddSavedQuote, off: savedQuotes.length >= 5 },
+    { k: "cmp", icon: "fa-solid fa-plus", label: `เพิ่มลงเปรียบเทียบ (${savedQuotes.length}/5)`, short: `เทียบ ${savedQuotes.length}/5`, cls: "bg-indigo-50 text-indigo-700 border border-indigo-100 hover:bg-indigo-100", on: handleAddSavedQuote, off: savedQuotes.length >= 5 },
     { k: "sum", icon: "fa-solid fa-clipboard-list", label: "ใบสรุปการขาย", short: "สรุปขาย", cls: "bg-amber-50 text-amber-700 border border-amber-100 hover:bg-amber-100", on: () => handleCreateSalesSummary(quoteFileName), off: !bookingData, title: bookingData ? "ใบสรุปการขาย (ภายใน)" : "สร้างใบจองก่อน" },
     { k: "new", icon: "fa-solid fa-file-circle-plus", label: "ลูกค้าใหม่", short: "ลูกค้าใหม่", cls: "bg-white text-gray-600 border border-gray-200 hover:bg-gray-50", on: () => {
       setCustomerName("");
@@ -15893,20 +15891,14 @@ const App = () => {
     onClick: btn.on,
     disabled: !!btn.off,
     title: btn.title || btn.label,
-    className: `${btn.primary || showMoreActions ? "flex" : "hidden"} ${btn.k === "new" && btn.off ? "sm:hidden" : "sm:inline-flex"} flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 min-w-0 px-1 sm:px-3 lg:px-4 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-bold leading-tight whitespace-nowrap disabled:opacity-40 ${btn.cls}`
+    className: `${btn.k === "new" && btn.off ? "hidden" : "flex sm:inline-flex"} flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 min-w-0 px-1 sm:px-3 lg:px-4 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-bold leading-tight whitespace-nowrap disabled:opacity-40 ${btn.cls}`
   }, /* @__PURE__ */ React.createElement("i", {
     className: `${btn.icon} text-base sm:text-xs`
   }), /* @__PURE__ */ React.createElement("span", {
     className: "lg:hidden truncate max-w-full"
   }, btn.short), /* @__PURE__ */ React.createElement("span", {
     className: "hidden lg:inline"
-  }, btn.label))), /* @__PURE__ */ React.createElement("button", {
-    type: "button",
-    onClick: () => setShowMoreActions((v) => !v),
-    className: "sm:hidden col-start-4 row-start-1 flex flex-col items-center justify-center gap-0.5 px-1 py-2 rounded-xl bg-gray-100 text-gray-700 text-[11px] font-bold"
-  }, /* @__PURE__ */ React.createElement("i", {
-    className: `fa-solid ${showMoreActions ? "fa-chevron-down" : "fa-ellipsis"} text-base`
-  }), /* @__PURE__ */ React.createElement("span", null, showMoreActions ? "ปิด" : "เพิ่มเติม")))), /* @__PURE__ */ React.createElement("div", {
+  }, btn.label))))), /* @__PURE__ */ React.createElement("div", {
     id: "booking-card-container"
   }, /* @__PURE__ */ React.createElement("div", {
     id: "booking-card",
