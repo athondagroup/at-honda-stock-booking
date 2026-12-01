@@ -465,19 +465,19 @@ rep("                                                {confirmDeleteId === item.i
 
 # 21. โปรเสริม Honda รายเดือน (ธ.ค. 69: Honda Pro ดีcember SP153/26) จากแท็บ "สิทธิพิเศษ Honda" เดือนปัจจุบัน
 #     รหัสสิทธิ์ rate_off = ส่วนลดดอกเบี้ย (ยอด = %) · fuel = บัตรเติมน้ำมัน (ยอด = บาท) · เลือกได้ 1 อย่างต่อคัน
-#     ลดดอกเบี้ย: รุ่นที่ร่วม + ดอกเบี้ยแคมเปญ / Standard Rate (ไม่ใช้กับ DSP / ซื้อสด) · ใช้ร่วมได้เฉพาะ Honda Loyalty −0.15% ผ่าน HLTC ส่วนลดอื่นล็อก
+#     ลดดอกเบี้ย: รุ่นที่ร่วม + ตารางดอกเบี้ยแคมเปญเท่านั้น (ไม่ร่วม Standard Rate / DSP / ซื้อสด · ตกลง 1/12) · ใช้ร่วมได้ Honda Loyalty −0.15% (HLTC) และต้นงวด · ต่ำสุด 0%
 #     บัตรน้ำมัน: ซื้อสดก็ได้ · ใส่ในรายการของแถมให้เอง (ทุน 0 · Honda ออก)
 rep("        const getInterestDiscountEligibility = (mKey, mode = 'campaign', selectedBank = 'HLTC') => {",
     """        const AT_PROMO = { month: '', rate: null, fuel: null };
         const AT_PROMO_SEL = { cur: '' };
         const AT_PROMO_CODES = ['rate_off', 'fuel'];
         const promoMk = (mKey) => (typeof AT_MKEY !== 'undefined' && AT_MKEY[mKey]) || '';
-        const promoRateOk = (mKey, mode) => !!(AT_PROMO.rate && AT_PROMO.rate.mk.has(promoMk(mKey)) && (mode === 'campaign' || mode === 'standard'));
+        const promoRateOk = (mKey, mode) => !!(AT_PROMO.rate && AT_PROMO.rate.mk.has(promoMk(mKey)) && mode === 'campaign');
         const promoFuelOk = (mKey) => !!(AT_PROMO.fuel && AT_PROMO.fuel.mk.has(promoMk(mKey)));
         const getInterestDiscountEligibility = (mKey, mode = 'campaign', selectedBank = 'HLTC') => {
             const base = getInterestDiscountEligibilityBase(mKey, mode, selectedBank);
             if (AT_PROMO_SEL.cur !== 'rate' || !promoRateOk(mKey, mode)) return base;
-            return { ...base, customerType: false, specialOcc: false, hondaCareSupport: false, beginning: false, hondaLoyalty: !!base.hondaLoyalty && (selectedBank || 'HLTC') === 'HLTC', promoRate: true };
+            return { ...base, customerType: false, specialOcc: false, hondaCareSupport: false, hondaLoyalty: !!base.hondaLoyalty && (selectedBank || 'HLTC') === 'HLTC', promoRate: true };
         };
         const getInterestDiscountEligibilityBase = (mKey, mode = 'campaign', selectedBank = 'HLTC') => {""")
 rep("            if (normalized.isHondaCareSupport) items.push({ key:'honda_care', amount:0.10, label:'ฮอนด้าเคียงข้างคุณ (-0.10%)' });",
@@ -524,9 +524,9 @@ rep("""                                                {financeType !== 'cash' &
                                                             ))}
                                                         </div>
                                                         <p className="text-[11px] text-gray-600 mt-1.5">
-                                                            {promoEff === 'rate' ? `ลด ${AT_PROMO.rate.pct.toFixed(2)}% จากดอกเบี้ยในตาราง · ใช้ร่วมได้เฉพาะ Honda Loyalty −0.15% (HLTC) · ส่วนลดอื่นล็อกไว้`
+                                                            {promoEff === 'rate' ? `ลด ${AT_PROMO.rate.pct.toFixed(2)}% จากดอกเบี้ยในตาราง · ใช้ร่วมได้เฉพาะ Honda Loyalty −0.15% (HLTC) และชำระต้นงวด · ส่วนลดอื่นล็อกไว้ · ดอกเบี้ยต่ำสุด 0%`
                                                                 : promoEff === 'fuel' ? 'ใส่บัตรน้ำมันในรายการของแถมแล้ว (Honda ออก · ไม่ใช้งบ FOC) · ส่งให้ลูกค้าภายใน 60 วันหลังเดือนที่รับรถ'
-                                                                : !promoAvail.rate && AT_PROMO.rate && AT_PROMO.rate.mk.has(promoMk(selectedModelKey)) ? (financeType === 'cash' ? 'ซื้อสดรับได้เฉพาะบัตรน้ำมัน' : 'ส่วนลดดอกเบี้ยใช้ไม่ได้กับ Double Smile Plus') : (AT_PROMO.rate || AT_PROMO.fuel).cond}
+                                                                : !promoAvail.rate && AT_PROMO.rate && AT_PROMO.rate.mk.has(promoMk(selectedModelKey)) ? (financeType === 'cash' ? 'ซื้อสดรับได้เฉพาะบัตรน้ำมัน' : 'ส่วนลดดอกเบี้ยใช้กับตารางดอกเบี้ยแคมเปญเท่านั้น (ไม่ร่วม Standard Rate / DSP) · เลือกบัตรน้ำมันได้') : (AT_PROMO.rate || AT_PROMO.fuel).cond}
                                                         </p>
                                                     </div>
                                                 )}

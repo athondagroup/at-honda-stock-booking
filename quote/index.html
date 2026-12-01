@@ -4147,13 +4147,13 @@ const AT_PROMO = { month: "", rate: null, fuel: null };
 const AT_PROMO_SEL = { cur: "" };
 const AT_PROMO_CODES = ["rate_off", "fuel"];
 const promoMk = (mKey) => typeof AT_MKEY !== "undefined" && AT_MKEY[mKey] || "";
-const promoRateOk = (mKey, mode) => !!(AT_PROMO.rate && AT_PROMO.rate.mk.has(promoMk(mKey)) && (mode === "campaign" || mode === "standard"));
+const promoRateOk = (mKey, mode) => !!(AT_PROMO.rate && AT_PROMO.rate.mk.has(promoMk(mKey)) && mode === "campaign");
 const promoFuelOk = (mKey) => !!(AT_PROMO.fuel && AT_PROMO.fuel.mk.has(promoMk(mKey)));
 const getInterestDiscountEligibility = (mKey, mode = "campaign", selectedBank = "HLTC") => {
   const base = getInterestDiscountEligibilityBase(mKey, mode, selectedBank);
   if (AT_PROMO_SEL.cur !== "rate" || !promoRateOk(mKey, mode))
     return base;
-  return { ...base, customerType: false, specialOcc: false, hondaCareSupport: false, beginning: false, hondaLoyalty: !!base.hondaLoyalty && (selectedBank || "HLTC") === "HLTC", promoRate: true };
+  return { ...base, customerType: false, specialOcc: false, hondaCareSupport: false, hondaLoyalty: !!base.hondaLoyalty && (selectedBank || "HLTC") === "HLTC", promoRate: true };
 };
 const getInterestDiscountEligibilityBase = (mKey, mode = "campaign", selectedBank = "HLTC") => {
   const normalizedMode = mode || "campaign";
@@ -14068,7 +14068,7 @@ const App = () => {
     className: `text-xs sm:text-sm py-2 rounded-lg font-bold transition ${promoEff === k ? "bg-red-600 text-white shadow" : ok ? "bg-white text-gray-700 border border-gray-200" : "bg-white/60 text-gray-300 border border-gray-100 cursor-not-allowed"}`
   }, t))), /* @__PURE__ */ React.createElement("p", {
     className: "text-[11px] text-gray-600 mt-1.5"
-  }, promoEff === "rate" ? `ลด ${AT_PROMO.rate.pct.toFixed(2)}% จากดอกเบี้ยในตาราง · ใช้ร่วมได้เฉพาะ Honda Loyalty −0.15% (HLTC) · ส่วนลดอื่นล็อกไว้` : promoEff === "fuel" ? "ใส่บัตรน้ำมันในรายการของแถมแล้ว (Honda ออก · ไม่ใช้งบ FOC) · ส่งให้ลูกค้าภายใน 60 วันหลังเดือนที่รับรถ" : !promoAvail.rate && AT_PROMO.rate && AT_PROMO.rate.mk.has(promoMk(selectedModelKey)) ? financeType === "cash" ? "ซื้อสดรับได้เฉพาะบัตรน้ำมัน" : "ส่วนลดดอกเบี้ยใช้ไม่ได้กับ Double Smile Plus" : (AT_PROMO.rate || AT_PROMO.fuel).cond)), financeType !== "cash" && /* @__PURE__ */ React.createElement("div", {
+  }, promoEff === "rate" ? `ลด ${AT_PROMO.rate.pct.toFixed(2)}% จากดอกเบี้ยในตาราง · ใช้ร่วมได้เฉพาะ Honda Loyalty −0.15% (HLTC) และชำระต้นงวด · ส่วนลดอื่นล็อกไว้ · ดอกเบี้ยต่ำสุด 0%` : promoEff === "fuel" ? "ใส่บัตรน้ำมันในรายการของแถมแล้ว (Honda ออก · ไม่ใช้งบ FOC) · ส่งให้ลูกค้าภายใน 60 วันหลังเดือนที่รับรถ" : !promoAvail.rate && AT_PROMO.rate && AT_PROMO.rate.mk.has(promoMk(selectedModelKey)) ? financeType === "cash" ? "ซื้อสดรับได้เฉพาะบัตรน้ำมัน" : "ส่วนลดดอกเบี้ยใช้กับตารางดอกเบี้ยแคมเปญเท่านั้น (ไม่ร่วม Standard Rate / DSP) · เลือกบัตรน้ำมันได้" : (AT_PROMO.rate || AT_PROMO.fuel).cond)), financeType !== "cash" && /* @__PURE__ */ React.createElement("div", {
     className: "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2"
   }, [
     { label: "ประเภทลูกค้า HLTC", opts: [
