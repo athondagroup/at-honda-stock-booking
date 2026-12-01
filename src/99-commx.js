@@ -9,7 +9,8 @@ function commGaps(a, D) {
   if (!atVin(a)) g.push('ยังไม่ match เลขตัวถัง');
   if (!payFullDate(a)) { const cmo = claimMonthOf(a, D); if (!(cmo && cmo.m < claimFrom())) g.push('ลูกค้ายังชำระไม่ครบ'); }
   if (!d.at) g.push('เงื่อนไขการขาย');
-  else { if (!d.at_step) g.push('ช่อง STEP'); if (!d.reg_by) g.push('ผู้จ่ายค่าจดทะเบียน'); }
+  // cash: always ช่อง 1 (Step ซื้อสด from the margin table), nothing to pick
+  else { if (!d.at_step && !isCash(a.rec)) g.push('ช่อง STEP'); if (!d.reg_by) g.push('ผู้จ่ายค่าจดทะเบียน'); }
   if (!(fl.po && fl.po.at)) g.push(fl.po_skip ? 'ใบสั่งแต่ง (ข้ามไว้) จึงยังคิดเหลือ/เกินไม่ได้' : 'ใบสั่งแต่ง จึงยังคิดเหลือ/เกินไม่ได้');
   if (!fl.delivered) g.push('บันทึกส่งมอบ');
   if (!String(a.rec.receipt_no || '').trim()) g.push('เลขใบเสร็จ');
@@ -89,7 +90,7 @@ function cmxSheet(X, D, who, st) {
     const gaps = commGaps(a, D); if (gaps.length) gapCars++;
     const r = [setName[set], fmtM(month), a.delivBr || a.br || '', a.cust || '', a.model || '', a.grade || '', a.color || '', atVin(a) || '', dt(a.date), v(inv.inv), dt(inv.idate), dt(s.ddate), ev ? fmtM(ev[2] || ev[1].slice(0, 7)) : null];
     if (G.terms) r.push(v(a.rec.purchase), v(d.fin_co || a.rec.finance), n(d.rate), n(d.term), n(d.price), n(d.paint), n(d.price_add), n(s.disc), n(d.down), n(d.fin_amount));
-    if (G.camp) r.push(v(d.campaign), d.camp_month ? fmtM(d.camp_month) : null, d.at_step ? 'ช่อง ' + d.at_step : has ? 'ไม่ระบุ' : null);
+    if (G.camp) r.push(v(d.campaign), d.camp_month ? fmtM(d.camp_month) : null, d.at_step ? 'ช่อง ' + d.at_step : has && isCash(a.rec) ? 'ช่อง 1 (ซื้อสด)' : has ? 'ไม่ระบุ' : null);
     if (G.margin) r.push(n(d.margin_car), n(d.margin_at), n(d.margin_honda), n(d.margin_priv), n(num(d.margin_extra) + num(d.margin_add)), has ? n(d.margin) : null, n(s.foc.v), s.needPo ? (s.foc.src ? s.foc.src + ' (ยังไม่ใช้คิด)' : null) : v(s.foc.src), s.needPo && has ? 'ต้องทำใบสั่งแต่งก่อน' : s.bal === null ? null : s.bal);
     if (G.other) r.push(v(d.ins1_by || a.rec.insurance), v(d.reg_by === 'ลูกค้าซื้อ' ? 'ลูกค้าชำระ' : d.reg_by), v(a.rec.source), n(a.rec.deposit), v(a.rec.receipt_no));
     r.push(gaps.length ? gaps.join(' · ') : 'ครบ');
