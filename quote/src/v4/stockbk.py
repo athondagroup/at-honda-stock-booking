@@ -672,3 +672,88 @@ rep("""financeOption: FINANCE_OPTIONS[0],
                 customFinance: '',""")
 rep("""initialData={{ customerName: customerName || '', customerPhone: '', fnPct: String(fnDefaultPct) }}""",
     """initialData={{ customerName: customerName || '', customerPhone: '', fnPct: String(fnDefaultPct), financeOption: financeType === 'standard' ? (BANK_TO_FINANCE_OPTION[selectedBank] || '') : '' }}""")
+
+# 26. HLTC FLEXI Choice (HLTC2026/46 · 1/12) — AVANCIER เท่านั้น · ใช้ในทางเลือกที่เปิด Standard Rate (เหมือน DSP)
+#     ดาวน์ 20–30% · 48 งวด · 4.19% คงที่ (ปลายงวด ไม่มีส่วนลดใด ๆ) · RV = GFV 850,000 บาทคงที่ · คอม FN 4% (สูตรเดียวกับ DSP 8%/6%)
+#     ค่างวด = ROUNDDOWN((ยอดจัด + ยอดจัด×4.19%×4 − 850,000) / 48) · ตัวเลขแก้ได้ในชีต DSP แถว "FLEXI …" กลุ่ม avancier
+rep("        const DSP_EXTENSION_NOTE = ",
+    """        const AT_FLEXI_DEF = { avancier: { rate: 4.19, rv: 850000, downMin: 20, downMax: 30, terms: [48], comm: 4, ext: 3.29 } };
+        const AT_FLEXI = JSON.parse(JSON.stringify(AT_FLEXI_DEF));
+        const atFlexiFor = (mKey) => AT_FLEXI[AT_MKEY[mKey] || ''] || null;
+        const FLEXI_NOTE = '*FLEXI Choice: เงินก้อนสุดท้าย = รับประกันมูลค่ารถในอนาคต ณ ปีที่ 4 · ครบสัญญาเลือก Replace / Resell / Retain / Refinance · ต่อขยายผ่อนก้อนสุดท้ายได้สูงสุด 48 งวด ด้วยดอกเบี้ยมาตรฐานดาวน์ 10% ณ วันขยาย · ไม่ใช้กับรถเช่า รถรับจ้าง รถทดลองขับ และ Fleet';
+        const DSP_EXTENSION_NOTE = """)
+rep("""            AT_DSP_INFO.on = false; AT_DSP_INFO.n = 0;
+            if (!rows) return;""", """            AT_DSP_INFO.on = false; AT_DSP_INFO.n = 0;
+            Object.keys(AT_FLEXI).forEach(k => delete AT_FLEXI[k]); Object.assign(AT_FLEXI, JSON.parse(JSON.stringify(AT_FLEXI_DEF)));
+            if (!rows) return;
+            rows.forEach(r => {
+                const item = String(r[0] || ''), grp = String(r[1] || '').trim(); if (!/^FLEXI/i.test(item) || !grp) return;
+                const v = String(r[2] ?? '').replace(/[^\\d.]/g, ''), n = v === '' ? null : Number(v); if (n === null) return;
+                const f = AT_FLEXI[grp] = AT_FLEXI[grp] || { rate: 0, rv: 0, downMin: 20, downMax: 30, terms: [48], comm: 4, ext: 0 };
+                if (/ต่อขยาย/.test(item)) f.ext = n; else if (/ดอกเบี้ย/.test(item)) f.rate = n; else if (/ก้อนสุดท้าย|RV/i.test(item)) f.rv = n;
+                else if (/ดาวน์ต่ำ/.test(item)) f.downMin = n; else if (/ดาวน์สูง/.test(item)) f.downMax = n; else if (/คอม/.test(item)) f.comm = n;
+                else if (/งวด/.test(item)) f.terms = [n];
+                AT_DSP_INFO.n++;
+            });""")
+rep("""            if (financeType === 'dsp') return getDspAllowedTerms(mKey, Number(downPct));""",
+    """            if (financeType === 'flexi') { const fx = atFlexiFor(mKey); return fx ? [...fx.terms] : []; }
+            if (financeType === 'dsp') return getDspAllowedTerms(mKey, Number(downPct));""")
+rep("""            if (isActuallyDSP_original) {
+                let dspRate = 0;""", """            if (forcedFinanceType === 'flexi' && !hasPromoRateForCampaign) {
+                const fx = atFlexiFor(rawModelKeyForRate);
+                if (!fx || !fx.rate || !fx.rv) return makeInvalidInstallment(term, 'FLEXI Choice ใช้ได้เฉพาะ AVANCIER');
+                if (Number(downPct) < fx.downMin - 0.005 || Number(downPct) > fx.downMax + 0.005) return makeInvalidInstallment(term, `FLEXI Choice ดาวน์ ${fx.downMin}–${fx.downMax}% เท่านั้น`);
+                if (!fx.terms.includes(Number(term))) return makeInvalidInstallment(term, `FLEXI Choice ผ่อน ${fx.terms.join(' / ')} งวดเท่านั้น`);
+                const balloon = fx.rv;
+                const totalInterest = financeAmount * (fx.rate / 100) * (term / 12);
+                const monthly = Math.max(0, Math.floor((financeAmount + totalInterest - balloon) / term));
+                const enteredExt = parseFloat(extensionInterest), extRate = Number.isFinite(enteredExt) ? enteredExt : fx.ext;
+                const calcExt = (months) => (!balloon || !Number.isFinite(extRate)) ? 0 : Math.floor((balloon + balloon * (extRate / 100) * (months / 12)) / months);
+                return { term, rate: fx.rate.toFixed(2), monthly, monthlyNet: monthly, balloon, ext12: calcExt(12), ext24: calcExt(24), ext36: calcExt(36), ext48: calcExt(48), totalInterest: Math.round(totalInterest), subsidyAmount: 0, subsidyMonths: 0, flexi: true };
+            }
+
+            if (isActuallyDSP_original) {
+                let dspRate = 0;""")
+# keep FLEXI in finance-mode resets; HLTC only
+rep("""                } else if (!currentFinanceModes.includes(financeType)) {
+                    setFinanceType(currentFinanceModes.includes('standard') ? 'standard' : (currentFinanceModes[0] || 'standard'));
+                }""", """                } else if (!currentFinanceModes.includes(financeType) && !(financeType === 'flexi' && currentFinanceModes.includes('standard') && atFlexiFor(selectedModelKey))) {
+                    setFinanceType(currentFinanceModes.includes('standard') ? 'standard' : (currentFinanceModes[0] || 'standard'));
+                }""")
+rep("""                if (financeType === 'dsp') {
+                    setExtensionInterest(getDspExtensionRateByModel(selectedModelKey).toFixed(2));
+                }""", """                if (financeType === 'dsp') {
+                    setExtensionInterest(getDspExtensionRateByModel(selectedModelKey).toFixed(2));
+                } else if (financeType === 'flexi' && atFlexiFor(selectedModelKey)) {
+                    setExtensionInterest(Number(atFlexiFor(selectedModelKey).ext || 0).toFixed(2));
+                }""")
+rep("""            const isDSP = canUseDspForSelectedModel && financeType === 'dsp';""",
+    """            const isFlexi = financeType === 'flexi' && !!atFlexiFor(selectedModelKey) && currentFinanceModes.includes('standard');
+            const isDSP = (canUseDspForSelectedModel && financeType === 'dsp') || isFlexi;""")
+rep("""            const fnDefaultPct = isDSP && /CR-V|Accord|STEP WGN/i.test(String(uiModel || '')) ? 6 : 8;""",
+    """            const fnDefaultPct = isFlexi ? (atFlexiFor(selectedModelKey).comm || 4) : isDSP && /CR-V|Accord|STEP WGN/i.test(String(uiModel || '')) ? 6 : 8;""")
+rep("""                : financeType === 'dsp' ? 'Double Smile Plus' : 'Standard Rate';""", """                : financeType === 'flexi' ? 'FLEXI Choice' : financeType === 'dsp' ? 'Double Smile Plus' : 'Standard Rate';""")
+rep("""(isDSP || financeType === 'dsp' ? 'ผ่อน Double Smile Plus' :""", """(isFlexi ? 'ผ่อน FLEXI Choice (HLTC)' : isDSP || financeType === 'dsp' ? 'ผ่อน Double Smile Plus' :""")
+rep("""(financeType === 'dsp' ? 'Double Smile Plus' : 'อัตราแคมเปญ'),""", """(financeType === 'flexi' ? 'FLEXI Choice · HLTC' : financeType === 'dsp' ? 'Double Smile Plus' : 'อัตราแคมเปญ'),""")
+rep("""if (isDSP && !getDspAllowedTerms(selectedModelKey, downPct).includes(t)) return null;""",
+    """if (isDSP && !(isFlexi ? (atFlexiFor(selectedModelKey)?.terms || []) : getDspAllowedTerms(selectedModelKey, downPct)).includes(t)) return null;""")
+rep("""{isDSP && <div className="text-right text-[10px] text-gray-500 italic">{DSP_EXTENSION_NOTE}</div>}""",
+    """{isDSP && <div className="text-right text-[10px] text-gray-500 italic">{isFlexi ? FLEXI_NOTE : DSP_EXTENSION_NOTE}</div>}""")
+rep("""<span className="text-xs font-bold text-blue-800">ดอกเบี้ยขยายสัญญา (DSP)</span>""",
+    """<span className="text-xs font-bold text-blue-800">{isFlexi ? 'ดอกเบี้ยช่วงต่อขยาย (FLEXI · ตัวอย่างตามเอกสาร HLTC)' : 'ดอกเบี้ยขยายสัญญา (DSP)'}</span>""")
+rep("""financeOption: financeType === 'standard' ? (BANK_TO_FINANCE_OPTION[selectedBank] || '') : ''""",
+    """financeOption: financeType === 'standard' ? (BANK_TO_FINANCE_OPTION[selectedBank] || '') : (isFlexi || financeType === 'dsp') ? 'ฮอนด้า ลีสซิ่ง' : ''""")
+rep("""                    note: [STOCK_FIN[finName] || cash ? '' : `ไฟแนนซ์ ${finName}`, remark].filter(Boolean).join(' · '),""",
+    """                    note: [STOCK_FIN[finName] || cash ? '' : `ไฟแนนซ์ ${finName}`, !cash && isFlexi ? 'FLEXI Choice (HLTC) · ก้อนสุดท้าย/GFV 850,000' : '', remark].filter(Boolean).join(' · '),""")
+# ปุ่มเลือก FLEXI Choice ข้าง Standard Rate / DSP
+rep("""<button type="button" onClick={() => canUseDspForSelectedModel && setFinanceType('dsp')} disabled={!canUseDspForSelectedModel} className={`px-2 sm:px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold transition ${financeType === 'dsp' ? 'bg-honda text-white shadow' : 'text-gray-500'} ${!canUseDspForSelectedModel ? 'opacity-30 cursor-not-allowed' : ''}`}>Double Smile Plus</button>""",
+    """<button type="button" onClick={() => canUseDspForSelectedModel && setFinanceType('dsp')} disabled={!canUseDspForSelectedModel} className={`px-2 sm:px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold transition ${financeType === 'dsp' ? 'bg-honda text-white shadow' : 'text-gray-500'} ${!canUseDspForSelectedModel ? 'opacity-30 cursor-not-allowed' : ''}`}>Double Smile Plus</button>
+                                                            {atFlexiFor(selectedModelKey) && <button type="button" onClick={() => { setFinanceType('flexi'); const fx = atFlexiFor(selectedModelKey); if (fx && (downPct < fx.downMin || downPct > fx.downMax)) { setManualDownAmount(null); setDownPct(fx.downMax); } }} className={`col-span-3 sm:col-span-1 px-2 sm:px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold transition ${financeType === 'flexi' ? 'bg-honda text-white shadow' : 'text-gray-500'}`}>FLEXI Choice</button>}""")
+rep("""{isStandardEligible && financeType === 'standard' && <p className="text-[11px] text-red-600 font-bold">* Standard Rate ไม่สามารถใช้ร่วมกับ Honda Loyalty และ “ฮอนด้าเคียงข้างคุณ”</p>}""",
+    """{isStandardEligible && financeType === 'standard' && <p className="text-[11px] text-red-600 font-bold">* Standard Rate ไม่สามารถใช้ร่วมกับ Honda Loyalty และ “ฮอนด้าเคียงข้างคุณ”</p>}
+                                                {isFlexi && (() => { const fx = atFlexiFor(selectedModelKey); return <p className="text-[11px] text-blue-800 bg-blue-50 border border-blue-100 rounded-lg px-2 py-1.5 font-bold">FLEXI Choice (HLTC): ดอกเบี้ย {fx.rate}% คงที่ ปลายงวด · ดาวน์ {fx.downMin}–{fx.downMax}% · {fx.terms.join('/')} งวด · ก้อนสุดท้าย = รับประกันมูลค่ารถ {formatCurrency(fx.rv)} บาท ณ ปีที่ 4 · ไม่มีส่วนลดดอกเบี้ย · คอม FN {fx.comm}%</p>; })()}""")
+rep("""            if (normalizedMode === 'cash') {
+                return { customerType:false, specialOcc:false, hondaLoyalty:false, hondaCareSupport:false, beginning:false };
+            }""", """            if (normalizedMode === 'cash' || normalizedMode === 'flexi') {
+                return { customerType:false, specialOcc:false, hondaLoyalty:false, hondaCareSupport:false, beginning:false };
+            }""")
