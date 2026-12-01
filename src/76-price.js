@@ -222,7 +222,7 @@ function dashAcct(D) {
 // ---- หน้าใบเสนอราคาสร้างรุ่นจากรายการนี้ (30/11): รุ่นที่ไม่มีในใบเสนอราคาเดิม ใช้ชื่อรุ่น ชื่อสีภาษาไทย สีที่โชว์ และกลุ่มค่าจด/ประกัน/แคมเปญ ที่กรอกที่นี่
 // catalog.quote = { models: { MODEL: { label, fee, camp } }, colors: { CODE: { th, hex } } }
 const QB_BUILTIN = ['CITY', 'CITY e:HEV', 'CITY HATCHBACK', 'CITY HATCHBACK e:HEV', 'CIVIC e:HEV', 'HR-V e:HEV', 'CR-V e:HEV', 'ACCORD e:HEV', 'e:N2', 'STEP WGN e:HEV'];
-const QB_GROUPS = [['city', 'City'], ['cityHb', 'City Hatchback'], ['civic', 'Civic e:HEV'], ['civicEL', 'Civic e:HEV EL'], ['hrv', 'HR-V e:HEV'], ['crv', 'CR-V e:HEV'], ['accord', 'Accord e:HEV'], ['en2', 'e:N2'], ['step', 'STEP WGN']];
+const QB_GROUPS = [['city', 'City'], ['cityHb', 'City Hatchback'], ['civic', 'Civic e:HEV'], ['civicEL', 'Civic e:HEV EL'], ['hrv', 'HR-V e:HEV'], ['crv', 'CR-V e:HEV'], ['accord', 'Accord e:HEV'], ['en2', 'e:N2'], ['step', 'STEP WGN'], ['avancier', 'Avancier']];
 const QC_TH = { TTW: 'สีขาวทาฟเฟต้า', PMW: 'สีขาวแพลทินัม', MTG: 'สีเทาเมทิเออรอยด์', MTX: 'สีเทาเมทิเออรอยด์', CBL: 'สีดำคริสตัล', CBX: 'สีดำคริสตัล', BSB: 'สีน้ำเงินบริลเลียนท์สปอร์ตตี้', BZR: 'สีแดงเบลซิง', UBG: 'สีเทาเออร์เบิน', UBB: 'สีเทาเออร์เบิน หลังคาดำ', CYB: 'สีน้ำเงินแคนยอนริเวอร์', LUS: 'สีเงินลูน่า', IRB: 'สีแดง Ignite', PSW: 'สีขาว Sunlight', SKC: 'สี Sand Khaki', DMD: 'สีขาวไดมอนด์', TWB: 'สีน้ำเงิน Twilight', PMB: 'สีขาวแพลทินัม หลังคาดำ', RSG: 'สีเทา' };
 const QC_HEX = { TTW: '#f5f5f5', PMW: '#ffffff', PMB: '#ffffff', MTG: '#656868', MTX: '#656868', CBL: '#000000', CBX: '#000000', BSB: '#1f3a60', BZR: '#9e0e1b', UBG: '#787c83', UBB: '#787c83', CYB: '#2c3e57', LUS: '#c0c4c8', DMD: '#f2f2f0' };
 function catQuote() { return (S.ref.get('catalog') || {}).quote || {}; }

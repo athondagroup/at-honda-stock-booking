@@ -532,3 +532,143 @@ rep("""                                                {financeType !== 'cash' &
                                                 )}
                                                 {financeType !== 'cash' && (
                                                     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">""")
+
+# 22. Margin มาตรฐานแบบบาทคงที่ + on top ซื้อสด + แถวเฉพาะสี (Avancier 1/12: สด 15,000 + on top 5,000 · ไฟแนนซ์ 30,000 + Step ช่อง 1 10,000 · RS2 on top 2,000 / 5,000)
+#     รุ่นจากหลังบ้าน AT stock ใช้กลุ่มแคมเปญเป็นกุญแจ Margin / สิทธิพิเศษ (AT_MKEY)
+rep("                if (meta.camp) AT_DYN.camp[mk] = meta.camp;",
+    "                if (meta.camp) { AT_DYN.camp[mk] = meta.camp; AT_MKEY[mk] = meta.camp; }")
+rep("AT_DYN.keys.forEach(mk => { delete GRADES_DATA[mk];", "AT_DYN.keys.forEach(mk => { delete AT_MKEY[mk]; delete GRADES_DATA[mk];")
+rep("""            const atMarginStd = AT_MARGIN_STD[atMkey] || { cash: 0.03, fin: 0.03, step1: 0, step2: 0 };
+            const atMarginPct = financeType === 'cash' ? atMarginStd.cash : atMarginStd.fin;
+            const marginCar3Pct = useMemo(() => Math.round(carPrice * atMarginPct), [carPrice, atMarginPct]);
+            const atStepAmount = financeType === 'cash' ? 0 : (atStep === 'step1' ? atMarginStd.step1 : atStep === 'step2' ? atMarginStd.step2 : 0);""",
+"""            const atMarginStd0 = AT_MARGIN_STD[atMkey] || { cash: 0.03, fin: 0.03, step1: 0, step2: 0 };
+            const atMarginStd = (atMarginStd0.byColor && atMarginStd0.byColor[String(atColorCode(color?.name) || '').toUpperCase()]) || atMarginStd0;
+            const atMarginPct = financeType === 'cash' ? atMarginStd.cash : atMarginStd.fin;
+            const atMarginAmt = (financeType === 'cash' ? atMarginStd.cashAmt : atMarginStd.finAmt) || 0;
+            const atMarginLbl = atMarginAmt ? `Margin รถ (${financeType === 'cash' ? 'ซื้อสด' : 'ไฟแนนซ์'} บาทคงที่)` : `Margin รถ ${Math.round(atMarginPct * 1000) / 10}%`;
+            const marginCar3Pct = useMemo(() => atMarginAmt || Math.round(carPrice * atMarginPct), [carPrice, atMarginPct, atMarginAmt]);
+            const atStepAmount = financeType === 'cash' ? (atMarginStd.stepCash || 0) : (atStep === 'step1' ? atMarginStd.step1 : atStep === 'step2' ? atMarginStd.step2 : 0);""")
+rep("<span className=\"text-slate-500\">Margin รถ ({Math.round(atMarginPct * 1000) / 10}% {financeType === 'cash' ? 'ซื้อสด' : 'ไฟแนนซ์'})</span>",
+    "<span className=\"text-slate-500\">{atMarginAmt ? atMarginLbl : `Margin รถ (${Math.round(atMarginPct * 1000) / 10}% ${financeType === 'cash' ? 'ซื้อสด' : 'ไฟแนนซ์'})`}</span>")
+rep("{financeType === 'cash' && <p className=\"text-[10px] text-slate-400 -mt-1 text-right\">AT แคมเปญใช้กับไฟแนนซ์เท่านั้น</p>}",
+    "{financeType === 'cash' && <p className=\"text-[10px] text-slate-400 -mt-1 text-right\">{atMarginStd.stepCash ? `ซื้อสด: on top ${formatCurrency(atMarginStd.stepCash)} (Step ช่อง 1) อัตโนมัติ` : 'AT แคมเปญใช้กับไฟแนนซ์เท่านั้น'}</p>}")
+rep("<KV k={`Margin รถ ${Math.round(atMarginPct * 1000) / 10}%`} v={dash(marginCar3Pct)} />", "<KV k={atMarginLbl} v={dash(marginCar3Pct)} />")
+
+# 22b. ของแถมเริ่มต้นตามรุ่น (1/12): Avancier = Honda Exclusive Care 7 ปี (SP156/26) + บริการผู้ช่วยส่วนตัว · เปลี่ยนรุ่นไป/กลับ สลับชุดมาตรฐานให้ รายการที่เพิ่มเองคงไว้
+rep("        const atStdGifts = () => AT_GIFT_QUICK.filter(g => g.std);",
+    """        const atStdGifts = () => AT_GIFT_QUICK.filter(g => g.std);
+        const AT_STD_BY_MODEL = {
+            avancier: [
+                { l: 'ฟรีประกันภัย 1 ปี แจ้งประกันผ่าน HAIB (เฉพาะบุคคลธรรมดา)', c: 0 },
+                { l: 'ฟรีเช็กระยะค่าแรงและค่าอะไหล่ 7 ปี หรือ 140,000 กม.', c: 0 },
+                { l: 'ฟรีฮอนด้า อัลติเมท แคร์ (พรีเมียม) รับประกันและช่วยเหลือฉุกเฉิน 24 ชม. รวม 7 ปี หรือ 180,000 กม.', c: 0 },
+                { l: 'รับประกันแบตเตอรี่ไฮบริด 10 ปี', c: 0 },
+                { l: 'บริการผู้ช่วยส่วนตัว (Concierge Service) 2 ปี', c: 0 }
+            ]
+        };
+        const atStdFor = (mk) => AT_STD_BY_MODEL[AT_MKEY[mk] || ''] || null;""")
+rep("""            useEffect(() => {
+                const fuelName = AT_PROMO.fuel""", """            const stdPrevModel = useRef(null);
+            useEffect(() => {
+                const prev = stdPrevModel.current; stdPrevModel.current = selectedModelKey;
+                const list = atStdFor(selectedModelKey);
+                if (!list && !(prev && atStdFor(prev))) return;
+                const all = new Set([...atStdGifts().map(g => g.l), ...Object.values(AT_STD_BY_MODEL).flat().map(g => g.l)]);
+                const want = list || atStdGifts();
+                const cur = giftRows.filter(r => all.has(String(r.name || '').trim())).map(r => String(r.name).trim());
+                if (cur.length === want.length && want.every(g => cur.includes(g.l))) return;
+                const kept = giftRows.filter(r => !all.has(String(r.name || '').trim()));
+                setGiftList([...want.map(g => ({ name: g.l, cost: g.c !== undefined ? String(g.c) : ((findFocCost(g.l, selectedModelKey) || {}).cost ?? '') })), ...kept]);
+            }, [selectedModelKey]);
+            useEffect(() => {
+                const fuelName = AT_PROMO.fuel""")
+# ของแถมมาตรฐานของรุ่น (Avancier) นับเป็นรายการมาตรฐาน: ไม่ขึ้น "ไม่มีใน FOC" · ประกัน/ค่าจดที่คิดในใบเสนอราคาไม่นับว่ายังไม่มีทุน
+rep("        const atStdFor = (mk) => AT_STD_BY_MODEL[AT_MKEY[mk] || ''] || null;",
+    "        const atStdFor = (mk) => AT_STD_BY_MODEL[AT_MKEY[mk] || ''] || null;\n        const atIsStd = (name) => { const n = String(name || '').trim(); return atStdGifts().some(t => t.l === n) || Object.values(AT_STD_BY_MODEL).some(l => l.some(t => t.l === n)); };")
+rep("!atStdGifts().some(t => t.l === x.g)", "!atIsStd(x.g)")
+rep("!atStdGifts().some(t => t.l === r.name.trim())", "!atIsStd(r.name)")
+rep("const std = atStdGifts().some(t => t.l === x.g);", "const std = atIsStd(x.g);")
+rep("{giftRows.some(r => !String(r.cost || '').trim()) && <p className=\"text-[10px] text-amber-700\">ยังไม่มีทุน {giftRows.filter(r => !String(r.cost || '').trim()).length} รายการ",
+    "{giftRows.some(r => !String(r.cost || '').trim() && !giftAutoKind(r.name)) && <p className=\"text-[10px] text-amber-700\">ยังไม่มีทุน {giftRows.filter(r => !String(r.cost || '').trim() && !giftAutoKind(r.name)).length} รายการ")
+
+# 23. รหัสสีของรุ่นจากหลังบ้าน (AT stock) ใช้ชื่อสีที่ตั้งในหลังบ้านก่อน — กันชื่อคล้ายรุ่นเดิมจับผิดรหัส
+#     (Avancier "สีขาวแพลทินัม (มุก) หลังคาดำ" ต้องเป็น PMB ไม่ใช่ PMW → สต็อกไม่ขึ้น 1/12)
+rep("const atColorCode = (name) => { const hit = AT_COLOR_CODE.find(([re]) => re.test(String(name || ''))); return hit ? hit[1] : (AT_DYN_NAMES[name] || ''); };",
+    "const atColorCode = (name) => { if (AT_DYN_NAMES[name]) return AT_DYN_NAMES[name]; const hit = AT_COLOR_CODE.find(([re]) => re.test(String(name || ''))); return hit ? hit[1] : ''; };")
+
+# 24. ชื่อรุ่นจากหลังบ้านเปลี่ยน (Avancier → AVANCIER 1/12) ใบที่ค้าง/บันทึกไว้ด้วยชื่อเดิมยังเปิดได้: เทียบชื่อแบบไม่สนตัวพิมพ์
+rep("        const normalizeUiModelName = (value) => LEGACY_UI_MODEL_ALIASES[value] || value;",
+    "        const normalizeUiModelName = (value) => { const v = LEGACY_UI_MODEL_ALIASES[value] || value; if (MODEL_MAPPING[v]) return v; const lc = String(v || '').trim().toLowerCase(); return UI_MODELS.find(m => m.toLowerCase() === lc) || v; };")
+rep("            const selectedModelKey = MODEL_MAPPING[uiModel];",
+    """            useEffect(() => {
+                if (MODEL_MAPPING[uiModel]) return;
+                const n = normalizeUiModelName(uiModel);
+                if (n !== uiModel && MODEL_MAPPING[n]) setUiModel(n);
+                else if (AT_DYN.keys.length && !String(uiModel || '').startsWith('AT:')) setUiModel(UI_MODELS[0]);
+            });
+            const selectedModelKey = MODEL_MAPPING[uiModel];""")
+
+# 25. เลือกไฟแนนซ์ได้ในทางเลือกดอกเบี้ยแคมเปญ (1/12) — ตารางแคมเปญเดิมทุกไฟแนนซ์ · ส่วนลดตามไฟแนนซ์ (Loyalty / FJ / YTO = HLTC)
+#     งวดเกิน 84 จากตารางแคมเปญ: 90 = BAY · 99 = KKP (Avancier SP156/26) · TTB เพิ่มในทางเลือกแคมเปญ
+rep("        const BANK_LABELS = BANK_OPTIONS.reduce((acc, item) => ({ ...acc, [item.value]: item.label }), {});",
+    """        const BANK_LABELS = BANK_OPTIONS.reduce((acc, item) => ({ ...acc, [item.value]: item.label }), {});
+        BANK_LABELS.TTB = 'TTB / ทีทีบี'; BANK_LABELS.KK = 'KKP / เกียรตินาคินภัทร';
+        const CAMP_BANK_OPTIONS = [...BANK_OPTIONS.map(b => b.value === 'SCB_STANDARD' ? { value: b.value, label: 'SCB / ไทยพาณิชย์' } : b.value === 'KK' ? { value: 'KK', label: 'KKP / เกียรตินาคินภัทร' } : b), { value: 'TTB', label: 'TTB / ทีทีบี' }];
+        const BANK_TO_FINANCE_OPTION = { HLTC: 'ฮอนด้า ลีสซิ่ง', KL: 'กสิกรไทย', SCB_STANDARD: 'ไทยพาณิชย์', KK: 'เกียรตินาคิน', BAY: 'กรุงศรี', TTB: 'ธนชาต' };
+        let AT_CAMP_BANK = 'HLTC';""")
+rep("""            if (hasCampaignInterestRate(mKey, campaignId)) return [...CALCULATOR_BASE_TERM_OPTIONS];""",
+    """            if (hasCampaignInterestRate(mKey, campaignId)) {
+                const base = [...CALCULATOR_BASE_TERM_OPTIONS];
+                const row = resolveRateTier(RATE_TABLE_MAP[mKey][campaignId], Number(downPct)).row;
+                if (row && selectedBank === 'BAY' && row[90] !== undefined) base.push(90);
+                if (row && selectedBank === 'KK' && row[99] !== undefined) base.push(99);
+                return base;
+            }""")
+rep("""                mKey, mode, selectedBank: selectedBank || 'HLTC', customerType: cType,
+                isBeg, isSpecialOcc, isHondaLoyalty, isHondaCareSupport
+            });""", """                mKey, mode, selectedBank: selectedBank || AT_CAMP_BANK || 'HLTC', customerType: cType,
+                isBeg, isSpecialOcc, isHondaLoyalty, isHondaCareSupport
+            });""")
+rep("""                if (!isCampaignFinanceSelectable(selectedModelKey, campaign?.id)) {
+                    setFinanceType('standard');
+                    setSelectedBank('HLTC');
+                } else if (!currentFinanceModes.includes(financeType)) {
+                    setFinanceType(currentFinanceModes.includes('standard') ? 'standard' : (currentFinanceModes[0] || 'standard'));
+                }
+                if (financeType !== 'standard') {
+                    setSelectedBank('HLTC');
+                }""", """                if (!isCampaignFinanceSelectable(selectedModelKey, campaign?.id)) {
+                    setFinanceType('standard');
+                    if (!CAMP_BANK_OPTIONS.some(b => b.value === selectedBank)) setSelectedBank('HLTC');
+                } else if (!currentFinanceModes.includes(financeType)) {
+                    setFinanceType(currentFinanceModes.includes('standard') ? 'standard' : (currentFinanceModes[0] || 'standard'));
+                }
+                if (financeType !== 'standard') {
+                    setSelectedBank('HLTC');
+                } else if (isCampaignFinanceSelectable(selectedModelKey, campaign?.id) && currentFinanceModes.includes('standard') && !BANK_OPTIONS.some(b => b.value === selectedBank)) {
+                    setSelectedBank('HLTC');
+                }""")
+rep("""            const bankLabelNow = financeType === 'cash' ? '-'
+                : (!hasPromoRateForCurrentCampaign && financeType === 'standard') ? (BANK_LABELS[selectedBank] || selectedBank)
+                : 'HLTC / Honda Leasing';""", """            AT_CAMP_BANK = selectedBank || 'HLTC';
+            const bankLabelNow = financeType === 'cash' ? '-'
+                : (financeType === 'standard') ? (BANK_LABELS[selectedBank] || selectedBank)
+                : 'HLTC / Honda Leasing';""")
+rep("""{!isStandardEligible && <p className="text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-lg px-2 py-1.5 font-bold">ทางเลือกนี้ใช้ดอกเบี้ยแคมเปญ (HLTC) ตามตาราง</p>}""",
+    """{!isStandardEligible && (
+                                                    <div className="flex flex-wrap items-center gap-2">
+                                                        <label htmlFor="q-bank-camp" className="text-[11px] font-bold text-gray-500">ไฟแนนซ์</label>
+                                                        <select id="q-bank-camp" value={selectedBank} onChange={(e) => setSelectedBank(e.target.value)} className="flex-1 sm:flex-none bg-blue-50 border border-blue-200 rounded-lg px-2 py-2 sm:py-1.5 text-xs font-bold text-blue-900">
+                                                            {CAMP_BANK_OPTIONS.map(bank => <option key={bank.value} value={bank.value}>{bank.label}</option>)}
+                                                        </select>
+                                                        <p className="w-full text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-lg px-2 py-1.5 font-bold">ทางเลือกนี้ใช้ดอกเบี้ยแคมเปญตามตาราง ทุกไฟแนนซ์ที่ร่วมแคมเปญ{availableFinanceTerms.some(t => t > 84) ? ` · ${BANK_LABELS[selectedBank] || selectedBank} ผ่อนได้ถึง ${Math.max(...availableFinanceTerms)} งวด` : ''}</p>
+                                                    </div>
+                                                )}""")
+rep("""bankLabel: financeType === 'standard' ? (BANK_LABELS[selectedBank] || selectedBank) : (financeType === 'dsp' ? 'Double Smile Plus' : 'อัตราแคมเปญ'),""",
+    """bankLabel: financeType === 'standard' ? (hasPromoRateForCurrentCampaign ? `อัตราแคมเปญ · ${BANK_LABELS[selectedBank] || selectedBank}` : (BANK_LABELS[selectedBank] || selectedBank)) : (financeType === 'dsp' ? 'Double Smile Plus' : 'อัตราแคมเปญ'),""")
+rep("""financeOption: FINANCE_OPTIONS[0],
+                customFinance: '',""", """financeOption: initialData.financeOption || FINANCE_OPTIONS[0],
+                customFinance: '',""")
+rep("""initialData={{ customerName: customerName || '', customerPhone: '', fnPct: String(fnDefaultPct) }}""",
+    """initialData={{ customerName: customerName || '', customerPhone: '', fnPct: String(fnDefaultPct), financeOption: financeType === 'standard' ? (BANK_TO_FINANCE_OPTION[selectedBank] || '') : '' }}""")

@@ -46,7 +46,7 @@ function dealRows(d, cash) {
   if (d.paint) r.push(['ค่าสี', money(d.paint)]);
   if (d.sales_camp && d.sales_camp_id !== d.campaign_id) r.push(['เซลล์เลือกแคมเปญ', d.sales_camp]);
   r.push([d.sales_camp && d.sales_camp_id !== d.campaign_id ? 'แคมเปญ Honda (แอดมินเลือก)' : 'แคมเปญ Honda', d.campaign || '–'], ['Margin รถ', money(d.margin_car)]);
-  if (!cash) r.push([`AT แคมเปญ${d.at_step ? ` (Step ช่อง ${d.at_step})` : ''}`, money(d.margin_at)]);
+  if (!cash || num(d.margin_at)) r.push([`AT แคมเปญ${d.at_step ? ` (Step ช่อง ${d.at_step})` : cash ? ' (on top ซื้อสด)' : ''}`, money(d.margin_at)]);
   r.push(['Honda แคมเปญ', money(d.margin_honda)]);
   if (d.privileges) r.push(['สิทธิพิเศษ Honda', d.privileges]);
   r.push(['สิทธิพิเศษ (Margin)', money(d.margin_priv)]);
