@@ -9,7 +9,7 @@
         const AT_TABLES = {
             camp: { tab: 'แคมเปญ Honda', head: 'เดือนแคมเปญ', cols: ['month', 'bookFrom', 'bookTo', 'deliverBy', 'code', 'group', 'model', 'gradeCond', 'no', 'name', 'rate', 'sup', 'freeIns', 'excl', 'ref', 'active'],
                 heads: ['เดือนแคมเปญ', 'จองตั้งแต่ (ปี-เดือน-วัน)', 'จองถึง', 'ออกใบกำกับ / รับรถภายใน', 'รหัสทางเลือก', 'กลุ่มรุ่น', 'รุ่น', 'เกรด / เงื่อนไข', 'ทางเลือกที่', 'ชื่อทางเลือก (ขึ้นในรายการให้เลือก)', 'ดอกเบี้ยเริ่มต้น', 'Honda แคมเปญ เข้า Margin (บาท)', 'ฟรีประกัน (ปี)', 'ห้ามใช้ร่วมกับ', 'อ้างอิง', 'ใช้งาน'] },
-            margin: { tab: 'Margin มาตรฐาน', head: 'เดือนแคมเปญ', cols: ['month', 'model', 'cash', 'fin', 'step1', 'step2', 'note', 'active'],
+            margin: { tab: 'Margin มาตรฐาน', head: 'เดือนแคมเปญ', cols: ['month', 'model', 'cash', 'fin', 'step1', 'step2', 'note', 'active', 'stepCash', 'colors'],
                 heads: ['เดือนแคมเปญ', 'รุ่น', 'Margin รถ ซื้อสด %', 'Margin รถ ไฟแนนซ์ %', 'AT แคมเปญ Step ช่อง 1 (บาท)', 'AT แคมเปญ Step ช่อง 2 (บาท)', 'หมายเหตุ', 'ใช้งาน'] },
             priv: { tab: 'สิทธิพิเศษ Honda', head: 'เดือนแคมเปญ', cols: ['month', 'code', 'privName', 'mkey', 'model', 'a1', 'a2', 'toMargin', 'cond', 'active'],
                 heads: ['เดือนแคมเปญ', 'รหัสสิทธิ์', 'ชื่อสิทธิ์', 'รหัสรุ่น', 'รุ่น', 'ยอด 1 คัน (บาท)', 'ยอด 2 คันขึ้นไป / สูงสุด (บาท)', 'เข้า Margin', 'เงื่อนไข', 'ใช้งาน'] },
@@ -141,7 +141,7 @@
         const cfgMarginMkey = (model) => {
             const m = cfgStr(model).toUpperCase();
             return /^CITY ?(HB|HATCH)/.test(m) ? 'cityHb' : m.startsWith('CITY') ? 'city' : m.startsWith('CIVIC') ? 'civic' : m.startsWith('HR-V') ? 'hrv'
-                : m.startsWith('ACCORD') ? 'accord' : m.startsWith('CR-V') ? 'crv' : m.startsWith('E:N2') ? 'en2' : m.startsWith('STEP') ? 'step' : '';
+                : m.startsWith('ACCORD') ? 'accord' : m.startsWith('CR-V') ? 'crv' : m.startsWith('E:N2') ? 'en2' : m.startsWith('STEP') ? 'step' : m.startsWith('AVANCIER') ? 'avancier' : '';
         };
         const cfgRateTable = (rateRows, code) => {
             const t = {};
@@ -181,7 +181,7 @@
         // แถวของเว็บ AT stock → แถวแบบชีต (ลำดับคอลัมน์เดียวกับแท็บในชีต ที่ใบเสนอราคาอ่านอยู่แล้ว)
         const atStockToSheet = {
             camp: (x) => [x.month, x.book_from || '', x.book_to || '', x.deliver_by || '', x.id, x.key, x.group || '', x.grade || '', x.no ?? '', x.name || '', x.rate || '', x.sup || 0, x.ins ?? '', x.excl || '', x.ref || '', x.active === false ? 'N' : 'Y'],
-            margin: (x) => [x.month, x.model || x.mkey || '', atPctTxt(x.cash), atPctTxt(x.fin), x.step1 || 0, x.step2 || 0, x.note || '', x.active === false ? 'N' : 'Y'],
+            margin: (x) => [x.month, x.model || x.mkey || '', x.cashAmt ? String(x.cashAmt) : atPctTxt(x.cash), x.finAmt ? String(x.finAmt) : atPctTxt(x.fin), x.step1 || 0, x.step2 || 0, x.note || '', x.active === false ? 'N' : 'Y', x.stepCash || 0, x.colors || ''],
             priv: (x) => [x.month, x.priv, x.name || '', x.mkey || '', x.model || '', x.a1 || 0, x.a2 || 0, x.into || '', x.cond || '', x.active === false ? 'FALSE' : 'TRUE']
         };
         // ราคารถ: รุ่น/เกรดในใบเสนอราคา → ใบราคา Honda ในเว็บ AT stock [รุ่น, เกรด, ปีรุ่น, ชุดราคา (cur = ราคาปัจจุบัน, old = ราคาเดิม/ราคาช่วงแนะนำ)]
@@ -331,11 +331,21 @@
             Object.keys(AT_MARGIN_STD).forEach(k => delete AT_MARGIN_STD[k]);
             Object.assign(AT_MARGIN_STD, JSON.parse(JSON.stringify(AT_MARGIN_STD_BASE)));
             const seen = {};
-            mRows.filter(r => r.month === mMonth).forEach(r => {
+            // ช่องสด / ไฟแนนซ์: % ของราคา หรือบาทคงที่ (ไม่มี % และ ≥ 100) · stepCash = on top ซื้อสด (Step ช่อง 1) · colors = แถวเฉพาะสี (Avancier RS2 1/12)
+            const mAmt = (v) => !/%/.test(cfgStr(v)) && cfgNum(v) >= 100 ? cfgNum(v) : 0;
+            const mOf = (r) => ({ cash: mAmt(r.cash) ? 0 : cfgPct(r.cash), fin: mAmt(r.fin) ? 0 : cfgPct(r.fin), cashAmt: mAmt(r.cash), finAmt: mAmt(r.fin), step1: cfgNum(r.step1), step2: cfgNum(r.step2), stepCash: cfgNum(r.stepCash) });
+            const mIn = mRows.filter(r => r.month === mMonth);
+            mIn.filter(r => !cfgStr(r.colors)).forEach(r => {
                 const k = cfgMarginMkey(r.model);
                 if (!k || seen[k]) return;
                 seen[k] = 1;
-                AT_MARGIN_STD[k] = { cash: cfgPct(r.cash), fin: cfgPct(r.fin), step1: cfgNum(r.step1), step2: cfgNum(r.step2) };
+                AT_MARGIN_STD[k] = mOf(r);
+            });
+            mIn.filter(r => cfgStr(r.colors)).forEach(r => {
+                const k = cfgMarginMkey(r.model); if (!k) return;
+                const base = AT_MARGIN_STD[k] = AT_MARGIN_STD[k] || { cash: 0.03, fin: 0.03, step1: 0, step2: 0 };
+                base.byColor = base.byColor || {};
+                cfgStr(r.colors).toUpperCase().split(/[,/ ]+/).filter(Boolean).forEach(c => { if (!base.byColor[c]) base.byColor[c] = mOf(r); });
             });
             AT_ACTIVE.marginMonth = mMonth;
             // สิทธิพิเศษ Honda
