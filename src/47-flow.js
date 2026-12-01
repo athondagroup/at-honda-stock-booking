@@ -41,7 +41,11 @@ function fixOk(a) {
 }
 function fixOn(a) { return !!(a && S.modal && S.modal.fix === a.id) && fixOk(a); }
 // the PO can be changed after delivery too, with the reason written down (11/11); the admin fix mode needs no reason
-function poRO(a) { return poLocked(a) && isSales() && !fixOn(a); }   // after delivery: admin and above only (11/11)
+function poRO(a) { return isSales() && !fixOn(a) && (poLocked(a) || poSalesUsed(a)); }   // after delivery: admin and above only (11/11)
+// 1/12: the seller changes the accessories / gift list once after saving it, and only before the payment is confirmed; then the admin and up
+function poPaid(a) { return !!(a.flow && a.flow.done && a.flow.done.down); }
+function poSalesUsed(a) { const po = a.rec.flow && a.rec.flow.po; return poPaid(a) || !!(po && po.at && num(po.sales_edits) >= 1); }
+function poSalesNote(a) { const po = a.rec.flow && a.rec.flow.po; if (!isSales() || !po || !po.at || poLocked(a)) return ''; return `<div class="text-xs text-muted mt-1">${poPaid(a) ? 'ยืนยันชำระเงินแล้ว · แก้รายการของแถมได้เฉพาะแอดมินขึ้นไป' : num(po.sales_edits) >= 1 ? 'แก้รายการของแถมไปแล้ว 1 ครั้ง · ต้องแก้อีกแจ้งแอดมินสาขาขึ้นไป' : 'แก้รายการของแถมได้อีก 1 ครั้ง ก่อนยืนยันชำระเงิน'}</div>`; }
 function poWhyNeed(a) { return poLocked(a) && !fixOn(a); }
 // the branch manager can allocate a car at any step, without the deposit receipt or the finance approval (13/10)
 function mgrAssign(a) { return !!(a && perms().write && !a.cancelled && !a.done && !a.flow.done.assign && !a.flow.history && canApproveBr(a.br)); }
@@ -185,7 +189,7 @@ function flowPanel(m, a, D) {
   const poBody = () => {
     const locked = poRO(a);
     if (fl.done.po) return `<div class="text-sm text-muted">สั่งแต่ง ${(f.po.items || []).length} รายการ ${fmtD(f.po.date)} · ${who(f.po)}${(f.po.hist || []).length ? ` · แก้ไขแล้ว ${f.po.hist.length} ครั้ง` : ''}</div>
-      <div class="flex flex-wrap gap-2 mt-1"><button class="btn btn-ghost btn-sm" data-act="po-open" data-id="${esc(a.id)}">${locked || !stepAllowed(a, 'po') ? 'ดูใบแต่งรถ' : 'แก้ใบแต่งรถ'}</button><button class="btn btn-ghost btn-sm" data-act="po-print" data-id="${esc(a.id)}">พิมพ์ใบแต่งรถ</button>${discBtn(a, 'po')}</div>${poWhyNeed(a) && stepAllowed(a, 'po') ? `<div class="text-xs text-muted mt-1">${locked ? 'ส่งมอบแล้ว แอดมินขึ้นไปแก้ใบแต่งรถได้ (ต้องใส่เหตุผล)' : 'ส่งมอบแล้ว แก้ใบแต่งรถได้ ต้องใส่เหตุผล'}</div>` : ''}${discBox(a, m, D, 'po')}`;
+      <div class="flex flex-wrap gap-2 mt-1"><button class="btn btn-ghost btn-sm" data-act="po-open" data-id="${esc(a.id)}">${locked || !stepAllowed(a, 'po') ? 'ดูใบแต่งรถ' : 'แก้ใบแต่งรถ'}</button><button class="btn btn-ghost btn-sm" data-act="po-print" data-id="${esc(a.id)}">พิมพ์ใบแต่งรถ</button>${discBtn(a, 'po')}</div>${poSalesNote(a)}${poWhyNeed(a) && stepAllowed(a, 'po') ? `<div class="text-xs text-muted mt-1">${locked ? 'ส่งมอบแล้ว แอดมินขึ้นไปแก้ใบแต่งรถได้ (ต้องใส่เหตุผล)' : 'ส่งมอบแล้ว แก้ใบแต่งรถได้ ต้องใส่เหตุผล'}</div>` : ''}${discBox(a, m, D, 'po')}`;
     if (fl.poSkip) return `<div class="text-sm" style="color:var(--warn)">ข้ามใบสั่งแต่งรถ ไว้ก่อน · ${who(f.po_skip)} ${fmtDT(f.po_skip.at)} · ยังไม่ได้ทำใบสั่งแต่งรถ</div>
       ${stepAllowed(a, 'po') && !locked ? `<div class="mt-1"><button class="btn btn-dark btn-sm" data-act="po-open" data-id="${esc(a.id)}">ทำใบสั่งแต่งรถ</button></div>` : ''}`;
     // delivered already (e.g. from the IDS DL file): admin and above can still make the order or skip it (11/11)

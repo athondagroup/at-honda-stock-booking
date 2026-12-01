@@ -89,13 +89,13 @@ function dealBoxIn(a, m, D) {
       <button class="btn btn-dark btn-sm mt-2" data-act="deal-open" data-mode="first" data-id="${esc(a.id)}">ใส่เงื่อนไขการขาย</button></div>` : `<div class="mt-2 p-3 rounded-lg border border-line">${title}<div class="text-sm text-muted mt-1">ยังไม่มีเงื่อนไขการขายในใบจองนี้ · ${!perms().write ? 'บัญชีนี้ดูอย่างเดียว เพิ่มไม่ได้' : a.cancelled ? 'ใบจองถูกยกเลิกแล้ว' : `เพิ่มได้โดยแอดมินสาขา ${esc(a.br || '')} หรือผู้จัดการ/ผู้บริหาร`}</div></div>`;
   const hist = d.hist || [], req = d.req;
   return `<div class="mt-2 p-3 rounded-lg border border-line">${title}
-    <table class="tbl text-sm mt-1"><tbody>${dealRows(d, cash).map(([k, v]) => `<tr><td class="text-muted nowrap">${k}</td><td class="${k === 'แคมเปญ Honda' ? '' : 'num'}">${esc(v)}</td></tr>`).join('')}</tbody></table>
+    <table class="tbl text-sm mt-1"><tbody>${dealRows(d, cash).filter(([k]) => !DEAL_CAMP_ROWS.test(k)).map(([k, v]) => `<tr><td class="text-muted nowrap">${k}</td><td class="num">${esc(v)}</td></tr>`).join('')}</tbody></table>
+    ${dealCampTwo(a, d, D)}
     <div class="text-xs text-muted mt-1">ใส่โดย ${who(d.first || d)} ${fmtDT((d.first || d).at)}${d.src ? ` (${esc(d.src)})` : ''}${hist.length ? ` · แก้ไขล่าสุด ${who(d)} ${fmtDT(d.at)} (แก้ไข ${hist.length} ครั้ง)` : ''}${st.usedReq ? ' · เซลล์ใช้สิทธิ์ขอแก้ไขแล้ว' : ''}</div>
     ${!d.campaign_id ? `<div class="mt-2 p-2 rounded-lg text-sm" style="background:var(--warn-soft)">ยังไม่ได้เลือกแคมเปญและ Margin (ใส่ไว้ก่อนมีช่องนี้)${st.admin ? ' · กด "แก้ไขเงื่อนไข" เพื่อใส่ให้ครบ' : ' · แจ้งแอดมินสาขาหรือผู้จัดการให้ใส่ หรือกดขอแก้ไข'}</div>` : ''}
     ${req && req.at ? `<div class="mt-2 p-2 rounded-lg text-sm" style="background:var(--warn-soft)"><b>เซลล์ขอแก้ไข รออนุมัติ</b> · ${who(req)} ${fmtDT(req.at)}${req.why ? ` · เหตุผล: ${esc(req.why)}` : ''}
       <div class="mt-1">${dealDiff(d, req.vals).join(' · ') || 'ไม่มีตัวเลขเปลี่ยน'}</div>
       ${st.admin ? `<div class="flex gap-2 mt-2"><button class="btn btn-red btn-sm" data-act="deal-approve" data-id="${esc(a.id)}">อนุมัติ</button><button class="btn btn-ghost btn-sm" data-act="deal-reject" data-id="${esc(a.id)}">ไม่อนุมัติ</button></div>` : '<div class="text-xs mt-1">รอแอดมินสาขาหรือผู้จัดการอนุมัติ</div>'}</div>` : ''}
-    ${dealComNote(a, D)}
     <div class="flex flex-wrap gap-2 mt-2">${dealComBtn(a)}${st.mayAdmin ? `<button class="btn btn-ghost btn-sm" data-act="deal-open" data-mode="admin" data-id="${esc(a.id)}">แก้ไขเงื่อนไข</button>` : ''}
       ${st.mayReq ? `<button class="btn btn-ghost btn-sm" data-act="deal-open" data-mode="req" data-id="${esc(a.id)}">ขอแก้ไขเงื่อนไข (เหลือ 1 ครั้ง · แอดมินอนุมัติ)</button>` : ''}</div>
     ${st.mineEdit ? '<div class="text-xs text-muted mt-1">แก้ได้จนกว่าจะส่งเบิกค่าคอม</div>' : !st.admin && canEditBooking(a) && a.rec.claim && a.rec.claim.status === 'back' ? '<div class="text-xs text-muted mt-1">ผจก. ส่งกลับ · แก้ได้เฉพาะแคมเปญที่เบิกค่าคอม ฝั่งบัญชีแจ้งแอดมิน</div>' : !st.admin && st.clLock && canEditBooking(a) ? '<div class="text-xs text-muted mt-1">ส่งเบิกค่าคอมแล้ว แก้ไม่ได้ · ต้องแก้แจ้งแอดมินสาขาหรือผู้จัดการ</div>' : ''}
@@ -269,3 +269,19 @@ Object.assign(ACTIONS, {
     if (await saveFlow(a, { deal: { ...d, com, com_hist: [...(d.com_hist || []), d.com || { ...dealComPick(d), at: null }].slice(-20) } }, 'บันทึกแคมเปญที่เบิกค่าคอมแล้ว')) { S.modal = null; render(); }
   }
 });
+
+// 1/12: the campaign part in two columns: the commission (what the seller picked) and the company's (the real accounting data);
+// everything else (price, discount, down, finance, rate, car margin, AT Step) is one set for both
+const DEAL_CAMP_ROWS = /^(เซลล์เลือกแคมเปญ|แคมเปญ Honda|Honda แคมเปญ|สิทธิพิเศษ Honda|สิทธิพิเศษ \(Margin\)|รวม Margin)/;
+function dealCampTwo(a, d, D) {
+  const c = dealCom(a, D) || {}, diff = num(c.margin) - num(d.margin);
+  const row = (k, l, r, n) => `<tr class="border-t border-line align-top"><td class="py-1 pr-2 text-muted nowrap">${k}</td><td class="py-1 pr-2 ${n ? 'num' : ''}">${l}</td><td class="py-1 ${n ? 'num' : ''}">${r}</td></tr>`;
+  const t = v => esc(v || '–');
+  return `<div class="mt-2 overflow-x-auto"><table class="w-full text-sm"><tbody><tr class="text-xs text-muted"><td class="py-1"></td><td class="py-1 font-semibold" style="color:var(--ink)">ค่าคอม (เซลล์เลือก)</td><td class="py-1 font-semibold" style="color:var(--ink)">บัญชี (บริษัทเลือก)</td></tr>
+    ${row('แคมเปญ Honda', t(c.campaign), t(d.campaign))}
+    ${row('สิทธิพิเศษ Honda', t(c.privileges), t(d.privileges))}
+    ${row('Honda แคมเปญ', money(c.margin_honda), money(d.margin_honda), true)}
+    ${row('สิทธิพิเศษ (Margin)', money(c.margin_priv), money(d.margin_priv), true)}
+    ${row('<b>รวม Margin</b>', `<b>${money(c.margin)}</b>`, `<b>${money(d.margin)}</b>`, true)}</tbody></table>
+    <div class="text-xs ${c.same ? 'text-muted' : ''}" ${c.same ? '' : 'style="color:var(--warn)"'}>${c.same ? 'ค่าคอมและบัญชีใช้แคมเปญเดียวกัน' : `ค่าคอมต่างจากบัญชี ${diff > 0 ? '+' : ''}${money(diff)} · ${esc((c.pick || {}).from || '')} · ผจก. ตรวจก่อนยืนยันเบิก`} · ส่วนอื่น (ราคา ส่วนลด ดาวน์ ไฟแนนซ์ ดอกเบี้ย Margin รถ AT Step) ใช้ชุดเดียวกัน${c.bad ? `<div style="color:var(--bad)">${esc(c.bad)}</div>` : ''}</div></div>`;
+}
