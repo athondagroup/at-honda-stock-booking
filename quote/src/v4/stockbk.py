@@ -532,3 +532,62 @@ rep("""                                                {financeType !== 'cash' &
                                                 )}
                                                 {financeType !== 'cash' && (
                                                     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">""")
+
+# 22. Margin มาตรฐานแบบบาทคงที่ + on top ซื้อสด + แถวเฉพาะสี (Avancier 1/12: สด 15,000 + on top 5,000 · ไฟแนนซ์ 30,000 + Step ช่อง 1 10,000 · RS2 on top 2,000 / 5,000)
+#     รุ่นจากหลังบ้าน AT stock ใช้กลุ่มแคมเปญเป็นกุญแจ Margin / สิทธิพิเศษ (AT_MKEY)
+rep("                if (meta.camp) AT_DYN.camp[mk] = meta.camp;",
+    "                if (meta.camp) { AT_DYN.camp[mk] = meta.camp; AT_MKEY[mk] = meta.camp; }")
+rep("AT_DYN.keys.forEach(mk => { delete GRADES_DATA[mk];", "AT_DYN.keys.forEach(mk => { delete AT_MKEY[mk]; delete GRADES_DATA[mk];")
+rep("""            const atMarginStd = AT_MARGIN_STD[atMkey] || { cash: 0.03, fin: 0.03, step1: 0, step2: 0 };
+            const atMarginPct = financeType === 'cash' ? atMarginStd.cash : atMarginStd.fin;
+            const marginCar3Pct = useMemo(() => Math.round(carPrice * atMarginPct), [carPrice, atMarginPct]);
+            const atStepAmount = financeType === 'cash' ? 0 : (atStep === 'step1' ? atMarginStd.step1 : atStep === 'step2' ? atMarginStd.step2 : 0);""",
+"""            const atMarginStd0 = AT_MARGIN_STD[atMkey] || { cash: 0.03, fin: 0.03, step1: 0, step2: 0 };
+            const atMarginStd = (atMarginStd0.byColor && atMarginStd0.byColor[String(atColorCode(color?.name) || '').toUpperCase()]) || atMarginStd0;
+            const atMarginPct = financeType === 'cash' ? atMarginStd.cash : atMarginStd.fin;
+            const atMarginAmt = (financeType === 'cash' ? atMarginStd.cashAmt : atMarginStd.finAmt) || 0;
+            const atMarginLbl = atMarginAmt ? `Margin รถ (${financeType === 'cash' ? 'ซื้อสด' : 'ไฟแนนซ์'} บาทคงที่)` : `Margin รถ ${Math.round(atMarginPct * 1000) / 10}%`;
+            const marginCar3Pct = useMemo(() => atMarginAmt || Math.round(carPrice * atMarginPct), [carPrice, atMarginPct, atMarginAmt]);
+            const atStepAmount = financeType === 'cash' ? (atMarginStd.stepCash || 0) : (atStep === 'step1' ? atMarginStd.step1 : atStep === 'step2' ? atMarginStd.step2 : 0);""")
+rep("<span className=\"text-slate-500\">Margin รถ ({Math.round(atMarginPct * 1000) / 10}% {financeType === 'cash' ? 'ซื้อสด' : 'ไฟแนนซ์'})</span>",
+    "<span className=\"text-slate-500\">{atMarginAmt ? atMarginLbl : `Margin รถ (${Math.round(atMarginPct * 1000) / 10}% ${financeType === 'cash' ? 'ซื้อสด' : 'ไฟแนนซ์'})`}</span>")
+rep("{financeType === 'cash' && <p className=\"text-[10px] text-slate-400 -mt-1 text-right\">AT แคมเปญใช้กับไฟแนนซ์เท่านั้น</p>}",
+    "{financeType === 'cash' && <p className=\"text-[10px] text-slate-400 -mt-1 text-right\">{atMarginStd.stepCash ? `ซื้อสด: on top ${formatCurrency(atMarginStd.stepCash)} (Step ช่อง 1) อัตโนมัติ` : 'AT แคมเปญใช้กับไฟแนนซ์เท่านั้น'}</p>}")
+rep("<KV k={`Margin รถ ${Math.round(atMarginPct * 1000) / 10}%`} v={dash(marginCar3Pct)} />", "<KV k={atMarginLbl} v={dash(marginCar3Pct)} />")
+
+# 22b. ของแถมเริ่มต้นตามรุ่น (1/12): Avancier = Honda Exclusive Care 7 ปี (SP156/26) + บริการผู้ช่วยส่วนตัว · เปลี่ยนรุ่นไป/กลับ สลับชุดมาตรฐานให้ รายการที่เพิ่มเองคงไว้
+rep("        const atStdGifts = () => AT_GIFT_QUICK.filter(g => g.std);",
+    """        const atStdGifts = () => AT_GIFT_QUICK.filter(g => g.std);
+        const AT_STD_BY_MODEL = {
+            avancier: [
+                { l: 'ฟรีประกันภัย 1 ปี แจ้งประกันผ่าน HAIB (เฉพาะบุคคลธรรมดา)', c: 0 },
+                { l: 'ฟรีเช็กระยะค่าแรงและค่าอะไหล่ 7 ปี หรือ 140,000 กม.', c: 0 },
+                { l: 'ฟรีฮอนด้า อัลติเมท แคร์ (พรีเมียม) รับประกันและช่วยเหลือฉุกเฉิน 24 ชม. รวม 7 ปี หรือ 180,000 กม.', c: 0 },
+                { l: 'รับประกันแบตเตอรี่ไฮบริด 10 ปี', c: 0 },
+                { l: 'บริการผู้ช่วยส่วนตัว (Concierge Service) 2 ปี', c: 0 }
+            ]
+        };
+        const atStdFor = (mk) => AT_STD_BY_MODEL[AT_MKEY[mk] || ''] || null;""")
+rep("""            useEffect(() => {
+                const fuelName = AT_PROMO.fuel""", """            const stdPrevModel = useRef(null);
+            useEffect(() => {
+                const prev = stdPrevModel.current; stdPrevModel.current = selectedModelKey;
+                const list = atStdFor(selectedModelKey);
+                if (!list && !(prev && atStdFor(prev))) return;
+                const all = new Set([...atStdGifts().map(g => g.l), ...Object.values(AT_STD_BY_MODEL).flat().map(g => g.l)]);
+                const want = list || atStdGifts();
+                const cur = giftRows.filter(r => all.has(String(r.name || '').trim())).map(r => String(r.name).trim());
+                if (cur.length === want.length && want.every(g => cur.includes(g.l))) return;
+                const kept = giftRows.filter(r => !all.has(String(r.name || '').trim()));
+                setGiftList([...want.map(g => ({ name: g.l, cost: g.c !== undefined ? String(g.c) : ((findFocCost(g.l, selectedModelKey) || {}).cost ?? '') })), ...kept]);
+            }, [selectedModelKey]);
+            useEffect(() => {
+                const fuelName = AT_PROMO.fuel""")
+# ของแถมมาตรฐานของรุ่น (Avancier) นับเป็นรายการมาตรฐาน: ไม่ขึ้น "ไม่มีใน FOC" · ประกัน/ค่าจดที่คิดในใบเสนอราคาไม่นับว่ายังไม่มีทุน
+rep("        const atStdFor = (mk) => AT_STD_BY_MODEL[AT_MKEY[mk] || ''] || null;",
+    "        const atStdFor = (mk) => AT_STD_BY_MODEL[AT_MKEY[mk] || ''] || null;\n        const atIsStd = (name) => { const n = String(name || '').trim(); return atStdGifts().some(t => t.l === n) || Object.values(AT_STD_BY_MODEL).some(l => l.some(t => t.l === n)); };")
+rep("!atStdGifts().some(t => t.l === x.g)", "!atIsStd(x.g)")
+rep("!atStdGifts().some(t => t.l === r.name.trim())", "!atIsStd(r.name)")
+rep("const std = atStdGifts().some(t => t.l === x.g);", "const std = atIsStd(x.g);")
+rep("{giftRows.some(r => !String(r.cost || '').trim()) && <p className=\"text-[10px] text-amber-700\">ยังไม่มีทุน {giftRows.filter(r => !String(r.cost || '').trim()).length} รายการ",
+    "{giftRows.some(r => !String(r.cost || '').trim() && !giftAutoKind(r.name)) && <p className=\"text-[10px] text-amber-700\">ยังไม่มีทุน {giftRows.filter(r => !String(r.cost || '').trim() && !giftAutoKind(r.name)).length} รายการ")
