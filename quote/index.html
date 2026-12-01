@@ -896,6 +896,9 @@
     margin-block-start: calc(calc(var(--spacing) * 6) * var(--tw-space-y-reverse));
     margin-block-end: calc(calc(var(--spacing) * 6) * calc(1 - var(--tw-space-y-reverse)));
   }
+  .gap-x-2 {
+    column-gap: calc(var(--spacing) * 2);
+  }
   .gap-x-3 {
     column-gap: calc(var(--spacing) * 3);
   }
@@ -1141,6 +1144,10 @@
   .bg-amber-50 {
     background-color: var(--color-amber-50);
   }
+  .bg-amber-50\/60 {
+    background-color: rgba(255, 251, 235, 0.6);
+    
+  }
   .bg-amber-100 {
     background-color: var(--color-amber-100);
   }
@@ -1300,6 +1307,10 @@
   }
   .bg-white\/20 {
     background-color: rgba(255, 255, 255, 0.2);
+    
+  }
+  .bg-white\/60 {
+    background-color: rgba(255, 255, 255, 0.6);
     
   }
   .bg-white\/95 {
@@ -4132,7 +4143,19 @@ const getCustomerTypeLabel = (type = "general") => COMPARE_CUSTOMER_OPTIONS.find
 const isCompareFinanceSelectable = (mKey, campaignId) => isCampaignFinanceSelectable(mKey, campaignId);
 const canUseHltcFirstJobberYoureTheOne = (mKey) => isCitySeriesModelKey(mKey);
 const canUseHltcSpecialOccupation = (mKey) => mKey !== "eN2";
+const AT_PROMO = { month: "", rate: null, fuel: null };
+const AT_PROMO_SEL = { cur: "" };
+const AT_PROMO_CODES = ["rate_off", "fuel"];
+const promoMk = (mKey) => typeof AT_MKEY !== "undefined" && AT_MKEY[mKey] || "";
+const promoRateOk = (mKey, mode) => !!(AT_PROMO.rate && AT_PROMO.rate.mk.has(promoMk(mKey)) && (mode === "campaign" || mode === "standard"));
+const promoFuelOk = (mKey) => !!(AT_PROMO.fuel && AT_PROMO.fuel.mk.has(promoMk(mKey)));
 const getInterestDiscountEligibility = (mKey, mode = "campaign", selectedBank = "HLTC") => {
+  const base = getInterestDiscountEligibilityBase(mKey, mode, selectedBank);
+  if (AT_PROMO_SEL.cur !== "rate" || !promoRateOk(mKey, mode))
+    return base;
+  return { ...base, customerType: false, specialOcc: false, hondaCareSupport: false, beginning: false, hondaLoyalty: !!base.hondaLoyalty && (selectedBank || "HLTC") === "HLTC", promoRate: true };
+};
+const getInterestDiscountEligibilityBase = (mKey, mode = "campaign", selectedBank = "HLTC") => {
   const normalizedMode = mode || "campaign";
   if (normalizedMode === "cash") {
     return { customerType: false, specialOcc: false, hondaLoyalty: false, hondaCareSupport: false, beginning: false };
@@ -4224,6 +4247,8 @@ const resolveInterestDiscounts = ({
     items.push({ key: "honda_loyalty", amount: 0.15, label: "Honda Loyalty (-0.15%)" });
   if (normalized.isHondaCareSupport)
     items.push({ key: "honda_care", amount: 0.1, label: "ฮอนด้าเคียงข้างคุณ (-0.10%)" });
+  if (normalized.eligibility.promoRate)
+    items.push({ key: "promo_rate", amount: AT_PROMO.rate.pct, label: `${AT_PROMO.rate.short} (-${AT_PROMO.rate.pct.toFixed(2)}%)` });
   const total = items.reduce((sum, item) => sum + Number(item.amount || 0), 0);
   return { ...normalized, items, total: Number(total.toFixed(4)) };
 };
@@ -4399,7 +4424,7 @@ const giftPieces = (name, modelKey) => {
 };
 const giftIsHonda = (name, modelKey) => {
   const h = findFocCost(name, modelKey);
-  return !!(h && /honda/i.test(h.vendor || "")) && !/ฮอนด้า|honda/i.test(String(name || "").replace(/^ชุด.*?:/, ""));
+  return !!(h && /honda/i.test(h.vendor || "") && !/แคมเปญ/.test(h.cat || "")) && !/ฮอนด้า|honda/i.test(String(name || "").replace(/^ชุด.*?:/, ""));
 };
 const giftHondaTag = (name, modelKey) => giftIsHonda(name, modelKey) ? " (ฮอนด้า)" : "";
 const giftShowList = (list, modelKey) => (list || []).flatMap((g) => {
@@ -5237,9 +5262,25 @@ const cfgApply = (cfg) => {
   });
   AT_ACTIVE.marginMonth = mMonth;
   const pRows = cfg.priv.filter((r) => cfgOn(r.active));
-  const pMonth = cfgPickMonth(cfgMonthsOf(pRows), want);
+  const pMonth = cfgPickMonth(cfgMonthsOf(pRows.filter((r) => !AT_PROMO_CODES.includes(r.code))), want);
   AT_ACTIVE.months.priv = pMonth;
-  AT_ACTIVE.privRows = pRows.filter((r) => r.month === pMonth);
+  {
+    const pr = pRows.filter((r) => r.month === want), pick = (code) => {
+      const rs = pr.filter((r) => r.code === code);
+      if (!rs.length)
+        return null;
+      const n = cfgStr(rs[0].privName);
+      return { mk: new Set(rs.map((r) => r.mkey)), a1: cfgNum(rs[0].a1), name: n, short: (n.match(/^([^:·(]+)/) || [n])[0].trim(), cond: cfgStr(rs[0].cond) };
+    };
+    AT_PROMO.month = want;
+    AT_PROMO.rate = pick("rate_off");
+    AT_PROMO.fuel = pick("fuel");
+    if (AT_PROMO.rate)
+      AT_PROMO.rate.pct = AT_PROMO.rate.a1 > 1 ? AT_PROMO.rate.a1 / 100 : AT_PROMO.rate.a1;
+    if (AT_PROMO.rate && !(AT_PROMO.rate.pct > 0))
+      AT_PROMO.rate = null;
+  }
+  AT_ACTIVE.privRows = pRows.filter((r) => r.month === pMonth && !AT_PROMO_CODES.includes(r.code));
   AT_ACTIVE.privMonth = pMonth;
   AT_PRIV.gtg = {};
   AT_PRIV.ln = {};
@@ -11445,7 +11486,11 @@ const resolveManualRateForTerm = (manualRates, term) => {
   }
   return null;
 };
-const calculateInstallmentForTerm = (inputs, term, manualRates) => calculateInstallmentDetail(inputs.uiModel, inputs.totalPrice, inputs.priceAdjustment, inputs.downPct, term, inputs.campaignId, inputs.campaignName, inputs.campaignType, inputs.customerType, inputs.paymentType, inputs.isSpecialOcc, inputs.isHondaLoyalty, inputs.isHondaCareSupport, resolveManualRateForTerm(manualRates, term), inputs.extensionInterest, inputs.financeType, inputs.selectedBank, inputs.gradeName);
+const calculateInstallmentForTerm = (inputs, term, manualRates) => {
+  AT_PROMO_SEL.cur = inputs.promo || "";
+  return calculateInstallmentForTermIn(inputs, term, manualRates);
+};
+const calculateInstallmentForTermIn = (inputs, term, manualRates) => calculateInstallmentDetail(inputs.uiModel, inputs.totalPrice, inputs.priceAdjustment, inputs.downPct, term, inputs.campaignId, inputs.campaignName, inputs.campaignType, inputs.customerType, inputs.paymentType, inputs.isSpecialOcc, inputs.isHondaLoyalty, inputs.isHondaCareSupport, resolveManualRateForTerm(manualRates, term), inputs.extensionInterest, inputs.financeType, inputs.selectedBank, inputs.gradeName);
 const calculateInstallmentMap = (terms, inputs, manualRates) => {
   const results = {};
   (terms || []).forEach((term) => {
@@ -11466,6 +11511,8 @@ const App = () => {
   const [isSpecialOcc, setIsSpecialOcc] = useState(false);
   const [isHondaLoyalty, setIsHondaLoyalty] = useState(false);
   const [isHondaCareSupport, setIsHondaCareSupport] = useState(false);
+  const [promoPick, setPromoPick] = useState("");
+  const promoAutoGift = useRef("");
   const [highlightTerm, setHighlightTerm] = useState(null);
   const [consultantName, setConsultantName] = useState("");
   const [consultantPhone, setConsultantPhone] = useState("");
@@ -11528,6 +11575,9 @@ const App = () => {
   const isUsingStandardRate = isStandardEligible && financeType === "standard";
   const hasPromoRateForCurrentCampaign = hasCampaignInterestRate(selectedModelKey, campaign?.id);
   const activeInterestMode = hasPromoRateForCurrentCampaign ? "campaign" : financeType;
+  const promoAvail = { rate: financeType !== "cash" && promoRateOk(selectedModelKey, activeInterestMode), fuel: promoFuelOk(selectedModelKey) };
+  const promoEff = promoPick === "rate" && promoAvail.rate ? "rate" : promoPick === "fuel" && promoAvail.fuel ? "fuel" : "";
+  AT_PROMO_SEL.cur = promoEff;
   const currentInterestDiscountEligibility = getInterestDiscountEligibility(selectedModelKey, activeInterestMode, selectedBank);
   useEffect(() => {
     if (financeType === "dsp") {
@@ -12080,8 +12130,10 @@ const App = () => {
     extensionInterest,
     financeType,
     selectedBank,
-    gradeName: grade?.name || ""
+    gradeName: grade?.name || "",
+    promo: promoEff
   }), [
+    promoEff,
     uiModel,
     totalPrice,
     priceAdjustment,
@@ -13126,6 +13178,18 @@ const App = () => {
     setGifts(names);
     setGiftValues(costs);
   };
+  useEffect(() => {
+    const fuelName = AT_PROMO.fuel ? `บัตรเติมน้ำมัน ${formatCurrency(AT_PROMO.fuel.a1)} บาท` : "";
+    const has = giftRows.some((r) => /^บัตรเติมน้ำมัน/.test(String(r.name || "").trim()));
+    if (promoEff === "fuel" && fuelName && !has) {
+      promoAutoGift.current = fuelName;
+      setGiftList([...giftRows, { name: fuelName, cost: 0 }]);
+    } else if (promoEff !== "fuel" && promoAutoGift.current && has) {
+      const n = promoAutoGift.current;
+      promoAutoGift.current = "";
+      setGiftList(giftRows.filter((r) => String(r.name || "").trim() !== n));
+    }
+  }, [promoEff]);
   const addGift = (name, cost = "") => {
     const nm = String(name || "").trim();
     if (!nm)
@@ -13984,7 +14048,27 @@ const App = () => {
     className: "rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-2 text-[11px] font-bold text-amber-800"
   }, /* @__PURE__ */ React.createElement("i", {
     className: "fa-solid fa-triangle-exclamation mr-1.5"
-  }), STANDARD_RATE_OVER_TABLE_WARNING), financeType !== "cash" && /* @__PURE__ */ React.createElement("div", {
+  }), STANDARD_RATE_OVER_TABLE_WARNING), (AT_PROMO.rate || AT_PROMO.fuel) && (promoAvail.rate || promoAvail.fuel || AT_PROMO.rate && AT_PROMO.rate.mk.has(promoMk(selectedModelKey))) && /* @__PURE__ */ React.createElement("div", {
+    className: "rounded-xl border border-amber-200 bg-amber-50/60 p-3"
+  }, /* @__PURE__ */ React.createElement("div", {
+    className: "flex flex-wrap items-baseline justify-between gap-x-2"
+  }, /* @__PURE__ */ React.createElement("span", {
+    className: "text-sm font-bold text-gray-800"
+  }, /* @__PURE__ */ React.createElement("i", {
+    className: "fa-solid fa-gift text-red-500 mr-1"
+  }), (AT_PROMO.rate || AT_PROMO.fuel).name.split(/[:·]/)[0]), /* @__PURE__ */ React.createElement("span", {
+    className: "text-[11px] text-gray-500"
+  }, "เลือกได้ 1 อย่างต่อคัน")), /* @__PURE__ */ React.createElement("div", {
+    className: "grid grid-cols-3 gap-1.5 mt-2"
+  }, [["", "ไม่ใช้", true], ["rate", AT_PROMO.rate ? `ลดดอกเบี้ย −${AT_PROMO.rate.pct.toFixed(2)}%` : "ลดดอกเบี้ย", promoAvail.rate], ["fuel", AT_PROMO.fuel ? `บัตรน้ำมัน ${formatCurrency(AT_PROMO.fuel.a1)}` : "บัตรน้ำมัน", promoAvail.fuel]].map(([k, t, ok]) => /* @__PURE__ */ React.createElement("button", {
+    key: k || "none",
+    type: "button",
+    disabled: !ok,
+    onClick: () => ok && setPromoPick(k),
+    className: `text-xs sm:text-sm py-2 rounded-lg font-bold transition ${promoEff === k ? "bg-red-600 text-white shadow" : ok ? "bg-white text-gray-700 border border-gray-200" : "bg-white/60 text-gray-300 border border-gray-100 cursor-not-allowed"}`
+  }, t))), /* @__PURE__ */ React.createElement("p", {
+    className: "text-[11px] text-gray-600 mt-1.5"
+  }, promoEff === "rate" ? `ลด ${AT_PROMO.rate.pct.toFixed(2)}% จากดอกเบี้ยในตาราง · ใช้ร่วมได้เฉพาะ Honda Loyalty −0.15% (HLTC) · ส่วนลดอื่นล็อกไว้` : promoEff === "fuel" ? "ใส่บัตรน้ำมันในรายการของแถมแล้ว (Honda ออก · ไม่ใช้งบ FOC) · ส่งให้ลูกค้าภายใน 60 วันหลังเดือนที่รับรถ" : !promoAvail.rate && AT_PROMO.rate && AT_PROMO.rate.mk.has(promoMk(selectedModelKey)) ? financeType === "cash" ? "ซื้อสดรับได้เฉพาะบัตรน้ำมัน" : "ส่วนลดดอกเบี้ยใช้ไม่ได้กับ Double Smile Plus" : (AT_PROMO.rate || AT_PROMO.fuel).cond)), financeType !== "cash" && /* @__PURE__ */ React.createElement("div", {
     className: "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2"
   }, [
     { label: "ประเภทลูกค้า HLTC", opts: [
@@ -15621,7 +15705,7 @@ const App = () => {
       className: "text-xl font-bold"
     }, calc.invalid ? "-" : `${calc.rate}%`), calc.invalid && /* @__PURE__ */ React.createElement("div", {
       className: "text-[12px] text-red-600 font-bold max-w-[260px] leading-snug"
-    }, calc.invalidReason), !calc.invalid && (paymentType === "beginning" || customerType !== "general" || isSpecialOcc || !isUsingStandardRate && (isHondaLoyalty || isHondaCareSupport)) && /* @__PURE__ */ React.createElement("div", {
+    }, calc.invalidReason), !calc.invalid && (promoEff === "rate" || paymentType === "beginning" || customerType !== "general" || isSpecialOcc || !isUsingStandardRate && (isHondaLoyalty || isHondaCareSupport)) && /* @__PURE__ */ React.createElement("div", {
       className: "text-[12px] text-blue-600 italic font-medium mt-0.5"
     }, "(รวมส่วนลด: ", resolveInterestDiscounts({ mKey: selectedModelKey, mode: activeInterestMode, selectedBank, customerType, isBeg: paymentType === "beginning", isSpecialOcc, isHondaLoyalty, isHondaCareSupport }).items.map((item) => item.label.replace(/ \(-0\.\d+%\)$/, "")).join(", "), ")"))), /* @__PURE__ */ React.createElement("div", {
       className: "flex justify-between items-center bg-gray-50 p-2 rounded"

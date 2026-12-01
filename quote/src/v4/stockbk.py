@@ -442,7 +442,7 @@ rep('<span className="text-sm font-normal text-gray-400 normal-case">({giftRows.
 
 # 19. ของแท้ Honda ระบุ "(ฮอนด้า)" ท้ายชื่อในรายการที่ลูกค้าเห็น (30/11) · ร้านใน FOC มีคำว่า Honda
 rep("        const giftShowList = (list, modelKey) => (list || []).flatMap(g => giftPieces(g, modelKey) || [g]);",
-    """        const giftIsHonda = (name, modelKey) => { const h = findFocCost(name, modelKey); return !!(h && /honda/i.test(h.vendor || '')) && !/ฮอนด้า|honda/i.test(String(name || '').replace(/^ชุด.*?:/, '')); };
+    """        const giftIsHonda = (name, modelKey) => { const h = findFocCost(name, modelKey); return !!(h && /honda/i.test(h.vendor || '') && !/แคมเปญ/.test(h.cat || '')) && !/ฮอนด้า|honda/i.test(String(name || '').replace(/^ชุด.*?:/, '')); };
         const giftHondaTag = (name, modelKey) => giftIsHonda(name, modelKey) ? ' (ฮอนด้า)' : '';
         const giftShowList = (list, modelKey) => (list || []).flatMap(g => { const t = giftHondaTag(g, modelKey); return (giftPieces(g, modelKey) || [g]).map(x => x + t); });""")
 rep("{r.pn !== undefined ? <span className=\"flex-1 min-w-0 text-sm sm:text-base text-gray-700\">{r.pn}",
@@ -462,3 +462,73 @@ _n = s.count("{confirmDeleteLog === e.id\n"); assert _n == 2, _n
 s = s.replace("{confirmDeleteLog === e.id\n", "{(e.kind === 'booking' || e.stock || (e.data && e.data.bookingData)) ? <span className=\"inline-flex items-center gap-1 px-2 py-1 text-[11px] text-gray-400\" title=\"ใบที่บันทึกเป็นใบจองแล้ว ลบไม่ได้\"><i className=\"fa-solid fa-lock\"></i> ลบไม่ได้</span> : confirmDeleteLog === e.id\n")
 rep("                                                {confirmDeleteId === item.id ? (",
     "                                                {(item.kind === 'booking' || item.stock || (item.data && item.data.bookingData)) ? (\n                                                    <span className=\"px-3 h-full flex items-center text-gray-300\" title=\"ใบที่บันทึกเป็นใบจองแล้ว ลบไม่ได้\"><i className=\"fa-solid fa-lock\"></i></span>\n                                                ) : confirmDeleteId === item.id ? (")
+
+# 21. โปรเสริม Honda รายเดือน (ธ.ค. 69: Honda Pro ดีcember SP153/26) จากแท็บ "สิทธิพิเศษ Honda" เดือนปัจจุบัน
+#     รหัสสิทธิ์ rate_off = ส่วนลดดอกเบี้ย (ยอด = %) · fuel = บัตรเติมน้ำมัน (ยอด = บาท) · เลือกได้ 1 อย่างต่อคัน
+#     ลดดอกเบี้ย: รุ่นที่ร่วม + ดอกเบี้ยแคมเปญ / Standard Rate (ไม่ใช้กับ DSP / ซื้อสด) · ใช้ร่วมได้เฉพาะ Honda Loyalty −0.15% ผ่าน HLTC ส่วนลดอื่นล็อก
+#     บัตรน้ำมัน: ซื้อสดก็ได้ · ใส่ในรายการของแถมให้เอง (ทุน 0 · Honda ออก)
+rep("        const getInterestDiscountEligibility = (mKey, mode = 'campaign', selectedBank = 'HLTC') => {",
+    """        const AT_PROMO = { month: '', rate: null, fuel: null };
+        const AT_PROMO_SEL = { cur: '' };
+        const AT_PROMO_CODES = ['rate_off', 'fuel'];
+        const promoMk = (mKey) => (typeof AT_MKEY !== 'undefined' && AT_MKEY[mKey]) || '';
+        const promoRateOk = (mKey, mode) => !!(AT_PROMO.rate && AT_PROMO.rate.mk.has(promoMk(mKey)) && (mode === 'campaign' || mode === 'standard'));
+        const promoFuelOk = (mKey) => !!(AT_PROMO.fuel && AT_PROMO.fuel.mk.has(promoMk(mKey)));
+        const getInterestDiscountEligibility = (mKey, mode = 'campaign', selectedBank = 'HLTC') => {
+            const base = getInterestDiscountEligibilityBase(mKey, mode, selectedBank);
+            if (AT_PROMO_SEL.cur !== 'rate' || !promoRateOk(mKey, mode)) return base;
+            return { ...base, customerType: false, specialOcc: false, hondaCareSupport: false, beginning: false, hondaLoyalty: !!base.hondaLoyalty && (selectedBank || 'HLTC') === 'HLTC', promoRate: true };
+        };
+        const getInterestDiscountEligibilityBase = (mKey, mode = 'campaign', selectedBank = 'HLTC') => {""")
+rep("            if (normalized.isHondaCareSupport) items.push({ key:'honda_care', amount:0.10, label:'ฮอนด้าเคียงข้างคุณ (-0.10%)' });",
+    "            if (normalized.isHondaCareSupport) items.push({ key:'honda_care', amount:0.10, label:'ฮอนด้าเคียงข้างคุณ (-0.10%)' });\n            if (normalized.eligibility.promoRate) items.push({ key:'promo_rate', amount: AT_PROMO.rate.pct, label: `${AT_PROMO.rate.short} (-${AT_PROMO.rate.pct.toFixed(2)}%)` });")
+# data: from privilege rows of this month; the privilege month itself ignores these codes
+rep("            const pMonth = cfgPickMonth(cfgMonthsOf(pRows), want); AT_ACTIVE.months.priv = pMonth;",
+    """            const pMonth = cfgPickMonth(cfgMonthsOf(pRows.filter(r => !AT_PROMO_CODES.includes(r.code))), want); AT_ACTIVE.months.priv = pMonth;
+            { const pr = pRows.filter(r => r.month === want), pick = code => { const rs = pr.filter(r => r.code === code); if (!rs.length) return null; const n = cfgStr(rs[0].privName); return { mk: new Set(rs.map(r => r.mkey)), a1: cfgNum(rs[0].a1), name: n, short: (n.match(/^([^:·(]+)/) || [n])[0].trim(), cond: cfgStr(rs[0].cond) }; };
+              AT_PROMO.month = want; AT_PROMO.rate = pick('rate_off'); AT_PROMO.fuel = pick('fuel'); if (AT_PROMO.rate) AT_PROMO.rate.pct = AT_PROMO.rate.a1 > 1 ? AT_PROMO.rate.a1 / 100 : AT_PROMO.rate.a1; if (AT_PROMO.rate && !(AT_PROMO.rate.pct > 0)) AT_PROMO.rate = null; }""")
+rep("            AT_ACTIVE.privRows = pRows.filter(r => r.month === pMonth);",
+    "            AT_ACTIVE.privRows = pRows.filter(r => r.month === pMonth && !AT_PROMO_CODES.includes(r.code));")
+# state
+rep("            const [isHondaCareSupport, setIsHondaCareSupport] = useState(false);",
+    "            const [isHondaCareSupport, setIsHondaCareSupport] = useState(false);\n            const [promoPick, setPromoPick] = useState('');\n            const promoAutoGift = useRef('');")
+rep("            const currentInterestDiscountEligibility = getInterestDiscountEligibility(selectedModelKey, activeInterestMode, selectedBank);",
+    """            const promoAvail = { rate: financeType !== 'cash' && promoRateOk(selectedModelKey, activeInterestMode), fuel: promoFuelOk(selectedModelKey) };
+            const promoEff = promoPick === 'rate' && promoAvail.rate ? 'rate' : promoPick === 'fuel' && promoAvail.fuel ? 'fuel' : '';
+            AT_PROMO_SEL.cur = promoEff;
+            const currentInterestDiscountEligibility = getInterestDiscountEligibility(selectedModelKey, activeInterestMode, selectedBank);""")
+rep("                gradeName: grade?.name || ''\n            }), [",
+    "                gradeName: grade?.name || '',\n                promo: promoEff\n            }), [\n                promoEff,")
+rep("        const calculateInstallmentForTerm = (inputs, term, manualRates) => calculateInstallmentDetail(",
+    "        const calculateInstallmentForTerm = (inputs, term, manualRates) => { AT_PROMO_SEL.cur = inputs.promo || ''; return calculateInstallmentForTermIn(inputs, term, manualRates); };\n        const calculateInstallmentForTermIn = (inputs, term, manualRates) => calculateInstallmentDetail(")
+rep("(paymentType === 'beginning' || customerType !== 'general' || isSpecialOcc || (!isUsingStandardRate && (isHondaLoyalty || isHondaCareSupport))) && (",
+    "(promoEff === 'rate' || paymentType === 'beginning' || customerType !== 'general' || isSpecialOcc || (!isUsingStandardRate && (isHondaLoyalty || isHondaCareSupport))) && (")
+# fuel card into the gifts
+rep("            const addGift = (name, cost = '') => {",
+    """            useEffect(() => {
+                const fuelName = AT_PROMO.fuel ? `บัตรเติมน้ำมัน ${formatCurrency(AT_PROMO.fuel.a1)} บาท` : '';
+                const has = giftRows.some(r => /^บัตรเติมน้ำมัน/.test(String(r.name || '').trim()));
+                if (promoEff === 'fuel' && fuelName && !has) { promoAutoGift.current = fuelName; setGiftList([...giftRows, { name: fuelName, cost: 0 }]); }
+                else if (promoEff !== 'fuel' && promoAutoGift.current && has) { const n = promoAutoGift.current; promoAutoGift.current = ''; setGiftList(giftRows.filter(r => String(r.name || '').trim() !== n)); }
+            }, [promoEff]);
+            const addGift = (name, cost = '') => {""")
+# the choice box, above the HLTC discount cards
+rep("""                                                {financeType !== 'cash' && (
+                                                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">""",
+    """                                                {(AT_PROMO.rate || AT_PROMO.fuel) && (promoAvail.rate || promoAvail.fuel || (AT_PROMO.rate && AT_PROMO.rate.mk.has(promoMk(selectedModelKey)))) && (
+                                                    <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3">
+                                                        <div className="flex flex-wrap items-baseline justify-between gap-x-2"><span className="text-sm font-bold text-gray-800"><i className="fa-solid fa-gift text-red-500 mr-1"></i>{(AT_PROMO.rate || AT_PROMO.fuel).name.split(/[:·]/)[0]}</span><span className="text-[11px] text-gray-500">เลือกได้ 1 อย่างต่อคัน</span></div>
+                                                        <div className="grid grid-cols-3 gap-1.5 mt-2">
+                                                            {[['', 'ไม่ใช้', true], ['rate', AT_PROMO.rate ? `ลดดอกเบี้ย −${AT_PROMO.rate.pct.toFixed(2)}%` : 'ลดดอกเบี้ย', promoAvail.rate], ['fuel', AT_PROMO.fuel ? `บัตรน้ำมัน ${formatCurrency(AT_PROMO.fuel.a1)}` : 'บัตรน้ำมัน', promoAvail.fuel]].map(([k, t, ok]) => (
+                                                                <button key={k || 'none'} type="button" disabled={!ok} onClick={() => ok && setPromoPick(k)} className={`text-xs sm:text-sm py-2 rounded-lg font-bold transition ${promoEff === k ? 'bg-red-600 text-white shadow' : ok ? 'bg-white text-gray-700 border border-gray-200' : 'bg-white/60 text-gray-300 border border-gray-100 cursor-not-allowed'}`}>{t}</button>
+                                                            ))}
+                                                        </div>
+                                                        <p className="text-[11px] text-gray-600 mt-1.5">
+                                                            {promoEff === 'rate' ? `ลด ${AT_PROMO.rate.pct.toFixed(2)}% จากดอกเบี้ยในตาราง · ใช้ร่วมได้เฉพาะ Honda Loyalty −0.15% (HLTC) · ส่วนลดอื่นล็อกไว้`
+                                                                : promoEff === 'fuel' ? 'ใส่บัตรน้ำมันในรายการของแถมแล้ว (Honda ออก · ไม่ใช้งบ FOC) · ส่งให้ลูกค้าภายใน 60 วันหลังเดือนที่รับรถ'
+                                                                : !promoAvail.rate && AT_PROMO.rate && AT_PROMO.rate.mk.has(promoMk(selectedModelKey)) ? (financeType === 'cash' ? 'ซื้อสดรับได้เฉพาะบัตรน้ำมัน' : 'ส่วนลดดอกเบี้ยใช้ไม่ได้กับ Double Smile Plus') : (AT_PROMO.rate || AT_PROMO.fuel).cond}
+                                                        </p>
+                                                    </div>
+                                                )}
+                                                {financeType !== 'cash' && (
+                                                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">""")
