@@ -1,10 +1,10 @@
 // ---------- ตารางแคมเปญรายเดือน (ขอ 26/10): the monthly campaign table (ref/campaigns) and the standard margin table (ref/margins)
 // The web copy is the master and is what every screen reads (fast, no Google call). It is filled by hand, by an uploaded campaign
 // document, or pulled from the Google Sheet; rows changed here are marked "ยังไม่ส่งขึ้นชีต" and pushed to the sheet with the button.
-// Sheet tabs: "แคมเปญ Honda" (A3:P) and "Margin มาตรฐาน" (A3:H). Only function declarations at the top level.
+// Sheet tabs: "แคมเปญ Honda" (A3:P) and "Margin มาตรฐาน" (A3:I · I = Step ซื้อสด ช่อง 1, 1/12). Only function declarations at the top level.
 const CDB_SHEET = '17pqWhpWAcj_rqg5jkzqCIVCGj3Awno__aqpIUZ_sSI8';
 const CDB_TAB = { camp: 'แคมเปญ Honda', margin: 'Margin มาตรฐาน', priv: 'สิทธิพิเศษ Honda' };
-const CDB_LAST = { camp: 'P', margin: 'H', priv: 'J' };
+const CDB_LAST = { camp: 'P', margin: 'I', priv: 'J' };
 const CDB_MKEY = { accord: 'Accord e:HEV', crv: 'CR-V e:HEV', city: 'City e:HEV', cityHb: 'City HB e:HEV', civic: 'Civic e:HEV', hrv: 'HR-V e:HEV', en2: 'e:N2', step: 'STEP WGN e:HEV' };
 const CDB_PRIV = { gtg: 'Gen to Gen', ln: 'Local Native', hk: 'ฮอนด้าเคียงข้างคุณ', td: 'e:N2 Test Drive (เงินสนับสนุน)', loyalty: 'Honda Loyalty (ลดดอกเบี้ย −0.15%)', fj: 'First Jobber (ลดดอกเบี้ย −0.10%)', yto: "You're the One (ลดดอกเบี้ย −0.15%)" };
 const CDB_PRIVM = { city: 'New City', cityHb: 'City Hatchback', civic: 'New Civic', hrv: 'New HR-V', accord: 'New Accord', crv: 'New CR-V', en2: 'e:N2', step: 'STEP WGN', all: 'ทุกรุ่นที่ร่วม' };
@@ -32,16 +32,16 @@ function cdbFromSheet(k, r, n) {
   if (k === 'camp') { if (!c(0) || !c(4)) return null; return { month: c(0), book_from: c(1), book_to: c(2), deliver_by: c(3), id: c(4), key: c(5), group: c(6), grade: c(7), no: Number(c(8)) || null, name: c(9), rate: c(10), sup: gsNum(c(11)) || 0, ins: c(12), excl: c(13), ref: c(14), active: c(15).toUpperCase() !== 'N', srow: n }; }
   if (k === 'priv') { if (!/^\d{4}-\d{2}$/.test(c(0)) || !CDB_PRIV[c(1)]) return null; return { month: c(0), priv: c(1), name: c(2), mkey: c(3), model: c(4), a1: gsNum(c(5)) || 0, a2: gsNum(c(6)) || 0, into: c(7), cond: c(8), active: c(9).toUpperCase() !== 'FALSE', srow: n }; }
   if (!c(0) || !c(1)) return null;
-  return { month: c(0), model: c(1), mkey: cdbMkey(c(1)), cash: cdbPct(c(2)), fin: cdbPct(c(3)), step1: gsNum(c(4)) || 0, step2: gsNum(c(5)) || 0, note: c(6), active: c(7).toUpperCase() !== 'N', srow: n };
+  return { month: c(0), model: c(1), mkey: cdbMkey(c(1)), cash: cdbPct(c(2)), fin: cdbPct(c(3)), step1: gsNum(c(4)) || 0, step2: gsNum(c(5)) || 0, note: c(6), active: c(7).toUpperCase() !== 'N', cs1: gsNum(c(8)) || 0, srow: n };
 }
 function cdbToSheet(k, x) {
   if (k === 'priv') return [x.month, x.priv, x.name || CDB_PRIV[x.priv] || '', x.mkey, x.model || CDB_PRIVM[x.mkey] || '', x.a1 || '', x.a2 || '', x.into || (['gtg', 'ln', 'hk', 'td'].includes(x.priv) ? 'ใช่' : 'ไม่ (บันทึกไว้)'), x.cond || '', x.active === false ? 'FALSE' : 'TRUE'];
   if (k === 'camp') return [x.month, x.book_from || '', x.book_to || '', x.deliver_by || '', x.id, x.key, x.group || '', x.grade || '', x.no ?? '', x.name || '', x.rate || '', x.sup || 0, x.ins ?? '', x.excl || '', x.ref || '', x.active === false ? 'N' : 'Y'];
-  return [x.month, x.model || CDB_MKEY[x.mkey] || x.mkey, cdbPctTxt(x.cash), cdbPctTxt(x.fin), x.step1 || 0, x.step2 || 0, x.note || '', x.active === false ? 'N' : 'Y'];
+  return [x.month, x.model || CDB_MKEY[x.mkey] || x.mkey, cdbPctTxt(x.cash), cdbPctTxt(x.fin), x.step1 || 0, x.step2 || 0, x.note || '', x.active === false ? 'N' : 'Y', x.cs1 || 0];
 }
 const CDB_F = { priv: [['month', 'เดือนแคมเปญ'], ['priv', 'สิทธิ์'], ['mkey', 'รุ่น'], ['a1', 'ยอด 1 คัน / รับเงิน (บาท)'], ['a2', 'ยอด 2 คันขึ้นไป (บาท)']],
    camp: [['month', 'เดือนแคมเปญ'], ['book_from', 'จองตั้งแต่'], ['book_to', 'จองถึง'], ['deliver_by', 'ออกใบกำกับภายใน'], ['key', 'กลุ่มรุ่น (รหัส)'], ['group', 'ชื่อกลุ่มรุ่น'], ['grade', 'เกรด'], ['no', 'ทางเลือกที่'], ['name', 'ชื่อทางเลือก'], ['rate', 'ดอกเบี้ย'], ['sup', 'Honda เข้า Margin (บาท)'], ['ins', 'ฟรีประกัน (ปี)'], ['excl', 'ห้ามใช้ร่วมกับ'], ['ref', 'อ้างอิง'], ['active', 'ใช้งาน']],
-  margin: [['month', 'เดือนแคมเปญ'], ['model', 'รุ่น'], ['cash', 'Margin สด %'], ['fin', 'Margin ไฟแนนซ์ %'], ['step1', 'Step ช่อง 1 (บาท)'], ['step2', 'Step ช่อง 2 (บาท)'], ['note', 'หมายเหตุ'], ['active', 'ใช้งาน']] };
+  margin: [['month', 'เดือนแคมเปญ'], ['model', 'รุ่น'], ['cash', 'Margin สด %'], ['fin', 'Margin ไฟแนนซ์ %'], ['step1', 'Step ช่อง 1 (บาท)'], ['step2', 'Step ช่อง 2 (บาท)'], ['cs1', 'Step ซื้อสด ช่อง 1 (บาท)'], ['note', 'หมายเหตุ'], ['active', 'ใช้งาน']] };
 async function cdbCall(tool, args) {
   const mcp = await gsUse(); if (!mcp) throw { code: 'nomcp' };
   const res = await mcp.callTool('Google Sheets', tool, args, { cache: false });
@@ -65,7 +65,7 @@ function viewCampDb(D) {
   const head = k === 'camp' ? '<th>กลุ่มรุ่น</th><th>ทางเลือก</th><th>ชื่อทางเลือก</th><th class="text-right">Honda เข้า Margin</th><th>จอง</th><th>ใบกำกับภายใน</th><th>อ้างอิง</th><th>ใช้งาน</th>' : '<th>รุ่น</th><th class="text-right">สด %</th><th class="text-right">ไฟแนนซ์ %</th><th class="text-right">Step 1</th><th class="text-right">Step 2</th><th>หมายเหตุ</th><th>ใช้งาน</th>';
   const body = list.map(r => `<tr class="${r.active === false ? 'opacity-50' : ''}">${k === 'camp'
     ? `<td class="text-xs">${esc(r.group || r.key)}</td><td class="num">${esc(r.no ?? '')}</td><td class="text-sm" style="min-width:260px">${esc(String(r.name || '').replace(/^ทางเลือก ?\d+ ?: ?/, ''))}</td><td class="text-right num">${r.sup ? money(r.sup) : '–'}</td><td class="num text-xs nowrap">${r.book_from ? fmtD(r.book_from) + ' – ' + fmtD(r.book_to) : '–'}</td><td class="num text-xs nowrap">${r.deliver_by ? fmtD(r.deliver_by) : '–'}</td><td class="text-xs">${esc(r.ref || '')}</td>`
-    : `<td>${esc(r.model || CDB_MKEY[r.mkey] || r.mkey)}</td><td class="text-right num">${cdbPctTxt(r.cash)}</td><td class="text-right num">${cdbPctTxt(r.fin)}</td><td class="text-right num">${money(r.step1 || 0)}</td><td class="text-right num">${money(r.step2 || 0)}</td><td class="text-xs">${esc(r.note || '')}</td>`}
+    : `<td>${esc(r.model || CDB_MKEY[r.mkey] || r.mkey)}</td><td class="text-right num">${cdbPctTxt(r.cash)}</td><td class="text-right num">${cdbPctTxt(r.fin)}</td><td class="text-right num">${money(r.step1 || 0)}</td><td class="text-right num">${money(r.step2 || 0)}</td><td class="text-right num">${r.cs1 ? money(r.cs1) : '–'}</td><td class="text-xs">${esc(r.note || '')}</td>`}
     <td class="nowrap">${r.active === false ? chip('ปิด', 'neutral') : chip('ใช้', 'good')}${r.dirty ? ' ' + chip('ยังไม่ส่งขึ้นชีต', 'warn') : ''}</td>
     <td>${can ? `<button type="button" class="btn btn-ghost btn-sm" data-act="cdb-edit" data-k="${k}" data-key="${esc(cdbRowKey(k, r))}">แก้ไข</button>` : ''}</td></tr>`).join('');
   return `${pageHead('ตารางแคมเปญรายเดือน', 'ทางเลือกและเงินช่วย Honda ของแต่ละรุ่น + Margin มาตรฐาน · ข้อมูลในเว็บเป็นหลัก ทุกหน้าที่เทียบเงินอ่านจากตารางนี้')}
@@ -132,7 +132,7 @@ function cdbEditModal(m, D) {
   const fields = k === 'camp' ? `<div class="grid sm:grid-cols-2 gap-3">${fld('month', 'เดือนแคมเปญ (ปี-เดือน)', 'text', 'placeholder="2026-11"')}${fld('no', 'ทางเลือกที่', 'number')}${fld('book_from', 'จองตั้งแต่', 'date')}${fld('book_to', 'จองถึง', 'date')}${fld('deliver_by', 'ออกใบกำกับ / รับรถภายใน', 'date')}${fld('sup', 'Honda เข้า Margin (บาท)', 'number')}
       <div class="field"><label for="cd-key">กลุ่มรุ่น</label><select id="cd-key" data-modal="e.key"><option value="">– เลือก –</option>${groups.map(([kk, g]) => `<option value="${esc(kk)}" ${e.key === kk ? 'selected' : ''}>${esc(kk)} · ${esc(g)}</option>`).join('')}</select></div>${fld('grade', 'เกรด / เงื่อนไข')}</div>
     ${fld('name', 'ชื่อทางเลือก (ขึ้นในรายการให้เซลล์เลือก)')}<div class="grid sm:grid-cols-4 gap-3">${fld('rate', 'ดอกเบี้ย')}${fld('ins', 'ฟรีประกัน (ปี)')}${fld('ref', 'อ้างอิง (เช่น SP118/26)')}${fld('excl', 'ห้ามใช้ร่วมกับ')}</div>`
-    : `<div class="grid sm:grid-cols-2 gap-3">${fld('month', 'เดือนแคมเปญ (ปี-เดือน)')}${fld('model', 'รุ่น')}${fld('cashP', 'Margin รถ ซื้อสด (%)', 'number')}${fld('finP', 'Margin รถ ไฟแนนซ์ (%)', 'number')}${fld('step1', 'AT Step ช่อง 1 (บาท)', 'number')}${fld('step2', 'AT Step ช่อง 2 (บาท)', 'number')}</div>${fld('note', 'หมายเหตุ')}`;
+    : `<div class="grid sm:grid-cols-2 gap-3">${fld('month', 'เดือนแคมเปญ (ปี-เดือน)')}${fld('model', 'รุ่น')}${fld('cashP', 'Margin รถ ซื้อสด (%)', 'number')}${fld('finP', 'Margin รถ ไฟแนนซ์ (%)', 'number')}${fld('step1', 'AT Step ช่อง 1 (บาท)', 'number')}${fld('step2', 'AT Step ช่อง 2 (บาท)', 'number')}${fld('cs1', 'AT Step ซื้อสด ช่อง 1 (บาท) · ว่าง = ซื้อสดไม่มี Step', 'number')}</div>${fld('note', 'หมายเหตุ')}`;
   return `<div class="flex items-start justify-between gap-3 mb-2"><h2 class="font-head text-xl font-semibold">${m.key ? 'แก้ไข' : 'เพิ่ม'}${k === 'camp' ? 'ทางเลือกแคมเปญ' : 'Margin มาตรฐาน'}</h2><button class="btn btn-ghost btn-sm" data-act="close">ปิด</button></div>
   <div class="flex flex-col gap-3">${fields}<label class="flex items-center gap-2 text-sm"><input type="checkbox" data-modal="e.active" ${e.active === false ? '' : 'checked'}> ใช้งาน (เอาออกจากรายการให้เลือกโดยปิดช่องนี้ ไม่ลบแถว)</label>
   <div class="text-xs text-muted">บันทึกในเว็บทันที แล้วกด "ส่งขึ้นชีต" เพื่อให้ Google Sheet ตรงกัน</div>
@@ -198,7 +198,7 @@ Object.assign(ACTIONS, {
       if (!e.key || !e.name || !Number(e.no)) { toast('เลือกกลุ่มรุ่น ใส่ทางเลือกที่ และชื่อทางเลือก', 'bad'); return; }
       e.no = Number(e.no); e.sup = Number(e.sup) || 0; e.id = m.key ? e.id : e.key + '-' + e.no; e.group = e.group || (cdbRows('camp').find(r => r.key === e.key) || {}).group || e.key;
       if (!String(e.name).startsWith('ทางเลือก')) e.name = 'ทางเลือก ' + e.no + ': ' + e.name;
-    } else { if (!e.model) { toast('ใส่ชื่อรุ่น', 'bad'); return; } e.cash = (Number(e.cashP) || 0) / 100; e.fin = (Number(e.finP) || 0) / 100; e.step1 = Number(e.step1) || 0; e.step2 = Number(e.step2) || 0; e.mkey = cdbMkey(e.model) || e.mkey || ''; delete e.cashP; delete e.finP; }
+    } else { if (!e.model) { toast('ใส่ชื่อรุ่น', 'bad'); return; } e.cash = (Number(e.cashP) || 0) / 100; e.fin = (Number(e.finP) || 0) / 100; e.step1 = Number(e.step1) || 0; e.step2 = Number(e.step2) || 0; e.cs1 = Number(e.cs1) || 0; e.mkey = cdbMkey(e.model) || e.mkey || ''; delete e.cashP; delete e.finP; }
     e.active = e.active !== false;
     const nk = cdbRowKey(k, e), at = rows.findIndex(r => cdbRowKey(k, r) === (m.key || nk)), old = at >= 0 ? rows[at] : null;
     if (!m.key && at >= 0) { toast('มีทางเลือกนี้ในเดือนนี้แล้ว ให้แก้แถวเดิม', 'bad'); return; }

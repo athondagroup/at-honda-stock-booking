@@ -105,7 +105,8 @@ function marginStdFor(x, campValue) {
   const cm = /^\d{4}-\d{2}\|/.test(campValue || '') ? campValue.slice(0, 7) : null;
   const M = cm || (termsMonths(x)[0]) || todayISO().slice(0, 7);
   const mk = termsModelKey(x.model), rows = marginRows().filter(r => r.mkey === mk), use = termsMonthUse(rows, M), r = rows.find(y => y.month === use);
-  const st = r ? { pct: x.cash ? num(r.cash) : num(r.fin), step1: x.cash ? 0 : num(r.step1), step2: x.cash ? 0 : num(r.step2) } : { pct: 0.03, step1: 0, step2: 0 };
+  // 1/12: cash has a Step only when the month's table gives "Step ซื้อสด ช่อง 1" (cs1); its commission splits like finance Step ช่อง 1
+  const st = r ? { pct: x.cash ? num(r.cash) : num(r.fin), step1: x.cash ? num(r.cs1) : num(r.step1), step2: x.cash ? 0 : num(r.step2) } : { pct: 0.03, step1: 0, step2: 0 };
   return { ...st, month: use, warn: !r ? 'ยังไม่มี Margin มาตรฐานของรุ่นนี้ ใช้ 3%' : use !== M ? `ยังไม่มี Margin มาตรฐานเดือน ${fmtM(M)} · ใช้ของเดือน ${fmtM(use)}` : '' };
 }
 // Honda special privileges that pay money (Margin part 4): Gen to Gen (1 car / 2+ cars), Local Native (money or
@@ -168,7 +169,8 @@ function termsFill(x, v, paint) {
   const pv = privDefault(x, o, camp);
   const def = { margin_car: base ? Math.round(base * st.pct) : 0, margin_at: o.at_step === '1' ? st.step1 : o.at_step === '2' ? st.step2 : 0, margin_honda: camp && camp.ok ? camp.sup : 0, margin_priv: pv.amt };
   ['margin_car', 'margin_at', 'margin_honda', 'margin_priv'].forEach(k => { if (termEmpty(o[k])) o[k] = def[k]; });
-  if (x.cash) { o.margin_at = 0; o.at_step = ''; }
+  if (x.cash && !(st.step1 > 0)) { o.margin_at = 0; o.at_step = ''; }   // no cash Step this month
+  if (x.cash && o.at_step === '2') o.at_step = '';
   if (!x.cash) { o.fn_def = fnDefault(x, o); if (termEmpty(o.fn_pct)) o.fn_pct = o.fn_def; o.fn_amt = fnAmount(o); }
   // insurance / registration defaults (30/11): year 1 (and 2) by the campaign option, registration paid by the customer
   const ci = campIns(camp, o.campaign_id);
@@ -215,19 +217,20 @@ function termsFields(x, v, f) {
     ${warns.map(w => `<span class="text-xs" style="color:var(--warn)">${esc(w)}</span>`).join('')}
     ${!x.inv && !x.adv ? '<span class="text-xs text-muted">เลือกได้: แคมเปญเดือนจอง (ถ้ารับรถทันกำหนดของแคมเปญนั้น) หรือแคมเปญเดือนที่ปล่อยรถ · ยังไม่ออกใบกำกับ = แคมเปญเดือนปัจจุบัน</span>' : ''}</div>
     ${o.campaign_id === 'other' ? `<div class="field sm:col-span-3"><label for="${f.idp}-ct">ชื่อแคมเปญ</label><input id="${f.idp}-ct" ${f.attr}="${f.pre}.campaign_text" value="${esc(o.campaign_text ?? '')}" ${dis} autocomplete="off"></div>` : ''}`;
-  const step = x.cash ? '' : `<div class="field"><label for="${f.idp}-step">AT แคมเปญ (ช่อง Step)</label><select id="${f.idp}-step" ${f.attr}="${f.pre}.at_step" ${dis}>
-    <option value="" ${!o.at_step ? 'selected' : ''}>ไม่มี</option><option value="1" ${o.at_step === '1' ? 'selected' : ''}>Step ช่อง 1 · +${money(st.step1)}</option><option value="2" ${o.at_step === '2' ? 'selected' : ''}>Step ช่อง 2 · +${money(st.step2)}</option></select></div>`;
+  const hasStep = !x.cash || st.step1 > 0;
+  const step = !hasStep ? '' : `<div class="field"><label for="${f.idp}-step">AT แคมเปญ (ช่อง Step${x.cash ? ' ซื้อสด' : ''})</label><select id="${f.idp}-step" ${f.attr}="${f.pre}.at_step" ${dis}>
+    <option value="" ${!o.at_step ? 'selected' : ''}>ไม่มี</option><option value="1" ${o.at_step === '1' ? 'selected' : ''}>Step ${x.cash ? 'ซื้อสด ' : ''}ช่อง 1 · +${money(st.step1)}</option>${x.cash ? '' : `<option value="2" ${o.at_step === '2' ? 'selected' : ''}>Step ช่อง 2 · +${money(st.step2)}</option>`}</select></div>`;
   const WHO = [['', 'ไม่มี'], ['AT แถม', 'AT แถม'], ['Honda แถม', 'Honda แถม'], ['ลูกค้าซื้อ', 'ลูกค้าซื้อ']], WHO_REG = [['ลูกค้าซื้อ', 'ลูกค้าชำระ'], ['AT แถม', 'AT แถม']], REG_TYPES = [['บุคคลธรรมดา', 'บุคคลธรรมดา'], ['นิติบุคคล', 'นิติบุคคล']];
   const insBox = `<div class="mt-3 p-3 rounded-lg border border-line"><div class="font-medium text-sm mb-2">ประกันภัยและทะเบียน (ไปขึ้นในใบสั่งแต่งรถ)</div><div class="grid grid-cols-2 gap-3">
     ${f.noIns1 ? '' : S2('ins1_by', 'ประกันภัยชั้น 1 + พ.ร.บ. ปีที่ 1', WHO) + S2('ins1_kind', 'บริษัทประกัน ปีที่ 1', INS_KINDS)}${S2('ins2_by', 'ประกันภัยชั้น 1 + พ.ร.บ. ปีที่ 2', WHO)}${S2('ins2_kind', 'บริษัทประกัน ปีที่ 2', INS_KINDS)}${S2('ins3_by', 'ประกันภัยชั้น 1 + พ.ร.บ. ปีที่ 3', WHO)}${S2('ins3_kind', 'บริษัทประกัน ปีที่ 3', INS_KINDS)}${S2('reg_by', 'ค่าจดทะเบียน', WHO_REG)}${S2('reg_type', 'ค่าจดทะเบียนของ', REG_TYPES)}</div></div>`;
   return `<div class="grid sm:grid-cols-3 gap-3 tf-grid">${price}${fin}${f.adm ? campAdminBox(f, o, v, sel, opts) : sel}</div>
     ${insBox}
     <div class="mt-3 p-3 rounded-lg border border-line" style="background:var(--surface)"><div class="font-medium text-sm mb-2">Margin (แก้ตัวเลขได้)</div>
-      <div class="grid sm:grid-cols-3 gap-3">${N('margin_car', `1. Margin รถ ${Math.round(st.pct * 100)}%`)}${step}${x.cash ? '' : N('margin_at', '2. AT แคมเปญ (บาท)')}${N('margin_honda', `${x.cash ? '2' : '3'}. Honda แคมเปญ (บาท)`)}</div>
+      <div class="grid sm:grid-cols-3 gap-3">${N('margin_car', `1. Margin รถ ${Math.round(st.pct * 100)}%`)}${step}${hasStep ? N('margin_at', '2. AT แคมเปญ (บาท)') : ''}${N('margin_honda', `${hasStep ? '3' : '2'}. Honda แคมเปญ (บาท)`)}</div>
       <div class="text-xs text-muted mt-1">Margin รถ คิดจากราคารถจริง ไม่รวมค่าสี ไม่รวมบวก/ลดราคารถ ${base ? `${money(base)} บาท${f.paint ? ` (ค่าสี ${money(f.paint)})` : ''}` : '(ใส่ราคารถก่อน)'} · ตาราง Margin เดือน ${fmtM(st.month)}${x.cash ? ' · ซื้อสดไม่มี Step AT' : ''}</div>
       ${st.warn ? `<div class="text-xs" style="color:var(--warn)">${esc(st.warn)}</div>` : ''}
       ${privBox}
-      <div class="mt-3 pt-3 border-t border-line"><div class="font-medium text-sm mb-2">${x.cash ? '4' : '5'}. ลูกค้าชำระเพิ่ม <span class="text-xs text-muted font-normal">(รวมใน Margin)</span></div>
+      <div class="mt-3 pt-3 border-t border-line"><div class="font-medium text-sm mb-2">${hasStep ? '5' : '4'}. ลูกค้าชำระเพิ่ม <span class="text-xs text-muted font-normal">(รวมใน Margin)</span></div>
         ${o.extra_pay.map((y, i) => `<div class="flex gap-2 items-end mb-2"><div class="field grow"><label for="${f.idp}-xp${i}l">รายการ</label>${xpVat(y) ? `<div class="p-2 rounded-lg border border-line" style="background:var(--surface-2)">VAT <span class="text-xs text-muted">(ไม่มีเว้นว่างได้)</span></div>` : `<input id="${f.idp}-xp${i}l" ${f.attr}="${f.pre}.extra_pay.${i}.l" value="${esc((y && y.l) || '')}" placeholder="เช่น ฟิล์มเกรดสูงกว่าแพ็กเกจ" autocomplete="off" ${dis}>`}</div>
           <div class="field w-36"><label for="${f.idp}-xp${i}v">มูลค่า (บาท)</label><input id="${f.idp}-xp${i}v" type="number" min="0" step="1" inputmode="decimal" ${f.attr}="${f.pre}.extra_pay.${i}.v" value="${esc((y && y.v) ?? '')}" ${dis}></div>
           ${f.ro || xpVat(y) ? '' : `<button type="button" class="btn btn-ghost btn-sm" data-act="terms-xp-del" data-attr="${f.attr}" data-pre="${f.pre}" data-i="${i}" aria-label="ลบรายการ">ลบ</button>`}</div>`).join('')}
@@ -243,7 +246,7 @@ function termsRecord(x, v, paint) {
     fin_co: x.cash ? null : (o.fin_co || null), ins_credit: x.cash ? null : n('ins_credit'), ins_credit_by: x.cash || !num(o.ins_credit) ? null : (o.ins_credit_by || null), down_net: x.cash ? null : o.down_net,
     rate: x.cash || termEmpty(o.rate) ? null : Number(o.rate), fn_pct: x.cash || termEmpty(o.fn_pct) ? null : Number(o.fn_pct), fn_amt: x.cash ? null : o.fn_amt || 0, term: x.cash || termEmpty(o.term) ? null : parseInt(o.term, 10), adv_inst: !x.cash && !!o.adv_inst,
     campaign_id: o.campaign_id || null, campaign: camp ? (camp.value === 'other' ? String(o.campaign_text || '').trim() || 'อื่น ๆ' : (camp.group ? camp.group + ' · ' : '') + camp.name) : null, campaign_text: o.campaign_id === 'other' ? String(o.campaign_text || '').trim() : null,
-    camp_month: camp && camp.month ? camp.month : null, at_step: x.cash ? null : (o.at_step || null), margin_car: num(o.margin_car), margin_at: num(o.margin_at), margin_honda: num(o.margin_honda), margin: o.margin, paint: num(paint),
+    camp_month: camp && camp.month ? camp.month : null, at_step: x.cash ? (o.at_step === '1' ? '1' : null) : (o.at_step || null), margin_car: num(o.margin_car), margin_at: num(o.margin_at), margin_honda: num(o.margin_honda), margin: o.margin, paint: num(paint),
     priv_gtg: pv.bl.gtg ? null : (o.priv_gtg || null), priv_ln: pv.bl.ln ? null : (o.priv_ln || null), priv_td: o.priv_td && pv.pr.td ? o.priv_td : null, priv_hk: n('priv_hk'), margin_priv: num(o.margin_priv), privileges: privText({ ...o, priv_td: pv.pr.td ? o.priv_td : '' }) || null,
     extra_pay: o.extra_pay.filter(y => y && (num(y.v) || (String(y.l || '').trim() && !xpVat(y)))).map(y => ({ l: String(y.l || '').trim(), v: num(y.v) })), margin_extra: o.margin_extra, margin_add: o.margin_add,
     ins1_by: o.ins1_by || null, ins1_kind: o.ins1_kind || null, ins2_by: o.ins2_by || null, ins3_by: o.ins3_by || null, ins2_kind: o.ins2_kind || null, ins3_kind: o.ins3_kind || null, reg_by: o.reg_by || null, reg_type: o.reg_type || (o.reg_by ? 'บุคคลธรรมดา' : null) };
