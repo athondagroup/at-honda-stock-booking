@@ -33,7 +33,7 @@ function saleSumBox(a, D) {
     <button class="btn btn-ghost btn-sm" data-act="sale-ddate" data-id="${esc(a.id)}">บันทึกวันส่งมอบ</button></div>` : '';
   return `<div class="pt-2 border-t border-line flex flex-col gap-2">
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm">
-      ${cell(s.com && !s.com.same ? 'Margin (ค่าคอม)' : 'Margin รวม', s.margin === null ? '–' : money(s.margin), !s.has ? 'ยังไม่ใส่เงื่อนไข' : s.com && !s.com.same ? `บัญชี ${money(s.marginAcct)}` : '', s.com && !s.com.same ? 'warn' : '')}
+      ${(() => { const two = s.com && !s.com.same && !isSales(); return cell(two ? 'Margin (ค่าคอม)' : 'Margin รวม', s.margin === null ? '–' : money(s.margin), !s.has ? 'ยังไม่ใส่เงื่อนไข' : two ? `บัญชี ${money(s.marginAcct)}` : '', two ? 'warn' : ''); })()}
       ${cell('ส่วนลด', s.disc === null ? '–' : money(s.disc), s.has && num(s.d.down_disc) ? `รวมส่วนลดดาวน์ ${money(s.d.down_disc)}` : '')}
       ${cell('FOC รวม', s.foc.v === null ? '–' : money(s.foc.v), s.foc.src)}
       ${cell('เหลือ / เกิน', balTxt, s.needPo && s.has ? 'FOC ในใบจองอาจรวมส่วนลดแล้ว จึงยังไม่คิด' : 'Margin − ส่วนลด − FOC', s.needPo && s.has ? 'warn' : s.bal === null ? '' : s.bal < 0 ? 'bad' : 'good')}

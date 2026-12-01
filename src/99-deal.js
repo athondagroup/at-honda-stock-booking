@@ -87,6 +87,8 @@ function dealBoxIn(a, m, D) {
   }
   if (st.first) return st.mayFirst ? `<div class="mt-2 p-3 rounded-lg border border-line">${title}<div class="text-sm text-muted mt-1">ยังไม่ได้ใส่ราคา ส่วนลด ${cash ? '' : 'ดาวน์ ผ่อน '}แคมเปญ และ Margin (ใบจองจาก Google Form ใส่ที่นี่) · ใบสำคัญรับส่วนลดและค่าคอมใช้ตัวเลขชุดนี้</div>
       <button class="btn btn-dark btn-sm mt-2" data-act="deal-open" data-mode="first" data-id="${esc(a.id)}">ใส่เงื่อนไขการขาย</button></div>` : `<div class="mt-2 p-3 rounded-lg border border-line">${title}<div class="text-sm text-muted mt-1">ยังไม่มีเงื่อนไขการขายในใบจองนี้ · ${!perms().write ? 'บัญชีนี้ดูอย่างเดียว เพิ่มไม่ได้' : a.cancelled ? 'ใบจองถูกยกเลิกแล้ว' : `เพิ่มได้โดยแอดมินสาขา ${esc(a.br || '')} หรือผู้จัดการ/ผู้บริหาร`}</div></div>`;
+  // 1/12: a seller sees the sale terms of their own bookings only
+  if (isSales() && !isMine(a.sales)) return `<div class="mt-2 p-3 rounded-lg border border-line">${title}<div class="text-sm text-muted mt-1">ดูได้เฉพาะเซลล์เจ้าของใบจอง</div></div>`;
   const hist = d.hist || [], req = d.req;
   return `<div class="mt-2 p-3 rounded-lg border border-line">${title}
     <table class="tbl text-sm mt-1"><tbody>${dealRows(d, cash).filter(([k]) => !DEAL_CAMP_ROWS.test(k)).map(([k, v]) => `<tr><td class="text-muted nowrap">${k}</td><td class="num">${esc(v)}</td></tr>`).join('')}</tbody></table>
@@ -100,7 +102,7 @@ function dealBoxIn(a, m, D) {
       ${st.mayReq ? `<button class="btn btn-ghost btn-sm" data-act="deal-open" data-mode="req" data-id="${esc(a.id)}">ขอแก้ไขเงื่อนไข (เหลือ 1 ครั้ง · แอดมินอนุมัติ)</button>` : ''}</div>
     ${st.mineEdit ? '<div class="text-xs text-muted mt-1">แก้ได้จนกว่าจะส่งเบิกค่าคอม</div>' : !st.admin && canEditBooking(a) && a.rec.claim && a.rec.claim.status === 'back' ? '<div class="text-xs text-muted mt-1">ผจก. ส่งกลับ · แก้ได้เฉพาะแคมเปญที่เบิกค่าคอม ฝั่งบัญชีแจ้งแอดมิน</div>' : !st.admin && st.clLock && canEditBooking(a) ? '<div class="text-xs text-muted mt-1">ส่งเบิกค่าคอมแล้ว แก้ไม่ได้ · ต้องแก้แจ้งแอดมินสาขาหรือผู้จัดการ</div>' : ''}
     ${false ? `<div class="text-xs text-muted mt-1">${st.usedReq ? 'ใช้สิทธิ์ขอแก้ไขครบแล้ว ต้องแก้อีก แจ้งแอดมินสาขาหรือผู้จัดการ' : !st.salesWindow ? 'ขอแก้ไขได้ 1 ครั้งเมื่อไฟแนนซ์ผ่าน' : ''}</div>` : ''}
-    ${hist.length ? `<details class="mt-1"><summary class="text-xs cursor-pointer">ประวัติการแก้ไข</summary>${hist.slice().reverse().map(h => `<div class="text-xs text-muted">· ${fmtDT(h.at)} ${who(h)}${h.how ? ` (${esc(h.how)})` : ''}: ราคา ${money(h.price)} · ส่วนลด ${money(h.disc)}${h.down !== null && h.down !== undefined ? ` · ดาวน์ ${money(h.down)} · ${h.rate ?? '–'}% ${h.term ?? '–'} งวด` : ''} · ${esc(h.campaign || '–')} · Margin ${money(h.margin)}</div>`).join('')}</details>` : ''}</div>`;
+    ${hist.length ? `<details class="mt-1"><summary class="text-xs cursor-pointer">ประวัติการแก้ไข</summary>${hist.slice().reverse().map(h => `<div class="text-xs text-muted">· ${fmtDT(h.at)} ${who(h)}${h.how ? ` (${esc(h.how)})` : ''}: ราคา ${money(h.price)} · ส่วนลด ${money(h.disc)}${h.down !== null && h.down !== undefined ? ` · ดาวน์ ${money(h.down)} · ${h.rate ?? '–'}% ${h.term ?? '–'} งวด` : ''}${isSales() ? '' : ` · ${esc(h.campaign || '–')} · Margin ${money(h.margin)}`}</div>`).join('')}</details>` : ''}</div>`;
 }
 // the commission and the discount receipt read these
 function commDeal(a) {
@@ -235,7 +237,7 @@ function dealComVals(x, d, p, pend) {
 function dealComCan(a) { const d = a.rec.deal || {}; return !!d.at && isSales() && isMine(a.sales) && !a.cancelled && perms().write && !(typeof claimLocked === 'function' && claimLocked(a)); }
 // the line under the sale terms / on the claim cards when the two sets differ
 function dealComNote(a, D, short) {
-  const c = dealCom(a, D); if (!c || c.same) return '';
+  const c = dealCom(a, D); if (!c || c.same || isSales()) return '';
   const sg = c.diff > 0 ? '+' : '', t = `ค่าคอมคิดตามที่เซลล์เลือก: ${c.campaign}${c.privileges ? ' · ' + c.privileges : ''} · Margin ${money(c.margin)} (บัญชี ${money(num((a.rec.deal || {}).margin))} · ต่าง ${sg}${money(c.diff)})`;
   return short ? `<div class="text-xs mt-1 p-1 px-2 rounded" style="background:var(--warn-soft);color:var(--warn)">ค่าคอมตามเซลล์ ≠ บัญชี ${sg}${money(c.diff)} · ${esc(c.campaign)}${c.privileges ? ' · ' + esc(c.privileges) : ''}</div>` : `<div class="mt-2 p-2 rounded-lg text-sm" style="background:var(--warn-soft)">${esc(t)}${c.bad ? `<div class="text-xs" style="color:var(--bad)">${esc(c.bad)}</div>` : ''}<div class="text-xs text-muted">${esc(c.pick.from)} · แอดมินแก้เงื่อนไขฝั่งบัญชีไม่เปลี่ยนชุดค่าคอม · ผจก. ตรวจก่อนยืนยันเบิก</div></div>`;
 }
@@ -254,7 +256,7 @@ function dealComModal(m, D) {
       ${S2('priv_ln', 'Local Native', [['', 'ไม่ใช้'], ...(ln && !pv.bl.ln ? [['cash', `รับเงิน · ${money(ln.a1)}`], ['care', 'รับ Ultimate Care (ไม่เข้า Margin)']] : [])])}
       ${pv.pr.td ? S2('priv_td', 'e:N2 Test Drive', [['', 'ไม่ใช้'], ['1', `ทดลองขับ · ${money(pv.pr.td.a1)}`]]) : ''}
       <div class="field"><label for="dc-hk">ฮอนด้าเคียงข้างคุณ (บาท)</label><input id="dc-hk" type="number" min="0" step="1000" data-modal="v.priv_hk" value="${esc(v.priv_hk ?? '')}"></div></div>
-      <table class="tbl text-sm"><tbody><tr><td class="text-muted">Honda แคมเปญ</td><td class="num">${money(fill.margin_honda)}</td><td class="text-muted">บัญชี ${money(d.margin_honda)}</td></tr><tr><td class="text-muted">สิทธิพิเศษ</td><td class="num">${money(fill.margin_priv)}</td><td class="text-muted">บัญชี ${money(d.margin_priv)}</td></tr><tr><td><b>Margin ที่ใช้คิดค่าคอม</b></td><td class="num"><b>${money(fill.margin)}</b></td><td class="text-muted">บัญชี ${money(d.margin)}</td></tr></tbody></table>
+      <table class="w-full text-sm"><tbody><tr class="border-t border-line"><td class="py-1 text-muted">Honda แคมเปญ</td><td class="py-1 num">${money(fill.margin_honda)}</td></tr><tr class="border-t border-line"><td class="py-1 text-muted">สิทธิพิเศษ</td><td class="py-1 num">${money(fill.margin_priv)}</td></tr><tr class="border-t border-line"><td class="py-1"><b>Margin ที่ใช้คิดค่าคอม</b></td><td class="py-1 num"><b>${money(fill.margin)}</b></td></tr></tbody></table>
       <div class="flex gap-2 justify-end"><button class="btn btn-ghost" data-act="close">ยกเลิก</button><button class="btn btn-dark" data-act="dcom-save">บันทึก</button></div></div>`;
 }
 Object.assign(ACTIONS, {
@@ -275,6 +277,9 @@ Object.assign(ACTIONS, {
 const DEAL_CAMP_ROWS = /^(เซลล์เลือกแคมเปญ|แคมเปญ Honda|Honda แคมเปญ|สิทธิพิเศษ Honda|สิทธิพิเศษ \(Margin\)|รวม Margin)/;
 function dealCampTwo(a, d, D) {
   const c = dealCom(a, D) || {}, diff = num(c.margin) - num(d.margin);
+  // the seller: the commission column only (the accounting column is the company's)
+  if (isSales()) { if (!isMine(a.sales)) return ''; const r1 = (k, v, n) => `<tr class="border-t border-line align-top"><td class="py-1 pr-2 text-muted nowrap">${k}</td><td class="py-1 ${n ? 'num' : ''}">${v}</td></tr>`;
+    return `<div class="mt-2"><div class="text-xs font-semibold mb-1">แคมเปญที่ใช้คิดค่าคอม</div><table class="w-full text-sm"><tbody>${r1('แคมเปญ Honda', esc(c.campaign || '–'))}${r1('สิทธิพิเศษ Honda', esc(c.privileges || '–'))}${r1('Honda แคมเปญ', money(c.margin_honda), true)}${r1('สิทธิพิเศษ (Margin)', money(c.margin_priv), true)}${r1('<b>รวม Margin</b>', `<b>${money(c.margin)}</b>`, true)}</tbody></table>${c.bad ? `<div class="text-xs" style="color:var(--bad)">${esc(c.bad)}</div>` : ''}</div>`; }
   const row = (k, l, r, n) => `<tr class="border-t border-line align-top"><td class="py-1 pr-2 text-muted nowrap">${k}</td><td class="py-1 pr-2 ${n ? 'num' : ''}">${l}</td><td class="py-1 ${n ? 'num' : ''}">${r}</td></tr>`;
   const t = v => esc(v || '–');
   return `<div class="mt-2 overflow-x-auto"><table class="w-full text-sm"><tbody><tr class="text-xs text-muted"><td class="py-1"></td><td class="py-1 font-semibold" style="color:var(--ink)">ค่าคอม (เซลล์เลือก)</td><td class="py-1 font-semibold" style="color:var(--ink)">บัญชี (บริษัทเลือก)</td></tr>
