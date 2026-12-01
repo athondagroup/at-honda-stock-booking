@@ -139,7 +139,7 @@ Object.assign(ACTIONS, {
       dd.price = web.price; if (num(dd.margin_car) === oldAuto) dd.margin_car = '';
     }
     dd.purchase_to = isCash(r) ? 'ซื้อสด' : 'ไฟแนนซ์';
-    if (d.at && !dealState(a).admin) { const p = dealComPick(d); if ((p.campaign_id || '') !== (dd.campaign_id || '') || COM_PRIV.some(k => String(p[k] ?? '') !== String(dd[k] ?? ''))) { dd.campaign_id = p.campaign_id || ''; COM_PRIV.forEach(k => { dd[k] = p[k] ?? ''; }); dd.margin_honda = ''; dd.margin_priv = ''; } }
+    if (d.at && !dealState(a).admin) { const p = dealComPick(d, a); if ((p.campaign_id || '') !== (dd.campaign_id || '') || COM_PRIV.some(k => String(p[k] ?? '') !== String(dd[k] ?? ''))) { dd.campaign_id = p.campaign_id || ''; COM_PRIV.forEach(k => { dd[k] = p[k] ?? ''; }); dd.margin_honda = ''; dd.margin_priv = ''; } }
     S.modal.dealMode = el.dataset.mode || 'first'; S.modal.dealWhy = ''; render();
   },
   'deal-close'() { S.modal.deal = null; S.modal.dealMode = null; render(); },
@@ -201,8 +201,12 @@ Object.assign(ACTIONS, {
 // a car whose commission set differs from the accounting set before confirming it.
 // deal.com = { campaign_id, priv_gtg, priv_ln, priv_td, priv_hk, at, by, role, src }
 const COM_PRIV = ['priv_gtg', 'priv_ln', 'priv_td', 'priv_hk'];
-function dealComPick(d) {
+const COM_FROM = '2026-12-02T00:00:00+07:00';   // set to the go-live time of the commission set
+function claimPre(a) { const c = a && a.rec && a.rec.claim; return !!(c && c.status === 'ok' && (!c.ok_at || new Date(c.ok_at) < new Date(COM_FROM))); }
+function dealComPick(d, a) {
   if (d.com && d.com.at) return { ...d.com, from: d.com.src || 'เซลล์เลือก (ค่าคอม)' };
+  // confirmed for the commission before the two sets started (user 1/12: "ใช้ยอดเดิม"): the sale terms as confirmed
+  if (claimPre(a)) return { campaign_id: d.campaign_id || null, ...Object.fromEntries(COM_PRIV.map(k => [k, d[k] ?? null])), from: 'ผจก. ยืนยันเบิกก่อนแยกชุดค่าคอม · ใช้ยอดเดิม' };
   // older bookings: the seller's last own save, else the first entry (the booking / quotation); the campaign the seller picked if kept
   const vs = [...(d.hist || []), d], sv = [...vs].reverse().find(v => /^เซลล์/.test(v.role || '')), b = sv || vs[0] || d;
   // nothing the seller declared on record (keyed before the campaign field existed): the commission follows the sale terms
@@ -217,7 +221,7 @@ const COM_CACHE = new WeakMap();
 function dealCom(a, D) {
   const d = a.rec.deal || {}; if (!d.at) return null;
   const c0 = COM_CACHE.get(d); if (c0 && c0.v === S.dataV) return c0.r;
-  const p = dealComPick(d), pend = !p.campaign_id || p.campaign_id === 'pending';
+  const p = dealComPick(d, a), pend = !p.campaign_id || p.campaign_id === 'pending';
   const same = (p.campaign_id || '') === (d.campaign_id || '') && COM_PRIV.every(k => String(p[k] ?? '') === String(d[k] ?? '')) && (termEmpty(p.margin_honda) || num(p.margin_honda) === num(d.margin_honda));
   let r;
   if (same) r = { same: true, pick: p, pend, campaign: d.campaign, privileges: d.privileges, margin_honda: num(d.margin_honda), margin_priv: num(d.margin_priv), margin: num(d.margin), diff: 0, bad: '' };
@@ -262,7 +266,7 @@ function dealComModal(m, D) {
 Object.assign(ACTIONS, {
   'dcom-open'(el) {
     const a = atById(el.dataset.id); if (!a || !dealComCan(a)) return;
-    const p = dealComPick(a.rec.deal); S.modal = { kind: 'dealcom', id: a.id, v: { campaign_id: p.campaign_id || 'pending', ...Object.fromEntries(COM_PRIV.map(k => [k, p[k] ?? ''])) } }; render();
+    const p = dealComPick(a.rec.deal, a); S.modal = { kind: 'dealcom', id: a.id, v: { campaign_id: p.campaign_id || 'pending', ...Object.fromEntries(COM_PRIV.map(k => [k, p[k] ?? ''])) } }; render();
   },
   async 'dcom-save'() {
     const m = S.modal; if (!m || m.kind !== 'dealcom') return; const a = atById(m.id); if (!a || !dealComCan(a)) return;
