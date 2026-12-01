@@ -39,6 +39,7 @@ function renderModal(D) {
   else if (m.kind === 'cmx') { body = cmxModal(m, D); wide = true; }
   else if (m.kind === 'clsend') body = claimSendModal(m, D);
   else if (m.kind === 'clback') body = claimBackModal(m, D);
+  else if (m.kind === 'crback') body = crBackModal(m, D);
   else if (m.kind === 'catedit') { body = catEditModal(m); wide = true; }
   else if (m.kind === 'stassign') { body = stAssignModal(m, D); wide = true; }
   else if (m.kind === 'dio') { body = dioModal(m); wide = true; }

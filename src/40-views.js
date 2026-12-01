@@ -17,7 +17,7 @@ const ICON = {
 };
 const NAV = [
   { id: 'avail', label: 'รถว่าง' },
-  { id: 'comm', get label() { return isSales() ? 'ค่าคอมของฉัน' : 'อนุมัติค่าคอม'; } },
+  { id: 'comm', get label() { return isSales() ? 'ค่าคอมของฉัน' : S.role.role === 'admin' ? 'CSI สาขา' : 'อนุมัติค่าคอม'; } },
   { id: 'dash', label: 'ภาพรวม' }, { id: 'alerts', label: 'แจ้งเตือน' }, { id: 'inbox', get label() { return perms().approve ? 'รออนุมัติ' : 'คำขอของฉัน'; } }, { id: 'stock', label: 'สต็อก' }, { id: 'book', label: 'Booking' },
   { id: 'quota', label: 'Quota' }, { id: 'lock', label: 'ล็อกรถ' }, { id: 'sold', label: 'ส่งมอบ / แจ้งขาย' }, { id: 'flow', label: 'ขั้นตอนส่งมอบ' }, { id: 'receive', label: 'รับรถเข้า' },
   { id: 'upload', label: 'อัปเดตข้อมูล IDS' }, { id: 'campup', label: 'อัปเดตรายงานแคมเปญ' }, { id: 'campdb', label: 'ตารางแคมเปญรายเดือน' }, { id: 'admin', label: 'หลังบ้าน' }, { id: 'datafix', label: 'ข้อมูลผิด/ขาด' }
@@ -39,14 +39,14 @@ function badgeCounts(D) {
   };
 }
 // each role sees only the pages it works with: sales do not receive cars or upload IDS files
-const navFor = () => NAV.filter(n => !(isSales() && ['stock', 'quota', 'lock', 'sold', 'alerts', 'inbox'].includes(n.id)) && !(n.id === 'avail' && !isSales()) && !(isSales() && (n.id === 'receive' || n.id === 'upload' || n.id === 'campup' || n.id === 'campdb' || n.id === 'datafix')) && !(n.id === 'admin' && !adminCan()) && !(n.id === 'comm' && !(isSales() || claimApprover())));
+const navFor = () => NAV.filter(n => !(isSales() && ['stock', 'quota', 'lock', 'sold', 'alerts', 'inbox'].includes(n.id)) && !(n.id === 'avail' && !isSales()) && !(isSales() && (n.id === 'receive' || n.id === 'upload' || n.id === 'campup' || n.id === 'campdb' || n.id === 'datafix')) && !(n.id === 'admin' && !adminCan()) && !(n.id === 'comm' && !(isSales() || claimApprover() || S.role.role === 'admin')));
 // the menu shows 6 groups (ตกลง 13/10 แบบ ค); pages of one group switch with the tabs at the top of the page
 // ปรับตามบทวิเคราะห์ 19/10 (ตัวอย่างใน artifact): งานวันนี้ / ใบจอง / รถ / รายงาน + เพิ่มเติม (เครื่องมือแอดมิน/ผู้จัดการ)
 const GROUPS = [
   { id: 'work', label: 'งานวันนี้', get views() { return perms().approve ? ['inbox', 'alerts'] : ['alerts', 'inbox']; }, icon: 'alerts' },
   { id: 'bookg', label: 'ใบจอง', views: ['book'], icon: 'book' },
   { id: 'stockg', get label() { return isSales() ? 'รถว่าง' : 'รถ'; }, views: ['stock', 'quota', 'lock', 'sold', 'receive', 'avail'], icon: 'stock' },
-  { id: 'commg', get label() { return isSales() ? 'ค่าคอม' : 'อนุมัติค่าคอม'; }, views: ['comm'], icon: 'comm' },
+  { id: 'commg', get label() { return isSales() ? 'ค่าคอม' : S.role.role === 'admin' ? 'CSI สาขา' : 'อนุมัติค่าคอม'; }, views: ['comm'], icon: 'comm' },
   { id: 'dash', get label() { return isSales() || S.role.role === 'admin' ? 'สรุป' : 'รายงาน'; }, views: ['dash'] },
   { id: 'tools', label: 'เพิ่มเติม', views: ['datafix', 'upload', 'campup', 'campdb', 'admin'], icon: 'upload' }
 ];
