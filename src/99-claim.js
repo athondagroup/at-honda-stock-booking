@@ -18,8 +18,11 @@ function payFullDate(a) {
 }
 // the claim month of a booking: { d, m, pay } (pay: worked out from the payments) or null
 function claimMonthOf(a, D) {
-  const v = atVin(a), i = v && D.invByVin.get(v), id = i && !i.company ? i.idate || i.ddate : null;
-  const old = a.rec.comm_month || (id ? id.slice(0, 7) : null), oldD = id || (a.flow && a.flow.deliveredDate) || (old ? old + '-01' : null);
+  const v = atVin(a), i = v && D.invByVin.get(v), id0 = i && !i.company ? i.idate || i.ddate : null, dv = (a.flow && a.flow.deliveredDate) || (i && i.ddate) || null;
+  // an advance invoice (invoiced, not handed over yet) is not a sale of the paper era: the month is the later of invoice and delivery,
+  // and a car not delivered yet has no month until it is paid (1/12)
+  const id = id0 && dv ? (dv > id0 ? dv : id0) : id0 && a.flow && a.flow.history ? id0 : null;   // history: delivered before the web
+  const old = a.rec.comm_month || (id ? id.slice(0, 7) : null), oldD = id || dv || (old ? old + '-01' : null);
   const pf = payFullDate(a), pm = pf ? pf.slice(0, 7) : null;
   if (pm && pm >= claimFrom()) return { d: pf, m: pm, pay: true };
   if (old && (old < claimFrom() || pm)) return { d: oldD, m: old, pay: false };
