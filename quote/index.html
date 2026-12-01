@@ -3950,6 +3950,11 @@ const BANK_INTEREST_TABLES = {
   }
 };
 const BANK_LABELS = BANK_OPTIONS.reduce((acc, item) => ({ ...acc, [item.value]: item.label }), {});
+BANK_LABELS.TTB = "TTB / ทีทีบี";
+BANK_LABELS.KK = "KKP / เกียรตินาคินภัทร";
+const CAMP_BANK_OPTIONS = [...BANK_OPTIONS.map((b) => b.value === "SCB_STANDARD" ? { value: b.value, label: "SCB / ไทยพาณิชย์" } : b.value === "KK" ? { value: "KK", label: "KKP / เกียรตินาคินภัทร" } : b), { value: "TTB", label: "TTB / ทีทีบี" }];
+const BANK_TO_FINANCE_OPTION = { HLTC: "ฮอนด้า ลีสซิ่ง", KL: "กสิกรไทย", SCB_STANDARD: "ไทยพาณิชย์", KK: "เกียรตินาคิน", BAY: "กรุงศรี", TTB: "ธนชาต" };
+let AT_CAMP_BANK = "HLTC";
 const isScbStandardEligible = (mKey) => {
   return [...CITY_SERIES_MODEL_KEYS, "Civic eHEV", "Civic eHEV EL", "CR-V eHEV", "Accord eHEV", "HR-V eHEV", "eN2"].includes(mKey);
 };
@@ -4103,8 +4108,15 @@ const getAvailableFinanceTermOptions = ({
 } = {}) => {
   if (!mKey || financeType === "cash")
     return [];
-  if (hasCampaignInterestRate(mKey, campaignId))
-    return [...CALCULATOR_BASE_TERM_OPTIONS];
+  if (hasCampaignInterestRate(mKey, campaignId)) {
+    const base = [...CALCULATOR_BASE_TERM_OPTIONS];
+    const row = resolveRateTier(RATE_TABLE_MAP[mKey][campaignId], Number(downPct)).row;
+    if (row && selectedBank === "BAY" && row[90] !== undefined)
+      base.push(90);
+    if (row && selectedBank === "KK" && row[99] !== undefined)
+      base.push(99);
+    return base;
+  }
   if (financeType === "dsp")
     return getDspAllowedTerms(mKey, Number(downPct));
   const base = [...CALCULATOR_BASE_TERM_OPTIONS];
@@ -7351,7 +7363,7 @@ const getInterestRate = (mKey, opId, dPct, term, cType, isBeg, manualRate, isSpe
   const discountInfo = resolveInterestDiscounts({
     mKey,
     mode,
-    selectedBank: selectedBank || "HLTC",
+    selectedBank: selectedBank || AT_CAMP_BANK || "HLTC",
     customerType: cType,
     isBeg,
     isSpecialOcc,
@@ -7463,7 +7475,7 @@ const BookingFormModal = ({ initialData, onConfirm, onClose, isDSP, currentInsta
     deliveryYear: "",
     bookingDate: new Date().toISOString().split("T")[0],
     purchaseType: "installment",
-    financeOption: FINANCE_OPTIONS[0],
+    financeOption: initialData.financeOption || FINANCE_OPTIONS[0],
     customFinance: "",
     creditIns: "",
     creditInsBy: "down",
@@ -11667,11 +11679,14 @@ const App = () => {
   useEffect(() => {
     if (!isCampaignFinanceSelectable(selectedModelKey, campaign?.id)) {
       setFinanceType("standard");
-      setSelectedBank("HLTC");
+      if (!CAMP_BANK_OPTIONS.some((b) => b.value === selectedBank))
+        setSelectedBank("HLTC");
     } else if (!currentFinanceModes.includes(financeType)) {
       setFinanceType(currentFinanceModes.includes("standard") ? "standard" : currentFinanceModes[0] || "standard");
     }
     if (financeType !== "standard") {
+      setSelectedBank("HLTC");
+    } else if (isCampaignFinanceSelectable(selectedModelKey, campaign?.id) && currentFinanceModes.includes("standard") && !BANK_OPTIONS.some((b) => b.value === selectedBank)) {
       setSelectedBank("HLTC");
     }
   }, [selectedModelKey, campaign?.id, currentFinanceModes, financeType]);
@@ -12264,7 +12279,7 @@ const App = () => {
         downAmount,
         deliveryAmount: totalOnDelivery,
         financeAmount,
-        bankLabel: financeType === "standard" ? BANK_LABELS[selectedBank] || selectedBank : financeType === "dsp" ? "Double Smile Plus" : "อัตราแคมเปญ",
+        bankLabel: financeType === "standard" ? hasPromoRateForCurrentCampaign ? `อัตราแคมเปญ · ${BANK_LABELS[selectedBank] || selectedBank}` : BANK_LABELS[selectedBank] || selectedBank : financeType === "dsp" ? "Double Smile Plus" : "อัตราแคมเปญ",
         campaignName: campaign?.name || "",
         installments: makeInstallments((term) => calcInstallment(term), financeType === "cash" ? "ซื้อสด / ไม่มีค่างวด" : "ไม่เข้าเงื่อนไข")
       }];
@@ -13144,7 +13159,8 @@ const App = () => {
       setViewMode("quotation");
   }, [atCfg.viewer.loaded, atCfg.isAdmin, viewMode]);
   const financeLabel = financeType === "cash" ? "ซื้อสด" : hasPromoRateForCurrentCampaign ? "ดอกเบี้ยแคมเปญ" : financeType === "dsp" ? "Double Smile Plus" : "Standard Rate";
-  const bankLabelNow = financeType === "cash" ? "-" : !hasPromoRateForCurrentCampaign && financeType === "standard" ? BANK_LABELS[selectedBank] || selectedBank : "HLTC / Honda Leasing";
+  AT_CAMP_BANK = selectedBank || "HLTC";
+  const bankLabelNow = financeType === "cash" ? "-" : financeType === "standard" ? BANK_LABELS[selectedBank] || selectedBank : "HLTC / Honda Leasing";
   const interestDiscountInfo = resolveInterestDiscounts({ mKey: selectedModelKey, mode: activeInterestMode, selectedBank, customerType, isBeg: paymentType === "beginning", isSpecialOcc, isHondaLoyalty, isHondaCareSupport });
   const downInputValue = manualDownAmount !== null ? manualDownAmount : Math.round(netPrice * downPct / 100) === 0 ? "" : Math.round(netPrice * downPct / 100);
   const quoteFileName = (customerName || "").trim() || `${uiModelShort(uiModel)} ${grade?.name || ""}`.trim();
@@ -13610,7 +13626,7 @@ const App = () => {
     onCreate: handleGenerateSticker,
     onClose: () => setShowStickerModal(false)
   }), showBookingForm && /* @__PURE__ */ React.createElement(BookingFormModal, {
-    initialData: { customerName: customerName || "", customerPhone: "", fnPct: String(fnDefaultPct) },
+    initialData: { customerName: customerName || "", customerPhone: "", fnPct: String(fnDefaultPct), financeOption: financeType === "standard" ? BANK_TO_FINANCE_OPTION[selectedBank] || "" : "" },
     onConfirm: generateBookingImage,
     onClose: () => setShowBookingForm(false),
     isDSP,
@@ -14104,9 +14120,22 @@ const App = () => {
   }, currentAvailableBankOptions.map((bank) => /* @__PURE__ */ React.createElement("option", {
     key: bank.value,
     value: bank.value
-  }, bank.label)))), !isStandardEligible && /* @__PURE__ */ React.createElement("p", {
-    className: "text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-lg px-2 py-1.5 font-bold"
-  }, "ทางเลือกนี้ใช้ดอกเบี้ยแคมเปญ (HLTC) ตามตาราง"), isFlexibleCityOption4 && /* @__PURE__ */ React.createElement("p", {
+  }, bank.label)))), !isStandardEligible && /* @__PURE__ */ React.createElement("div", {
+    className: "flex flex-wrap items-center gap-2"
+  }, /* @__PURE__ */ React.createElement("label", {
+    htmlFor: "q-bank-camp",
+    className: "text-[11px] font-bold text-gray-500"
+  }, "ไฟแนนซ์"), /* @__PURE__ */ React.createElement("select", {
+    id: "q-bank-camp",
+    value: selectedBank,
+    onChange: (e) => setSelectedBank(e.target.value),
+    className: "flex-1 sm:flex-none bg-blue-50 border border-blue-200 rounded-lg px-2 py-2 sm:py-1.5 text-xs font-bold text-blue-900"
+  }, CAMP_BANK_OPTIONS.map((bank) => /* @__PURE__ */ React.createElement("option", {
+    key: bank.value,
+    value: bank.value
+  }, bank.label))), /* @__PURE__ */ React.createElement("p", {
+    className: "w-full text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-lg px-2 py-1.5 font-bold"
+  }, "ทางเลือกนี้ใช้ดอกเบี้ยแคมเปญตามตาราง ทุกไฟแนนซ์ที่ร่วมแคมเปญ", availableFinanceTerms.some((t) => t > 84) ? ` · ${BANK_LABELS[selectedBank] || selectedBank} ผ่อนได้ถึง ${Math.max(...availableFinanceTerms)} งวด` : "")), isFlexibleCityOption4 && /* @__PURE__ */ React.createElement("p", {
     className: "text-[11px] text-blue-700 font-bold bg-blue-50 border border-blue-100 rounded-lg px-2 py-1.5"
   }, "ทางเลือก 4 เลือกได้: ซื้อสด / Standard Rate / Double Smile Plus — Standard Rate และ DSP ใช้อัตราดอกเบี้ยชุดเดียวกับ City ราคาแนะนำ"), isStandardEligible && financeType === "standard" && /* @__PURE__ */ React.createElement("p", {
     className: "text-[11px] text-red-600 font-bold"

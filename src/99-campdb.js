@@ -6,8 +6,8 @@ const CDB_SHEET = '17pqWhpWAcj_rqg5jkzqCIVCGj3Awno__aqpIUZ_sSI8';
 const CDB_TAB = { camp: 'แคมเปญ Honda', margin: 'Margin มาตรฐาน', priv: 'สิทธิพิเศษ Honda' };
 const CDB_LAST = { camp: 'P', margin: 'J', priv: 'J' };
 const CDB_MKEY = { accord: 'Accord e:HEV', crv: 'CR-V e:HEV', city: 'City e:HEV', cityHb: 'City HB e:HEV', civic: 'Civic e:HEV', hrv: 'HR-V e:HEV', en2: 'e:N2', step: 'STEP WGN e:HEV', avancier: 'Avancier' };
-const CDB_PRIV = { gtg: 'Gen to Gen', ln: 'Local Native', hk: 'ฮอนด้าเคียงข้างคุณ', td: 'e:N2 Test Drive (เงินสนับสนุน)', loyalty: 'Honda Loyalty (ลดดอกเบี้ย −0.15%)', fj: 'First Jobber (ลดดอกเบี้ย −0.10%)', yto: "You're the One (ลดดอกเบี้ย −0.15%)" };
-const CDB_PRIVM = { city: 'New City', cityHb: 'City Hatchback', civic: 'New Civic', hrv: 'New HR-V', accord: 'New Accord', crv: 'New CR-V', en2: 'e:N2', step: 'STEP WGN', all: 'ทุกรุ่นที่ร่วม' };
+const CDB_PRIV = { gtg: 'Gen to Gen', ln: 'Local Native', hk: 'ฮอนด้าเคียงข้างคุณ', td: 'e:N2 Test Drive (เงินสนับสนุน)', loyalty: 'Honda Loyalty (ลดดอกเบี้ย −0.15%)', fj: 'First Jobber (ลดดอกเบี้ย −0.10%)', yto: "You're the One (ลดดอกเบี้ย −0.15%)", rate_off: 'โปรเสริม: ส่วนลดดอกเบี้ย (ยอด = %)', fuel: 'โปรเสริม: บัตรเติมน้ำมัน (ยอด = บาท)' };
+const CDB_PRIVM = { city: 'New City', cityHb: 'City Hatchback', civic: 'New Civic', hrv: 'New HR-V', accord: 'New Accord', crv: 'New CR-V', en2: 'e:N2', step: 'STEP WGN', avancier: 'AVANCIER', all: 'ทุกรุ่นที่ร่วม' };
 const cdbDocId = k => k === 'camp' ? 'campaigns' : k === 'priv' ? 'privileges' : 'margins';
 const cdbDoc = k => S.ref.get(cdbDocId(k)) || {};
 const cdbCan = () => campUpCan();
@@ -95,7 +95,7 @@ function cdbLogBox(k) {
 function cdbPrivView(D) {
   const k = 'priv', can = cdbCan(), rows = cdbRows(k), ms = cdbMonths(k), M = ms.includes(S.filters.cdbMonth) ? S.filters.cdbMonth : ms[0] || '', list = rows.filter(r => r.month === M), d = cdbDoc(k);
   const tabBtn = (id, t) => `<button type="button" class="tab" aria-selected="${k === id}" data-act="cdb-tab" data-t="${id}">${t}</button>`;
-  const body = list.map(r => `<tr class="${r.active === false ? 'opacity-50' : ''}"><td>${esc(r.name || CDB_PRIV[r.priv] || r.priv)}</td><td>${esc(r.model || CDB_PRIVM[r.mkey] || r.mkey)}</td><td class="text-right num">${r.a1 ? money(r.a1) : '–'}</td><td class="text-right num">${r.a2 ? money(r.a2) : '–'}</td>
+  const body = list.map(r => `<tr class="${r.active === false ? 'opacity-50' : ''}"><td>${esc(r.name || CDB_PRIV[r.priv] || r.priv)}</td><td>${esc(r.model || CDB_PRIVM[r.mkey] || r.mkey)}</td><td class="text-right num">${r.a1 ? (r.priv === 'rate_off' ? r.a1 + '%' : money(r.a1)) : '–'}</td><td class="text-right num">${r.a2 ? money(r.a2) : '–'}</td>
     <td class="nowrap">${r.active === false ? chip('ปิด', 'neutral') : chip('ใช้', 'good')}${r.dirty ? ' ' + chip('ยังไม่ส่งขึ้นชีต', 'warn') : ''}</td><td>${can ? `<button type="button" class="btn btn-ghost btn-sm" data-act="cdb-edit" data-k="${k}" data-key="${esc(cdbRowKey(k, r))}">แก้ไข</button>` : ''}</td></tr>`).join('');
   return `${pageHead('ตารางแคมเปญรายเดือน', 'สิทธิพิเศษ Honda (Gen to Gen, Local Native, เคียงข้างคุณ, สิทธิลดดอกเบี้ย) ต่อรุ่น · ข้อมูลในเว็บเป็นตัวหลัก ส่งขึ้นชีตแท็บ "สิทธิพิเศษ Honda"')}
   <div class="flex gap-1 border-b border-line mb-3" role="tablist">${tabBtn('camp', 'แคมเปญ Honda')}${tabBtn('margin', 'Margin มาตรฐาน')}${tabBtn('priv', 'สิทธิพิเศษ Honda')}</div>
