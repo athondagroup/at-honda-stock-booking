@@ -55,7 +55,7 @@ function marginRowsBuiltIn() {
 function marginRows() { const d = S.ref.get('margins'); return d && Array.isArray(d.rows) && d.rows.length ? d.rows.filter(r => r.active !== false) : marginRowsBuiltIn(); }
 function termsModelKey(model) {
   const m = String(model || '').toUpperCase();
-  return m.startsWith('CITY HATCH') ? 'cityHb' : m.startsWith('CITY') ? 'city' : m.startsWith('CIVIC') ? 'civic' : m.startsWith('HR-V') ? 'hrv' : m.startsWith('ACCORD') ? 'accord' : m.startsWith('CR-V') ? 'crv' : m.startsWith('E:N2') ? 'en2' : m.startsWith('STEP') ? 'step' : null;
+  return m.startsWith('CITY HATCH') ? 'cityHb' : m.startsWith('CITY') ? 'city' : m.startsWith('CIVIC') ? 'civic' : m.startsWith('HR-V') ? 'hrv' : m.startsWith('ACCORD') ? 'accord' : m.startsWith('CR-V') ? 'crv' : m.startsWith('E:N2') ? 'en2' : m.startsWith('STEP') ? 'step' : m.startsWith('AVANCIER') ? 'avancier' : null;
 }
 function campKeysFor(x) {
   const k = termsModelKey(x.model), g = String(x.grade || '').toUpperCase();

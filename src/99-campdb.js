@@ -5,7 +5,7 @@
 const CDB_SHEET = '17pqWhpWAcj_rqg5jkzqCIVCGj3Awno__aqpIUZ_sSI8';
 const CDB_TAB = { camp: 'แคมเปญ Honda', margin: 'Margin มาตรฐาน', priv: 'สิทธิพิเศษ Honda' };
 const CDB_LAST = { camp: 'P', margin: 'H', priv: 'J' };
-const CDB_MKEY = { accord: 'Accord e:HEV', crv: 'CR-V e:HEV', city: 'City e:HEV', cityHb: 'City HB e:HEV', civic: 'Civic e:HEV', hrv: 'HR-V e:HEV', en2: 'e:N2', step: 'STEP WGN e:HEV' };
+const CDB_MKEY = { accord: 'Accord e:HEV', crv: 'CR-V e:HEV', city: 'City e:HEV', cityHb: 'City HB e:HEV', civic: 'Civic e:HEV', hrv: 'HR-V e:HEV', en2: 'e:N2', step: 'STEP WGN e:HEV', avancier: 'Avancier' };
 const CDB_PRIV = { gtg: 'Gen to Gen', ln: 'Local Native', hk: 'ฮอนด้าเคียงข้างคุณ', td: 'e:N2 Test Drive (เงินสนับสนุน)', loyalty: 'Honda Loyalty (ลดดอกเบี้ย −0.15%)', fj: 'First Jobber (ลดดอกเบี้ย −0.10%)', yto: "You're the One (ลดดอกเบี้ย −0.15%)" };
 const CDB_PRIVM = { city: 'New City', cityHb: 'City Hatchback', civic: 'New Civic', hrv: 'New HR-V', accord: 'New Accord', crv: 'New CR-V', en2: 'e:N2', step: 'STEP WGN', all: 'ทุกรุ่นที่ร่วม' };
 const cdbDocId = k => k === 'camp' ? 'campaigns' : k === 'priv' ? 'privileges' : 'margins';
@@ -23,7 +23,7 @@ function cdbRows(k) {
 const cdbRowKey = (k, r) => k === 'priv' ? r.month + '|' + r.priv + '|' + r.mkey : k === 'camp' ? r.month + '|' + r.id : r.month + '|' + (r.model || r.mkey);
 function cdbMkey(model) {
   const m = String(model || '').toUpperCase();
-  return /^CITY ?(HB|HATCH)/.test(m) ? 'cityHb' : m.startsWith('CITY') ? 'city' : m.startsWith('CIVIC') ? 'civic' : m.startsWith('HR-V') ? 'hrv' : m.startsWith('ACCORD') ? 'accord' : m.startsWith('CR-V') ? 'crv' : m.startsWith('E:N2') ? 'en2' : m.startsWith('STEP') ? 'step' : '';
+  return /^CITY ?(HB|HATCH)/.test(m) ? 'cityHb' : m.startsWith('CITY') ? 'city' : m.startsWith('CIVIC') ? 'civic' : m.startsWith('HR-V') ? 'hrv' : m.startsWith('ACCORD') ? 'accord' : m.startsWith('CR-V') ? 'crv' : m.startsWith('E:N2') ? 'en2' : m.startsWith('STEP') ? 'step' : m.startsWith('AVANCIER') ? 'avancier' : '';
 }
 const cdbPct = s => { const t = String(s ?? '').replace(/[^\d.]/g, ''); return t ? Number(t) / 100 : 0; };
 const cdbPctTxt = v => (Math.round(Number(v || 0) * 1000) / 10) + '%';
