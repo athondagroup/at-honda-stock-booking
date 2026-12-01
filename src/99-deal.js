@@ -27,7 +27,9 @@ function dealState(a) {
   const first = !d.at, admin = live && dealAdmin(a), own = open && canEditBooking(a);
   const reqOpen = !!(d.req && d.req.at);
   const salesWindow = isCash(a.rec) || !!(fl.done && fl.done.fin);
-  return { d, first, admin, mayFirst: first && (own || admin), mayAdmin: !first && admin, mayReq: !first && own && !admin && !reqOpen && !d.sales_edit && salesWindow && !poLocked(a),
+  // 1/12: the seller changes the terms directly (no approval) until the car is sent for the commission claim; then only the admin and up
+  const clLock = typeof claimLocked === 'function' && claimLocked(a), clBack = !!(a.rec.claim && a.rec.claim.status === 'back'), mineEdit = !first && own && !admin && !clLock && !clBack;   // sent back: the commission set only ("แคมเปญที่เบิกค่าคอม")
+  return { d, first, admin, mayFirst: first && (own || admin), mayAdmin: !first && (admin || mineEdit), mineEdit, clLock, mayReq: false,
     usedReq: !!d.sales_edit, reqOpen, salesWindow };
 }
 function dealRows(d, cash) {
@@ -73,12 +75,12 @@ function dealBoxIn(a, m, D) {
     const v = { ...m.deal, ...(lockPrice || (web && num(m.deal.price_add)) ? { price: dealPriceAt(web, m.deal) } : {}) };
     const paint = web && num(v.price) === dealPriceAt(web, v) ? web.paint : 0;
     const priceNote = web ? `ดึงจากราคาในเว็บ (${esc(web.src)})${web.paint ? ` · รวมค่าสี ${money(web.paint)}` : ''}${num(v.price_add) ? ` · บวกเพิ่ม ${money(num(v.price_add))} (ราคาเว็บ ${money(web.price)})` : ''}${!lockPrice && num(v.price) && num(v.price) !== dealPriceAt(web, v) ? ` · <b style="color:var(--warn)">ไม่ตรงราคาในเว็บ ${money(web.price)}</b>` : ''}` : 'ยังไม่มีราคารุ่น/เกรด/สีนี้ในเว็บ ใส่เอง';
-    const note = m.dealMode === 'first' ? 'บันทึกแล้ว เซลล์ขอแก้ได้อีก 1 ครั้งตอนไฟแนนซ์ผ่าน (แอดมินสาขาหรือผู้จัดการอนุมัติ)'
-      : m.dealMode === 'req' ? 'ขอแก้ได้ครั้งเดียว · ส่งแล้วรอแอดมินสาขาหรือผู้จัดการอนุมัติ ตัวเลขเดิมยังใช้อยู่จนกว่าจะอนุมัติ' : 'แอดมินขึ้นไปแก้ได้เลย ระบบเก็บตัวเลขเดิมไว้ในประวัติ';
+    const note = m.dealMode === 'first' ? 'ใช้ทั้งส่งบัญชีและคิดค่าคอม · เซลล์แก้ได้จนกว่าจะส่งเบิกค่าคอม · แอดมินแก้ทีหลังเปลี่ยนเฉพาะฝั่งบัญชี'
+      : m.dealMode === 'req' ? 'ขอแก้ได้ครั้งเดียว · ส่งแล้วรอแอดมินสาขาหรือผู้จัดการอนุมัติ ตัวเลขเดิมยังใช้อยู่จนกว่าจะอนุมัติ' : st.admin ? 'แอดมินขึ้นไปแก้ได้เลย เปลี่ยนเฉพาะฝั่งบัญชี (ค่าคอมยังตามที่เซลล์เลือก) · ระบบเก็บตัวเลขเดิมไว้ในประวัติ' : 'เซลล์แก้ได้เลยจนกว่าจะส่งเบิกค่าคอม · แคมเปญ/สิทธิพิเศษที่เลือกใช้คิดค่าคอม · ระบบเก็บตัวเลขเดิมไว้ในประวัติ';
     const swapSel = swap ? `<div class="field mb-2"><label for="dl-purchase_to">เงื่อนไขการซื้อ</label><select id="dl-purchase_to" data-modal="deal.purchase_to"><option ${cash ? 'selected' : ''}>ซื้อสด</option><option ${cash ? '' : 'selected'}>ไฟแนนซ์</option></select>${(m.deal.purchase_to === 'ซื้อสด') !== isCash(a.rec) ? `<span class="text-xs" style="color:var(--warn)">เปลี่ยนจาก${isCash(a.rec) ? 'ซื้อสด' : 'ไฟแนนซ์'} · ${cash ? 'ข้ามขั้นไฟแนนซ์ ไม่ต้องใส่ดาวน์/ผ่อน' : 'ต้องมีขั้นไฟแนนซ์ผ่านและใส่ดาวน์ ดอกเบี้ย งวด'}</span>` : ''}</div>` : '';
     return `<div class="mt-2 p-3 rounded-lg border border-line" style="background:var(--surface-2)">${title}<div class="mt-2">${swapSel}
       ${termsFields(x, v, { attr: 'data-modal', pre: 'deal', idp: 'dl', paint, priceDisc: true, lockPrice, priceNote, priceAdd: !!web, adm: st.admin && m.dealMode !== 'req', finCo: true })}</div>
-      ${m.dealMode === 'admin' && poLocked(a) ? `<div class="field mt-2"><label for="dl-why" class="req">เหตุผลที่แก้หลังส่งมอบ (บังคับ · เก็บในประวัติ)</label><input id="dl-why" data-modal="dealWhy" value="${esc(m.dealWhy || '')}" autocomplete="off" placeholder="เช่น Honda แจ้งเปลี่ยนทางเลือก / บัญชีตรวจพบ"></div>` : ''}
+      ${m.dealMode === 'admin' && st.admin && poLocked(a) ? `<div class="field mt-2"><label for="dl-why" class="req">เหตุผลที่แก้หลังส่งมอบ (บังคับ · เก็บในประวัติ)</label><input id="dl-why" data-modal="dealWhy" value="${esc(m.dealWhy || '')}" autocomplete="off" placeholder="เช่น Honda แจ้งเปลี่ยนทางเลือก / บัญชีตรวจพบ"></div>` : ''}
       ${m.dealMode === 'req' ? `<div class="field mt-2"><label for="dl-why" class="req">เหตุผลที่ขอแก้</label><input id="dl-why" data-modal="dealWhy" value="${esc(m.dealWhy || '')}" autocomplete="off" placeholder="เช่น ไฟแนนซ์อนุมัติดาวน์ 25%"></div>` : ''}
       <div class="text-xs text-muted mt-2">${note}</div>
       <div class="flex gap-2 mt-2"><button class="btn btn-dark btn-sm" data-act="deal-save" data-id="${esc(a.id)}">${m.dealMode === 'req' ? 'ส่งขอแก้ไข' : 'บันทึก'}</button><button class="btn btn-ghost btn-sm" data-act="deal-close">ยกเลิก</button></div></div>`;
@@ -96,7 +98,8 @@ function dealBoxIn(a, m, D) {
     ${dealComNote(a, D)}
     <div class="flex flex-wrap gap-2 mt-2">${dealComBtn(a)}${st.mayAdmin ? `<button class="btn btn-ghost btn-sm" data-act="deal-open" data-mode="admin" data-id="${esc(a.id)}">แก้ไขเงื่อนไข</button>` : ''}
       ${st.mayReq ? `<button class="btn btn-ghost btn-sm" data-act="deal-open" data-mode="req" data-id="${esc(a.id)}">ขอแก้ไขเงื่อนไข (เหลือ 1 ครั้ง · แอดมินอนุมัติ)</button>` : ''}</div>
-    ${!st.admin && canEditBooking(a) && !st.reqOpen && !st.mayReq && !poLocked(a) ? `<div class="text-xs text-muted mt-1">${st.usedReq ? 'ใช้สิทธิ์ขอแก้ไขครบแล้ว ต้องแก้อีก แจ้งแอดมินสาขาหรือผู้จัดการ' : !st.salesWindow ? 'ขอแก้ไขได้ 1 ครั้งเมื่อไฟแนนซ์ผ่าน' : ''}</div>` : ''}
+    ${st.mineEdit ? '<div class="text-xs text-muted mt-1">แก้ได้จนกว่าจะส่งเบิกค่าคอม</div>' : !st.admin && canEditBooking(a) && a.rec.claim && a.rec.claim.status === 'back' ? '<div class="text-xs text-muted mt-1">ผจก. ส่งกลับ · แก้ได้เฉพาะแคมเปญที่เบิกค่าคอม ฝั่งบัญชีแจ้งแอดมิน</div>' : !st.admin && st.clLock && canEditBooking(a) ? '<div class="text-xs text-muted mt-1">ส่งเบิกค่าคอมแล้ว แก้ไม่ได้ · ต้องแก้แจ้งแอดมินสาขาหรือผู้จัดการ</div>' : ''}
+    ${false ? `<div class="text-xs text-muted mt-1">${st.usedReq ? 'ใช้สิทธิ์ขอแก้ไขครบแล้ว ต้องแก้อีก แจ้งแอดมินสาขาหรือผู้จัดการ' : !st.salesWindow ? 'ขอแก้ไขได้ 1 ครั้งเมื่อไฟแนนซ์ผ่าน' : ''}</div>` : ''}
     ${hist.length ? `<details class="mt-1"><summary class="text-xs cursor-pointer">ประวัติการแก้ไข</summary>${hist.slice().reverse().map(h => `<div class="text-xs text-muted">· ${fmtDT(h.at)} ${who(h)}${h.how ? ` (${esc(h.how)})` : ''}: ราคา ${money(h.price)} · ส่วนลด ${money(h.disc)}${h.down !== null && h.down !== undefined ? ` · ดาวน์ ${money(h.down)} · ${h.rate ?? '–'}% ${h.term ?? '–'} งวด` : ''} · ${esc(h.campaign || '–')} · Margin ${money(h.margin)}</div>`).join('')}</details>` : ''}</div>`;
 }
 // the commission and the discount receipt read these
@@ -134,6 +137,7 @@ Object.assign(ACTIONS, {
       dd.price = web.price; if (num(dd.margin_car) === oldAuto) dd.margin_car = '';
     }
     dd.purchase_to = isCash(r) ? 'ซื้อสด' : 'ไฟแนนซ์';
+    if (d.at && !dealState(a).admin) { const p = dealComPick(d); if ((p.campaign_id || '') !== (dd.campaign_id || '') || COM_PRIV.some(k => String(p[k] ?? '') !== String(dd[k] ?? ''))) { dd.campaign_id = p.campaign_id || ''; COM_PRIV.forEach(k => { dd[k] = p[k] ?? ''; }); dd.margin_honda = ''; dd.margin_priv = ''; } }
     S.modal.dealMode = el.dataset.mode || 'first'; S.modal.dealWhy = ''; render();
   },
   'deal-close'() { S.modal.deal = null; S.modal.dealMode = null; render(); },
@@ -149,7 +153,11 @@ Object.assign(ACTIONS, {
     const paint = web && num(v.price) === dealPriceAt(web, v) ? web.paint : 0;
     const vals = { ...termsRecord(x, v, paint), price_src: web && num(v.price) === web.price ? web.src : web && num(v.price_add) && num(v.price) === dealPriceAt(web, v) ? web.src + ' + บวกราคา' : 'ใส่เอง', cash: x.cash, price_add: num(v.price_add) || null, price_add_note: num(v.price_add) ? String(v.price_add_note || '').trim() : null };
     // sales' pick vs the admin's: the sales' own choice is kept, the admin's is the one that counts
-    if (!st.admin) { vals.sales_camp_id = vals.campaign_id; vals.sales_camp = vals.campaign; vals.com = { campaign_id: vals.campaign_id, ...Object.fromEntries(COM_PRIV.map(k => [k, vals[k] ?? null])), ...actor(), src: 'เงื่อนไขขายที่เซลล์บันทึก' }; }
+    if (!st.admin) {
+      vals.sales_camp_id = vals.campaign_id; vals.sales_camp = vals.campaign; vals.com = { campaign_id: vals.campaign_id, ...Object.fromEntries(COM_PRIV.map(k => [k, vals[k] ?? null])), ...actor(), src: 'เงื่อนไขขายที่เซลล์บันทึก' };
+      const admTouched = !st.first && (prev.adm_camp_by || [...(prev.hist || []), prev].some(h => /แอดมิน|ผู้บริหาร|ผู้จัดการ/.test(h.how || '')));
+      if (admTouched) Object.assign(vals, termsRecord(x, { ...v, campaign_id: prev.campaign_id || '', ...Object.fromEntries(COM_PRIV.map(k => [k, prev[k] ?? ''])), margin_honda: prev.margin_honda ?? '', margin_priv: prev.margin_priv ?? '' }, paint), { adm_mode: prev.adm_mode || null, adm_file: prev.adm_file || null });
+    }
     else { vals.sales_camp_id = v.sales_camp_id || (prev.sales_camp_id ?? null) || null; vals.sales_camp = v.sales_camp || prev.sales_camp || null; vals.adm_mode = v.adm_mode || 'own'; vals.adm_file = v.adm_mode === 'own' ? v.adm_file || null : null; vals.adm_camp_by = vals.sales_camp_id && vals.campaign_id !== vals.sales_camp_id ? actor() : null; }
     if (mode === 'req') {
       const why = String(S.modal.dealWhy || '').trim(); if (!why) { toast('ใส่เหตุผลที่ขอแก้', 'bad'); $('#dl-why')?.focus(); return; }
@@ -157,9 +165,9 @@ Object.assign(ACTIONS, {
       return;
     }
     const first = mode === 'first';
-    const lockWhy = !first && poLocked(a) ? String(S.modal.dealWhy || '').trim() : '';
-    if (!first && poLocked(a) && !lockWhy) { toast('ส่งมอบแล้ว ต้องใส่เหตุผลที่แก้', 'bad'); $('#dl-why')?.focus(); return; }
-    const rec = { ...(first ? {} : prev), ...vals, ...actor(), how: first ? null : (lockWhy ? 'แอดมินแก้หลังส่งมอบ' : 'แอดมินแก้'), why: lockWhy || null, first: first ? actor() : prev.first || { at: prev.at, by: prev.by, role: prev.role }, hist: first ? [] : [...(prev.hist || []), dealOld(prev)], src: first ? 'ขั้นไฟแนนซ์' : prev.src };
+    const lockWhy = !first && st.admin && poLocked(a) ? String(S.modal.dealWhy || '').trim() : '';
+    if (!first && st.admin && poLocked(a) && !lockWhy) { toast('ส่งมอบแล้ว ต้องใส่เหตุผลที่แก้', 'bad'); $('#dl-why')?.focus(); return; }
+    const rec = { ...(first ? {} : prev), ...vals, ...actor(), how: first ? null : !st.admin ? 'เซลล์แก้' : (lockWhy ? 'แอดมินแก้หลังส่งมอบ' : 'แอดมินแก้'), why: lockWhy || null, first: first ? actor() : prev.first || { at: prev.at, by: prev.by, role: prev.role }, hist: first ? [] : [...(prev.hist || []), dealOld(prev)], src: first ? 'ขั้นไฟแนนซ์' : prev.src };
     if (await saveFlow(a, { deal: rec }, first ? 'บันทึกเงื่อนไขการขายแล้ว' : 'แก้ไขเงื่อนไขแล้ว')) {
       if (vals.fin_co && vals.fin_co !== a.rec.finance && !x.cash) await saveBk(a.id, 'เปลี่ยนบริษัทไฟแนนซ์', `${a.rec.finance || '–'} → ${vals.fin_co}`, r => { r.finance = vals.fin_co; });
       if (newPur) await saveBk(a.id, 'เปลี่ยนเงื่อนไขการซื้อ', `${wasCash ? 'ซื้อสด' : 'ไฟแนนซ์'} → ${newPur}${lockWhy ? ' · ' + lockWhy : ''}`, r => { r.purchase = newPur; });
