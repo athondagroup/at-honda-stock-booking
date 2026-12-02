@@ -850,3 +850,45 @@ resub(r"""\n\s*<button type="button" onClick=\{\(\) => setShowMoreActions\(v => 
 rep("""<div className="px-4 py-3 border-b border-gray-100 flex justify-between items-center"><h3 className="font-bold text-gray-800 text-sm">รายการ ({reportFiltered.length})</h3></div>""",
     """<div className="px-4 py-3 border-b border-gray-100 flex flex-wrap justify-between items-center gap-2"><h3 className="font-bold text-gray-800 text-sm">รายการ ({reportFiltered.length})</h3><div className="flex gap-1.5" role="group" aria-label="ประเภทรายการ">{[['all', 'ทั้งหมด'], ['booking', 'ใบจอง'], ['image', 'ใบเสนอราคา']].map(([k, t]) => <button key={k} type="button" onClick={() => setReportKind(k)} aria-pressed={reportKind === k} className={`px-3 py-1.5 rounded-full text-xs font-bold border ${reportKind === k ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-600 border-gray-200'}`}>{t}</button>)}</div></div>""")
 rep("""short: `เปรียบเทียบ ${savedQuotes.length}/5`""", """short: `เทียบ ${savedQuotes.length}/5`""")
+
+# 29. (2/12) ทุนของแถมที่อยู่ในรายการ FOC ยังว่าง (เพิ่มตอนเป็นรุ่นอื่น / รายการ FOC ยังโหลดไม่เสร็จ / ใบเก่า)
+#     → ใส่ทุนจาก FOC ของรุ่นปัจจุบันให้เองเมื่อช่องว่าง · เปลี่ยนรุ่นแล้วทุนที่ระบบใส่ให้ (เท่าทุน FOC รุ่นเดิม) เปลี่ยนตามรุ่นใหม่ · ทุนที่เซลล์พิมพ์เองไม่แตะ
+rep("""            }, [gifts, giftValues, atCfg.version]);""", """            }, [gifts, giftValues, atCfg.version]);
+            const focFillPrevModel = useRef(selectedModelKey);
+            useEffect(() => {
+                const prevModel = focFillPrevModel.current; focFillPrevModel.current = selectedModelKey;
+                setGiftValues(prev => {
+                    let ch = false;
+                    const next = prev.map((v, i) => {
+                        const nm = String(gifts[i] || '').trim();
+                        if (!nm || giftAutoKind(nm) || AT_GIFT_QUICK.some(x => x.l === nm && x.c !== undefined)) return v;
+                        const hit = findFocCost(nm, selectedModelKey);
+                        if (!hit || hit.cost === undefined || hit.cost === null || hit.cost === '') return v;
+                        const cur = String(v ?? '').trim();
+                        const old = prevModel !== selectedModelKey ? findFocCost(nm, prevModel) : null;
+                        if (cur === '' || (old && cur === String(old.cost))) { const nv = String(hit.cost); if (nv !== cur) { ch = true; return nv; } }
+                        return v;
+                    });
+                    return ch ? next : prev;
+                });
+            }, [gifts, selectedModelKey, atCfg.version]);""")
+
+# 30. (2/12) ช่องเลือก (แคมเปญ ไฟแนนซ์ ประกัน ค่าจด) บน iPad ใหญ่เกิน: กฎ 16px (กันซูม) ใช้กับ select เฉพาะจอมือถือ < 640px · กรอบเล็กลง
+rep("""            input[type="text"], input[type="number"], input[type="tel"], input[type="date"], input:not([type]), select, textarea { font-size: 16px !important; }
+        }""", """            input[type="text"], input[type="number"], input[type="tel"], input[type="date"], input:not([type]), textarea { font-size: 16px !important; }
+        }
+        @media (pointer: coarse) and (max-width: 639px) { select { font-size: 16px !important; } }
+        @media (pointer: coarse) and (min-width: 640px) { select.q-sel { font-size: 13px !important; } }""")
+rep("""className="w-full bg-yellow-50 border border-yellow-200 rounded-lg px-2 py-2 text-sm font-medium text-yellow-900 outline-none">""",
+    """className="q-sel w-full bg-yellow-50 border border-yellow-200 rounded-md px-2 py-1 text-[13px] font-medium text-yellow-900 outline-none">""")
+rep("""className="w-full sm:w-auto bg-blue-50 border border-blue-200 rounded-lg px-2 py-2 sm:py-1.5 text-xs font-bold text-blue-900">""",
+    """className="q-sel w-full sm:w-auto bg-blue-50 border border-blue-200 rounded-md px-2 py-1 text-xs font-bold text-blue-900">""")
+rep("""className="flex-1 sm:flex-none bg-blue-50 border border-blue-200 rounded-lg px-2 py-2 sm:py-1.5 text-xs font-bold text-blue-900">""",
+    """className="q-sel flex-1 sm:flex-none bg-blue-50 border border-blue-200 rounded-md px-2 py-1 text-xs font-bold text-blue-900">""")
+rep("""className="bg-white border border-gray-200 rounded px-1.5 py-1 font-bold text-blue-700">""", """className="q-sel bg-white border border-gray-200 rounded px-1.5 py-0.5 font-bold text-blue-700">""")
+rep("""className="bg-white border border-gray-200 rounded px-1 py-1">""", """className="q-sel bg-white border border-gray-200 rounded px-1 py-0.5">""")
+rep("""className="bg-white border border-gray-200 rounded px-1.5 py-1 text-gray-700" title={registrationFeeMatch""", """className="q-sel bg-white border border-gray-200 rounded px-1.5 py-0.5 text-gray-700" title={registrationFeeMatch""")
+rep("""className={`border rounded px-1.5 py-1 ${registrationPayer === 'dealer'""", """className={`q-sel border rounded px-1.5 py-0.5 ${registrationPayer === 'dealer'""")
+rep("""<div className="hide-in-image no-print rounded-lg bg-gray-50 border border-gray-200 p-2 text-xs space-y-1.5">""", """<div className="hide-in-image no-print rounded-md bg-gray-50 border border-gray-200 px-2 py-1.5 text-xs space-y-1">""")
+rep("""<div className="hide-in-image no-print flex flex-wrap items-center gap-2 rounded-lg bg-gray-50 border border-gray-200 p-2 text-xs">""", """<div className="hide-in-image no-print flex flex-wrap items-center gap-2 rounded-md bg-gray-50 border border-gray-200 px-2 py-1.5 text-xs">""")
+rep("""<p className="w-full text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-lg px-2 py-1.5 font-bold">ทางเลือกนี้ใช้ดอกเบี้ยแคมเปญ""", """<p className="w-full text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-md px-2 py-1 font-bold">ทางเลือกนี้ใช้ดอกเบี้ยแคมเปญ""")

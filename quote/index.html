@@ -1572,6 +1572,9 @@
   .text-\[12px\] {
     font-size: 12px;
   }
+  .text-\[13px\] {
+    font-size: 13px;
+  }
   .leading-5 {
     --tw-leading: calc(var(--spacing) * 5);
     line-height: calc(var(--spacing) * 5);
@@ -2907,8 +2910,10 @@
         html { -webkit-text-size-adjust: 100%; }
         button, select, label { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
         @media (pointer: coarse) {
-            input[type="text"], input[type="number"], input[type="tel"], input[type="date"], input:not([type]), select, textarea { font-size: 16px !important; }
+            input[type="text"], input[type="number"], input[type="tel"], input[type="date"], input:not([type]), textarea { font-size: 16px !important; }
         }
+        @media (pointer: coarse) and (max-width: 639px) { select { font-size: 16px !important; } }
+        @media (pointer: coarse) and (min-width: 640px) { select.q-sel { font-size: 13px !important; } }
         @media (max-width: 639px) {
             .table-responsive { margin-left: -2px; margin-right: -2px; }
         }
@@ -13605,6 +13610,33 @@ const App = () => {
       return ch ? next : prev;
     });
   }, [gifts, giftValues, atCfg.version]);
+  const focFillPrevModel = useRef(selectedModelKey);
+  useEffect(() => {
+    const prevModel = focFillPrevModel.current;
+    focFillPrevModel.current = selectedModelKey;
+    setGiftValues((prev) => {
+      let ch = false;
+      const next = prev.map((v, i) => {
+        const nm = String(gifts[i] || "").trim();
+        if (!nm || giftAutoKind(nm) || AT_GIFT_QUICK.some((x) => x.l === nm && x.c !== undefined))
+          return v;
+        const hit = findFocCost(nm, selectedModelKey);
+        if (!hit || hit.cost === undefined || hit.cost === null || hit.cost === "")
+          return v;
+        const cur = String(v ?? "").trim();
+        const old = prevModel !== selectedModelKey ? findFocCost(nm, prevModel) : null;
+        if (cur === "" || old && cur === String(old.cost)) {
+          const nv = String(hit.cost);
+          if (nv !== cur) {
+            ch = true;
+            return nv;
+          }
+        }
+        return v;
+      });
+      return ch ? next : prev;
+    });
+  }, [gifts, selectedModelKey, atCfg.version]);
   const privGtgRow = AT_PRIV.gtg[atMkey] || null;
   const privLnAmount = AT_PRIV.ln[atMkey] || 0;
   const addQuoteToRateTable = () => {
@@ -14159,7 +14191,7 @@ const App = () => {
   }, formatCurrency(insuranceCosts.customer)) : /* @__PURE__ */ React.createElement("span", {
     className: "w-auto text-right text-green-600 font-bold italic text-sm"
   }, expenses.insurance)), /* @__PURE__ */ React.createElement("div", {
-    className: "hide-in-image no-print rounded-lg bg-gray-50 border border-gray-200 p-2 text-xs space-y-1.5"
+    className: "hide-in-image no-print rounded-md bg-gray-50 border border-gray-200 px-2 py-1.5 text-xs space-y-1"
   }, /* @__PURE__ */ React.createElement("div", {
     className: "flex flex-wrap items-center gap-2"
   }, /* @__PURE__ */ React.createElement("i", {
@@ -14168,7 +14200,7 @@ const App = () => {
     id: "q-ins-years",
     value: insuranceDuration,
     onChange: (e) => setInsuranceDuration(parseInt(e.target.value)),
-    className: "bg-white border border-gray-200 rounded px-1.5 py-1 font-bold text-blue-700"
+    className: "q-sel bg-white border border-gray-200 rounded px-1.5 py-0.5 font-bold text-blue-700"
   }, /* @__PURE__ */ React.createElement("option", {
     value: 1
   }, "ประกันชั้น 1 · 1 ปี (HEI 26)"), /* @__PURE__ */ React.createElement("option", {
@@ -14185,7 +14217,7 @@ const App = () => {
     }, "ปี ", year), /* @__PURE__ */ React.createElement("select", {
       value: insurancePayers[year] || "customer",
       onChange: (e) => setInsurancePayers({ ...insurancePayers, [year]: e.target.value }),
-      className: "bg-white border border-gray-200 rounded px-1 py-1"
+      className: "q-sel bg-white border border-gray-200 rounded px-1 py-0.5"
     }, /* @__PURE__ */ React.createElement("option", {
       value: "honda"
     }, "ฮอนด้าแถม"), /* @__PURE__ */ React.createElement("option", {
@@ -14214,7 +14246,7 @@ const App = () => {
     className: "hide-in-image w-28 text-right bg-transparent border-b border-dashed border-gray-300 focus:border-red-500 outline-none py-0.5 font-medium text-gray-800 placeholder-gray-300",
     placeholder: "-"
   }))), /* @__PURE__ */ React.createElement("div", {
-    className: "hide-in-image no-print flex flex-wrap items-center gap-2 rounded-lg bg-gray-50 border border-gray-200 p-2 text-xs"
+    className: "hide-in-image no-print flex flex-wrap items-center gap-2 rounded-md bg-gray-50 border border-gray-200 px-2 py-1.5 text-xs"
   }, /* @__PURE__ */ React.createElement("i", {
     className: "fa-solid fa-file-signature text-gray-400"
   }), /* @__PURE__ */ React.createElement("select", {
@@ -14223,7 +14255,7 @@ const App = () => {
       setRegistrationType(e.target.value);
       setManualDealerRegistrationCost("");
     },
-    className: "bg-white border border-gray-200 rounded px-1.5 py-1 text-gray-700",
+    className: "q-sel bg-white border border-gray-200 rounded px-1.5 py-0.5 text-gray-700",
     title: registrationFeeMatch ? `ค่าจดทะเบียน ${registrationFeeMatch.model}` : "เลือกประเภทจดทะเบียน"
   }, /* @__PURE__ */ React.createElement("option", {
     value: "personal"
@@ -14235,7 +14267,7 @@ const App = () => {
       setRegistrationPayer(e.target.value);
       setManualDealerRegistrationCost("");
     },
-    className: `border rounded px-1.5 py-1 ${registrationPayer === "dealer" ? "bg-orange-50 border-orange-200 text-orange-700" : "bg-white border-gray-200 text-gray-700"}`
+    className: `q-sel border rounded px-1.5 py-0.5 ${registrationPayer === "dealer" ? "bg-orange-50 border-orange-200 text-orange-700" : "bg-white border-gray-200 text-gray-700"}`
   }, /* @__PURE__ */ React.createElement("option", {
     value: "customer"
   }, "ลูกค้าชำระ"), /* @__PURE__ */ React.createElement("option", {
@@ -14334,7 +14366,7 @@ const App = () => {
     id: "q-campaign",
     value: campaign?.id,
     onChange: (e) => setCampaign(OPTION_DATA[MODEL_MAPPING[uiModel]].find((c) => c.id === e.target.value)),
-    className: "w-full bg-yellow-50 border border-yellow-200 rounded-lg px-2 py-2 text-sm font-medium text-yellow-900 outline-none"
+    className: "q-sel w-full bg-yellow-50 border border-yellow-200 rounded-md px-2 py-1 text-[13px] font-medium text-yellow-900 outline-none"
   }, campaignOptionsFor(MODEL_MAPPING[uiModel], grade?.name).map((c) => /* @__PURE__ */ React.createElement("option", {
     key: c.id,
     value: c.id
@@ -14379,7 +14411,7 @@ const App = () => {
     id: "q-bank",
     value: selectedBank,
     onChange: (e) => setSelectedBank(e.target.value),
-    className: "w-full sm:w-auto bg-blue-50 border border-blue-200 rounded-lg px-2 py-2 sm:py-1.5 text-xs font-bold text-blue-900"
+    className: "q-sel w-full sm:w-auto bg-blue-50 border border-blue-200 rounded-md px-2 py-1 text-xs font-bold text-blue-900"
   }, currentAvailableBankOptions.map((bank) => /* @__PURE__ */ React.createElement("option", {
     key: bank.value,
     value: bank.value
@@ -14392,12 +14424,12 @@ const App = () => {
     id: "q-bank-camp",
     value: selectedBank,
     onChange: (e) => setSelectedBank(e.target.value),
-    className: "flex-1 sm:flex-none bg-blue-50 border border-blue-200 rounded-lg px-2 py-2 sm:py-1.5 text-xs font-bold text-blue-900"
+    className: "q-sel flex-1 sm:flex-none bg-blue-50 border border-blue-200 rounded-md px-2 py-1 text-xs font-bold text-blue-900"
   }, CAMP_BANK_OPTIONS.map((bank) => /* @__PURE__ */ React.createElement("option", {
     key: bank.value,
     value: bank.value
   }, bank.label))), /* @__PURE__ */ React.createElement("p", {
-    className: "w-full text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-lg px-2 py-1.5 font-bold"
+    className: "w-full text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-md px-2 py-1 font-bold"
   }, "ทางเลือกนี้ใช้ดอกเบี้ยแคมเปญตามตาราง ทุกไฟแนนซ์ที่ร่วมแคมเปญ", availableFinanceTerms.some((t) => t > 84) ? ` · ${BANK_LABELS[selectedBank] || selectedBank} ผ่อนได้ถึง ${Math.max(...availableFinanceTerms)} งวด` : "")), isFlexibleCityOption4 && /* @__PURE__ */ React.createElement("p", {
     className: "text-[11px] text-blue-700 font-bold bg-blue-50 border border-blue-100 rounded-lg px-2 py-1.5"
   }, "ทางเลือก 4 เลือกได้: ซื้อสด / Standard Rate / Double Smile Plus — Standard Rate และ DSP ใช้อัตราดอกเบี้ยชุดเดียวกับ City ราคาแนะนำ"), isStandardEligible && financeType === "standard" && /* @__PURE__ */ React.createElement("p", {
