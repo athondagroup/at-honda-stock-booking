@@ -7,6 +7,7 @@
 - `src/` โค้ดแอป (ไฟล์ JS แยกส่วน ใช้ร่วมกับเวอร์ชันใน claude.ai)
 - `web/` หน้าเข้าสู่ระบบและตัวเชื่อม Supabase (`gate.js`), ไอคอน, PWA
 - `supabase/migrations/` ตารางฐานข้อมูลและสิทธิ์ (RLS)
+- `supabase/functions/ai-read` AI วิเคราะห์ในหน้าสรุปผู้บริหาร (ต้องตั้ง secret `ANTHROPIC_API_KEY`)
 - `supabase/functions/gsheet` ดึงใบจองจาก Google Form (ต้องตั้ง secret `GOOGLE_SERVICE_ACCOUNT`)
 - `tools/build.sh` สร้าง `dist/index.html` (เว็บ) และ `dist/artifact.html` (claude.ai)
 

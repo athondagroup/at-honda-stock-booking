@@ -898,9 +898,10 @@ async function connect() {
   const cl = window.claude;
   if (!cl || typeof cl.use !== 'function') { S.mode = 'local'; render(); return; }
   try {
-    const [db, user, assets, downloads] = await Promise.all([cl.use('db'), cl.use('user'), cl.use('assets'), cl.use('downloads')]);
+    const [db, user, sample, assets, downloads] = await Promise.all([cl.use('db'), cl.use('user'), cl.use('sample'), cl.use('assets'), cl.use('downloads')]);
     S.cap.downloads = downloads || null;
     USER = user;
+    S.cap.sample = sample || null;   // the executive's "AI วิเคราะห์" only
     S.cap.assets = assets || null;
     if (user) {
       S.me = await user.me();

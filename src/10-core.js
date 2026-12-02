@@ -88,10 +88,11 @@ const S = {
   bookings: new Map(), locks: new Map(), vehicles: new Map(), receipts: new Map(), ids: new Map(), uploads: new Map(), ref: new Map(),
   idsV: 0, dataV: 0, cache: null,
   draft: { booking: null }, files: { bk: [], slip: [], fin: [], passbook: [], trade: [] },
+  ai: { exec: null },
   upl: { results: [], busy: false, msg: '' },
   filters: { model: '', status: '', q: '', specOpen: null, qModel: '', qMine: false, bq: '', bState: '', aq: '', qm: '', qs: '', rq: '' },
   modal: null, toast: null, pendingRender: false, profiles: {}, assetUrls: {},
-  cap: { assets: null, downloads: null }
+  cap: { sample: null, assets: null, downloads: null }
 };
 (function readHash() {
   const [v, sub] = (location.hash || '').replace('#', '').split('/');
