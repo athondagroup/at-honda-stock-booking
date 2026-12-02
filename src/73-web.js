@@ -5,4 +5,5 @@ Object.assign(ACTIONS, {
 });
 
 // choosing "อื่น ๆ" as the booking source in the edit window shows the box to type it
-document.addEventListener('change', ev => { const t = ev.target; if (t && t.dataset && t.dataset.modal === 'edit.source' && S.modal && S.modal.edit) render(); });
+// 3/12: เปลี่ยนช่องใดก็ได้ในฟอร์มแก้ไขใบจอง → วาดใหม่ ให้ช่อง "เหตุผลที่ขอแก้" และปุ่ม "บันทึก และส่งขออนุมัติ" ขึ้นทันที (เดิมขึ้นเฉพาะตอนเปลี่ยนแหล่งที่มา)
+document.addEventListener('change', ev => { const t = ev.target; if (t && t.dataset && /^edit\./.test(t.dataset.modal || '') && S.modal && S.modal.edit) render(); });
