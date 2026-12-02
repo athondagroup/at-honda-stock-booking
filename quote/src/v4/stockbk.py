@@ -850,3 +850,25 @@ resub(r"""\n\s*<button type="button" onClick=\{\(\) => setShowMoreActions\(v => 
 rep("""<div className="px-4 py-3 border-b border-gray-100 flex justify-between items-center"><h3 className="font-bold text-gray-800 text-sm">รายการ ({reportFiltered.length})</h3></div>""",
     """<div className="px-4 py-3 border-b border-gray-100 flex flex-wrap justify-between items-center gap-2"><h3 className="font-bold text-gray-800 text-sm">รายการ ({reportFiltered.length})</h3><div className="flex gap-1.5" role="group" aria-label="ประเภทรายการ">{[['all', 'ทั้งหมด'], ['booking', 'ใบจอง'], ['image', 'ใบเสนอราคา']].map(([k, t]) => <button key={k} type="button" onClick={() => setReportKind(k)} aria-pressed={reportKind === k} className={`px-3 py-1.5 rounded-full text-xs font-bold border ${reportKind === k ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-600 border-gray-200'}`}>{t}</button>)}</div></div>""")
 rep("""short: `เปรียบเทียบ ${savedQuotes.length}/5`""", """short: `เทียบ ${savedQuotes.length}/5`""")
+
+# 29. (2/12) ทุนของแถมที่อยู่ในรายการ FOC ยังว่าง (เพิ่มตอนเป็นรุ่นอื่น / รายการ FOC ยังโหลดไม่เสร็จ / ใบเก่า)
+#     → ใส่ทุนจาก FOC ของรุ่นปัจจุบันให้เองเมื่อช่องว่าง · เปลี่ยนรุ่นแล้วทุนที่ระบบใส่ให้ (เท่าทุน FOC รุ่นเดิม) เปลี่ยนตามรุ่นใหม่ · ทุนที่เซลล์พิมพ์เองไม่แตะ
+rep("""            }, [gifts, giftValues, atCfg.version]);""", """            }, [gifts, giftValues, atCfg.version]);
+            const focFillPrevModel = useRef(selectedModelKey);
+            useEffect(() => {
+                const prevModel = focFillPrevModel.current; focFillPrevModel.current = selectedModelKey;
+                setGiftValues(prev => {
+                    let ch = false;
+                    const next = prev.map((v, i) => {
+                        const nm = String(gifts[i] || '').trim();
+                        if (!nm || giftAutoKind(nm) || AT_GIFT_QUICK.some(x => x.l === nm && x.c !== undefined)) return v;
+                        const hit = findFocCost(nm, selectedModelKey);
+                        if (!hit || hit.cost === undefined || hit.cost === null || hit.cost === '') return v;
+                        const cur = String(v ?? '').trim();
+                        const old = prevModel !== selectedModelKey ? findFocCost(nm, prevModel) : null;
+                        if (cur === '' || (old && cur === String(old.cost))) { const nv = String(hit.cost); if (nv !== cur) { ch = true; return nv; } }
+                        return v;
+                    });
+                    return ch ? next : prev;
+                });
+            }, [gifts, selectedModelKey, atCfg.version]);""")

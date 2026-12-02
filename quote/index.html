@@ -13605,6 +13605,33 @@ const App = () => {
       return ch ? next : prev;
     });
   }, [gifts, giftValues, atCfg.version]);
+  const focFillPrevModel = useRef(selectedModelKey);
+  useEffect(() => {
+    const prevModel = focFillPrevModel.current;
+    focFillPrevModel.current = selectedModelKey;
+    setGiftValues((prev) => {
+      let ch = false;
+      const next = prev.map((v, i) => {
+        const nm = String(gifts[i] || "").trim();
+        if (!nm || giftAutoKind(nm) || AT_GIFT_QUICK.some((x) => x.l === nm && x.c !== undefined))
+          return v;
+        const hit = findFocCost(nm, selectedModelKey);
+        if (!hit || hit.cost === undefined || hit.cost === null || hit.cost === "")
+          return v;
+        const cur = String(v ?? "").trim();
+        const old = prevModel !== selectedModelKey ? findFocCost(nm, prevModel) : null;
+        if (cur === "" || old && cur === String(old.cost)) {
+          const nv = String(hit.cost);
+          if (nv !== cur) {
+            ch = true;
+            return nv;
+          }
+        }
+        return v;
+      });
+      return ch ? next : prev;
+    });
+  }, [gifts, selectedModelKey, atCfg.version]);
   const privGtgRow = AT_PRIV.gtg[atMkey] || null;
   const privLnAmount = AT_PRIV.ln[atMkey] || 0;
   const addQuoteToRateTable = () => {
