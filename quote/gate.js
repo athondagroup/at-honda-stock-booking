@@ -222,13 +222,17 @@
       showLogin(e ? `ลิงก์เข้าระบบใช้ไม่ได้ (${esc(e)}) ลิงก์ใช้ได้ครั้งเดียวและหมดอายุใน 1 ชั่วโมง กดส่งลิงก์ใหม่ หรือเข้าด้วยรหัสผ่าน` : q.get('code') ? 'ลิงก์นี้ต้องเปิดในเบราว์เซอร์เดียวกับที่กดส่งลิงก์ กดส่งลิงก์ใหม่อีกครั้ง' : '');
       return;
     }
-    try { await sb.rpc('claim_member'); } catch (e) { /* names only */ }
-    const { data: m } = await sb.from('members').select('*').eq('email', session.user.email.toLowerCase()).maybeSingle();
+    // ยิงพร้อมกัน (เน็ตช้าจะไม่ต้องรอทีละรอบ)
+    const [, mr, rr] = await Promise.all([
+      sb.rpc('claim_member').then(x => x, () => null),
+      sb.from('members').select('*').eq('email', session.user.email.toLowerCase()).maybeSingle(),
+      sb.from('docs').select('list:data->list').eq('col', 'ref').eq('id', 'sales').maybeSingle().then(x => x, () => null)]);
+    const m = mr && mr.data;
     if (!m || !m.active) { showWaiting(session.user.email); return; }
     // เซลล์: ต้องมีชื่อในรายชื่อเซลล์ของเว็บ AT stock และยังไม่ลาออก (รายชื่อเซลล์เป็นตัวกำหนดว่าใช้งานได้ไหม)
     if (m.role === 'sales') {
       let roster = null;
-      try { const { data: r } = await sb.from('docs').select('list:data->list').eq('col', 'ref').eq('id', 'sales').maybeSingle(); roster = r && Array.isArray(r.list) ? r.list : null; } catch (e) { roster = null; }
+      const r = rr && rr.data; roster = r && Array.isArray(r.list) ? r.list : null;
       const me = roster ? roster.find(x => x && x.name === m.sales_name) : null;
       if (roster && (!me || me.left)) { showSalesOff(session.user.email, m.sales_name, !!(me && me.left)); return; }
     }

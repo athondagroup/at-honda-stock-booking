@@ -554,5 +554,6 @@ rep("""                            if (el) {
                             else if (el) {
                                 el.classList.remove('card-shadow');""")
 exec(rd('stockbk.py'))
+exec(rd('dec26.py'))
 open(out, 'w', encoding='utf-8').write(s)
 print('patched', len(s))
