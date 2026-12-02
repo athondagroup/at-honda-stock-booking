@@ -70,7 +70,7 @@ function ltDrop(c, D) {
     <div style="padding:6px 10px"><input id="lt-why" class="lt-in" style="width:100%" placeholder="เหตุผล เช่น ลูกค้าเปลี่ยนเป็นรุ่นนี้"></div>
     <div style="padding:0 10px 8px;display:flex;gap:6px"><button class="btn btn-red btn-sm" data-act="lt-pick" data-vin="${esc(ltKey(c))}" data-k="${esc(a.k)}" data-why="1">ล็อกข้ามสเปก</button><button class="btn btn-ghost btn-sm" data-act="lt-specback">เลือกใบอื่น</button></div></div>`; }
   if (!q) return `<div class="lt-drop" role="listbox"><button type="button" class="lt-x" data-act="lt-cancel" aria-label="ปิด">✕ ปิด</button>${rows ? `<div class="lt-hint">${t.old ? 'ใบจองของล็อกนี้ + ' : ''}ใบจองสเปกนี้ที่ยังไม่มีรถ (พิมพ์ชื่อ / เลขใบจอง / เซลล์ เพื่อหาใบอื่น)</div>${rows}` : (ltDemoCar(c) ? '<div class="lt-hint">รถบริษัท (Demo): ล็อกได้เฉพาะใบจองที่บันทึก "ไม่ต้องมีฟอร์ม · รถ Demo" · พิมพ์ชื่อลูกค้า / เลขใบจอง</div>' : `<div class="lt-hint">ไม่มีใบจองสเปกนี้รอรถ · พิมพ์ชื่อลูกค้า / เลขใบจอง หรือ "ชื่อเล่นเซลล์ / ชื่อลูกค้า"</div>`)}</div>`;
-  return `<div class="lt-drop" role="listbox"><button type="button" class="lt-x" data-act="lt-cancel" aria-label="ปิด">✕ ปิด</button>${t.mode === 'ask' ? '<div class="lt-hint">ขอแก้ล็อกของคนอื่น: คนที่ล็อกไว้ต้องอนุมัติก่อน ล็อกเดิมยังอยู่</div>' : ''}
+  return `<div class="lt-drop" role="listbox"><button type="button" class="lt-x" data-act="lt-cancel" aria-label="ปิด">✕ ปิด</button>
     ${rows ? `<div class="lt-hint">พบ ${cands.length} ใบ · ใบจองที่ยังไม่มีรถ · สเปกตรงกันขึ้นก่อน${cands.length > 6 ? ' · เลื่อนดูเพิ่ม' : ''}</div>${rows}` : `<div class="lt-hint">ไม่พบใบจองที่ตรงกับ "${esc(q)}"</div>`}${ltDemoCar(c) ? '<div class="lt-hint">รถบริษัท (Demo): ล็อกได้เฉพาะใบจองที่บันทึก "ไม่ต้องมีฟอร์ม · รถ Demo"</div>' : temp + dealer}</div>`;
 }
 // the stock table's "ล็อก" cell for managers / the executive
@@ -96,7 +96,7 @@ function ltCell(c, D, p) {
   const own = ltMine(L);
   return `<div class="lt-cell">${txt} ${own
     ? `<button class="text-xs underline" style="color:var(--accent, #2563eb)" data-act="lt-edit" data-vin="${esc(ltKey(c))}">แก้</button> · <button class="text-xs underline" style="color:var(--accent, #2563eb)" data-act="lt-release" data-id="${esc(L.id)}">ปล่อย</button>`
-    : `<button class="text-xs underline" style="color:var(--accent, #2563eb)" data-act="lt-ask" data-vin="${esc(ltKey(c))}">ขอแก้</button>`}${own && L.replaced && ltRecent(L.requested_at) ? ` · <button class="text-xs underline" style="color:var(--accent, #2563eb)" data-act="lt-undo" data-id="${esc(L.id)}">↶ ย้อนกลับการแก้</button>` : ''}${warn}${askTxt}</div>`;
+    : `<button class="text-xs underline" style="color:var(--accent, #2563eb)" data-act="lt-edit" data-vin="${esc(ltKey(c))}" title="ล็อกของ ${esc(ltRoleShort(L))} · แก้ได้ทันที ระบบแจ้งสาขาให้">แก้</button>`}${own && L.replaced && ltRecent(L.requested_at) ? ` · <button class="text-xs underline" style="color:var(--accent, #2563eb)" data-act="lt-undo" data-id="${esc(L.id)}">↶ ย้อนกลับการแก้</button>` : ''}${warn}${askTxt}</div>`;
 }
 // the Quota page's "ล็อก" cell (11/11): typed like the stock page; a slot whose car is in stock types on the car
 function ltQuotaCell(q, D, p) { const u = q.car || ltUnitQ(q); return ltOpenCar(u) || ltLockOf(u, D) ? ltCell(u, D, p) : null; }
@@ -267,7 +267,8 @@ Object.assign(ACTIONS, {
     if (!old && ltDemoCar(c) && !(k !== 'temp' && k !== 'dealer' && ltDemoBk(D.bookings.find(b => b.key === k || (b.app && b.app.key === k))))) { toast('รถบริษัท (Demo) ล็อกได้เฉพาะใบจองที่บันทึก "ไม่ต้องมีฟอร์ม · รถ Demo"', 'bad'); return; }
     if (!old && !ltOpenCar(c) && !ltDemoCar(c)) { toast('รถคันนี้ล็อกแบบพิมพ์ไม่ได้ (IDS จัดสรรหรือออกใบกำกับแล้ว) ใช้ปุ่มขอล็อก', 'bad'); return; }
     if (!old && ltLockOf(c, D)) { toast('รถคันนี้มีล็อกแล้ว กดแก้ / ขอแก้แทน', 'bad'); return; }
-    const ask = t.mode === 'ask' && old && !ltMine(oldD || old);
+    // 2/12: managers / executives never ask: editing someone else's typed lock applies at once (the car's branch and the seller are told, the change is logged)
+    const ask = false, others = !!(old && !ltMine(oldD || old));
     const l = ltNew(c, D, k, q, ask ? { status: 'pending', start: null, end: null, approved_at: null, replaces: t.old, approver: old.typed_by || old.requested_by || null, approver_role: old.requested_role || null, notices: [] }
       : old ? { replaced: t.old } : null);
     if (!l) { toast('ไม่พบใบจองนี้', 'bad'); return; }
@@ -284,7 +285,8 @@ Object.assign(ACTIONS, {
       S.lt = null; toast(`ส่งคำขอแก้แล้ว รอ${l.approver_role || 'คนที่ล็อก'}อนุมัติ · ล็อกเดิมยังอยู่`); return;
     }
     // 19/11: the new lock is saved first, then the old one let go: a dropped connection never leaves the car with no lock
-    if (!await saveLock(id, l, old ? 'แก้ไขล็อก (พิมพ์ในหน้า Stock)' : 'ล็อก (พิมพ์ในหน้า Stock)', `"${l.sheet_text}" · หมด ${fmtD(l.end)}`)) return;
+    if (others) l.edited_from = { id: t.old, text: ltTextOf(old), by: old.typed_by || old.requested_by || null, role: old.requested_role || null };
+    if (!await saveLock(id, l, old ? (others ? `แก้ไขล็อกของ ${ltRoleShort(old)} (พิมพ์ในหน้า Stock)` : 'แก้ไขล็อก (พิมพ์ในหน้า Stock)') : 'ล็อก (พิมพ์ในหน้า Stock)', `${old ? `"${ltTextOf(old)}" → ` : ''}"${l.sheet_text}" · หมด ${fmtD(l.end)}`)) return;
     if (old && !await ltReleaseReplaced(t.old, l.sheet_text)) toast('ล็อกใหม่บันทึกแล้ว แต่ล็อกเดิมยังไม่ถูกปล่อย ระบบจะปล่อยให้เองเมื่อเปิดหน้าเว็บครั้งถัดไป', 'bad');
     if (l.type !== 'temp') await settleUnit(derive(), l, id);
     S.lt = null;
