@@ -173,3 +173,8 @@ rep("""                                                {!isStandardEligible && (
                                                 {!isStandardEligible && !qHelpOf(MODEL_MAPPING[uiModel], campaign?.id)?.dsp && (
                                                     <div className="flex flex-wrap items-center gap-2">
                                                         <label htmlFor="q-bank-camp\"""")
+# Honda Pro ดีcember (SP153/26) ไม่ร่วม: HR-V e:HEV ใหม่ / CR-V HRC TRAILSPORT (e:N2 / StepWGN / Avancier ไม่มีแถวสิทธิ์อยู่แล้ว) · user 2/12
+rep("            const promoAvail = { rate: financeType !== 'cash' && promoRateOk(selectedModelKey, activeInterestMode), fuel: promoFuelOk(selectedModelKey) };",
+    "            const promoNo = ['hrv27', 'hrv27E', 'crvHrc'].includes(campaignGroupFor(selectedModelKey, grade?.name || ''));\n            const promoAvail = { rate: !promoNo && financeType !== 'cash' && promoRateOk(selectedModelKey, activeInterestMode), fuel: !promoNo && promoFuelOk(selectedModelKey) };")
+rep("{(AT_PROMO.rate || AT_PROMO.fuel) && (promoAvail.rate || promoAvail.fuel || (AT_PROMO.rate && AT_PROMO.rate.mk.has(promoMk(selectedModelKey)))) && (",
+    "{!promoNo && (AT_PROMO.rate || AT_PROMO.fuel) && (promoAvail.rate || promoAvail.fuel || (AT_PROMO.rate && AT_PROMO.rate.mk.has(promoMk(selectedModelKey)))) && (")
