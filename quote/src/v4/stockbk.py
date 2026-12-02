@@ -872,3 +872,23 @@ rep("""            }, [gifts, giftValues, atCfg.version]);""", """            },
                     return ch ? next : prev;
                 });
             }, [gifts, selectedModelKey, atCfg.version]);""")
+
+# 30. (2/12) ช่องเลือก (แคมเปญ ไฟแนนซ์ ประกัน ค่าจด) บน iPad ใหญ่เกิน: กฎ 16px (กันซูม) ใช้กับ select เฉพาะจอมือถือ < 640px · กรอบเล็กลง
+rep("""            input[type="text"], input[type="number"], input[type="tel"], input[type="date"], input:not([type]), select, textarea { font-size: 16px !important; }
+        }""", """            input[type="text"], input[type="number"], input[type="tel"], input[type="date"], input:not([type]), textarea { font-size: 16px !important; }
+        }
+        @media (pointer: coarse) and (max-width: 639px) { select { font-size: 16px !important; } }
+        @media (pointer: coarse) and (min-width: 640px) { select.q-sel { font-size: 13px !important; } }""")
+rep("""className="w-full bg-yellow-50 border border-yellow-200 rounded-lg px-2 py-2 text-sm font-medium text-yellow-900 outline-none">""",
+    """className="q-sel w-full bg-yellow-50 border border-yellow-200 rounded-md px-2 py-1 text-[13px] font-medium text-yellow-900 outline-none">""")
+rep("""className="w-full sm:w-auto bg-blue-50 border border-blue-200 rounded-lg px-2 py-2 sm:py-1.5 text-xs font-bold text-blue-900">""",
+    """className="q-sel w-full sm:w-auto bg-blue-50 border border-blue-200 rounded-md px-2 py-1 text-xs font-bold text-blue-900">""")
+rep("""className="flex-1 sm:flex-none bg-blue-50 border border-blue-200 rounded-lg px-2 py-2 sm:py-1.5 text-xs font-bold text-blue-900">""",
+    """className="q-sel flex-1 sm:flex-none bg-blue-50 border border-blue-200 rounded-md px-2 py-1 text-xs font-bold text-blue-900">""")
+rep("""className="bg-white border border-gray-200 rounded px-1.5 py-1 font-bold text-blue-700">""", """className="q-sel bg-white border border-gray-200 rounded px-1.5 py-0.5 font-bold text-blue-700">""")
+rep("""className="bg-white border border-gray-200 rounded px-1 py-1">""", """className="q-sel bg-white border border-gray-200 rounded px-1 py-0.5">""")
+rep("""className="bg-white border border-gray-200 rounded px-1.5 py-1 text-gray-700" title={registrationFeeMatch""", """className="q-sel bg-white border border-gray-200 rounded px-1.5 py-0.5 text-gray-700" title={registrationFeeMatch""")
+rep("""className={`border rounded px-1.5 py-1 ${registrationPayer === 'dealer'""", """className={`q-sel border rounded px-1.5 py-0.5 ${registrationPayer === 'dealer'""")
+rep("""<div className="hide-in-image no-print rounded-lg bg-gray-50 border border-gray-200 p-2 text-xs space-y-1.5">""", """<div className="hide-in-image no-print rounded-md bg-gray-50 border border-gray-200 px-2 py-1.5 text-xs space-y-1">""")
+rep("""<div className="hide-in-image no-print flex flex-wrap items-center gap-2 rounded-lg bg-gray-50 border border-gray-200 p-2 text-xs">""", """<div className="hide-in-image no-print flex flex-wrap items-center gap-2 rounded-md bg-gray-50 border border-gray-200 px-2 py-1.5 text-xs">""")
+rep("""<p className="w-full text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-lg px-2 py-1.5 font-bold">ทางเลือกนี้ใช้ดอกเบี้ยแคมเปญ""", """<p className="w-full text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-md px-2 py-1 font-bold">ทางเลือกนี้ใช้ดอกเบี้ยแคมเปญ""")
