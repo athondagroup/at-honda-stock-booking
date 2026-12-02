@@ -63,6 +63,10 @@ function campKeysFor(x) {
   if (k === 'cityHb') return ['cityHb', 'cityHbRec'];
   if (k === 'civic') return /EL\+|RS/.test(g) ? ['civic'] : /EL/.test(g) ? ['civicEL'] : ['civic', 'civicEL'];
   if (k === 'crv' && /HUNT/.test(g)) return ['crvHunt', 'crv'];
+  // 2/12 (SP158/SP159): CR-V HRC TRAILSPORT has its own table · HR-V e:HEV ใหม่ (ปีรุ่น 2027, รุ่นย่อย HRC TRAILSPORT) has two tables
+  // (E / EL, HRC TRAILSPORT, RS); MY26 cars keep the old HR-V table ("ราคาเก่า แคมเปญเดิม"); year not known yet: both
+  if (k === 'crv' && /HRC/.test(g)) return ['crvHrc'];
+  if (k === 'hrv') { const y = Number(x.year) || 0, nw = /HRC/.test(g) || y >= 2027, isE = /^E:HEV E$/.test(g.trim()), nk = isE ? 'hrv27E' : 'hrv27'; return nw ? [nk] : y ? ['hrv'] : [nk, 'hrv']; }
   return k ? [k] : [];
 }
 // the months whose campaigns this sale may use
@@ -278,10 +282,10 @@ function termsCtxAt(a, D) {
   const vin = atVin(a), adv = vin ? advRec(vin) : null, inv = adv ? adv.idate : (vin && D.invByVin.get(vin) && D.invByVin.get(vin).idate) || (a.rec.inv_man && a.rec.inv_man.idate) || null;
   // the margin on the car is worked out on the real car price (web price list, no paint): never on a price added to or cut (10/11)
   const web = typeof dealWeb === 'function' ? dealWeb(a, D) : null;
-  const fl = a.rec.flow || {}; return { finCo: (fl.fin && fl.fin.company) || a.rec.finance || '', dsp: S.modal && S.modal.fin_dsp !== undefined && S.modal.fin_dsp !== null ? !!S.modal.fin_dsp : !!a.rec.dsp, model: a.model, grade: a.grade, color: a.color, cash: isCash(a.rec), bookDate: a.date || a.rec.booking_date || null, inv: inv || null, adv: !!adv, mbase: web && web.base > 0 ? web.base : null };
+  const fl = a.rec.flow || {}, car = vin && D && typeof carAny === 'function' ? carAny(vin, D) : null; return { year: (car && car.year) || a.rec.list_price_year || a.rec.price_year || null, finCo: (fl.fin && fl.fin.company) || a.rec.finance || '', dsp: S.modal && S.modal.fin_dsp !== undefined && S.modal.fin_dsp !== null ? !!S.modal.fin_dsp : !!a.rec.dsp, model: a.model, grade: a.grade, color: a.color, cash: isCash(a.rec), bookDate: a.date || a.rec.booking_date || null, inv: inv || null, adv: !!adv, mbase: web && web.base > 0 ? web.base : null };
 }
 // ---- the booking form: the same fields, price from the price list and the discount from the booking's own field
-function bookTermsCtx(d) { return { finCo: d.finance || '', dsp: !!d.dsp, model: d.model, grade: d.grade, color: d.color, cash: d.purchase === 'ซื้อสด', bookDate: d.booking_date || todayISO(), inv: null, adv: false }; }
+function bookTermsCtx(d) { return { year: d.price_year || null, finCo: d.finance || '', dsp: !!d.dsp, model: d.model, grade: d.grade, color: d.color, cash: d.purchase === 'ซื้อสด', bookDate: d.booking_date || todayISO(), inv: null, adv: false }; }
 function bookTermsPrice(d) { const p = d.model && d.grade && d.color ? bookPriceOf(d) : null; return p && p.exact ? { price: p.price, paint: p.extra > 0 && p.extra < p.price ? p.extra : 0 } : null; }
 function bookTermsBox(d) {
   if (!d.model || !d.grade || !d.color) return `<fieldset class="p-4 rounded-lg border border-line"><legend class="font-head font-semibold px-1">เงื่อนไขการขาย</legend><p class="text-sm text-muted">เลือกรุ่น เกรด สี ก่อน แล้วจะเลือกดาวน์ ผ่อน แคมเปญ และ Margin ได้</p></fieldset>`;

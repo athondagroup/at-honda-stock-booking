@@ -40,7 +40,9 @@ async function qbkOpen(id) {
   if (S.role.role !== 'sales' && g.sales) set('sales', fitSales(g.sales) || g.sales);
   if (!myBranch() && g.br && BR[g.br]) set('br', g.br);
   d.deal = JSON.parse(JSON.stringify(g.deal || {}));
-  if (g.price_tier === 'old') { d.price_tier = 'old'; d.price_year = g.price_year || ''; }
+  // 2/12: the price year always comes along (HR-V MY26 'ราคาเก่า' vs MY27 have the same grade names)
+  if (g.price_tier === 'old') d.price_tier = 'old';
+  if (g.price_year) d.price_year = g.price_year;
   d.quote_id = id;
   d.quote = { id, at: st.at || null, by: st.by || null, sum: g.sum || null, po: Array.isArray(g.po) ? g.po : [] };
   d.aiFields = filled;
@@ -51,7 +53,7 @@ async function qbkOpen(id) {
 }
 // the booking's price: the price list's current price, or ราคาเดิม when the quotation was made on an old-price model (ตกลง 24/11:
 // ใบจองใช้ราคาตามรุ่นราคาที่เลือกในใบเสนอราคา · คีย์ผิด แอดมินแก้ใน AT stock ได้) · picking another model / grade here goes back to the current price
-function bookPriceOf(d) { return priceOf(d.model, d.grade, d.color, (d.price_tier && d.price_year) || bookYear(d.model), d.price_tier === 'old'); }
+function bookPriceOf(d) { return priceOf(d.model, d.grade, d.color, d.price_year || bookYear(d.model), d.price_tier === 'old'); }
 document.addEventListener('change', ev => { const k = ev.target && ev.target.dataset && ev.target.dataset.draft; if ((k === 'booking.model' || k === 'booking.grade') && S.draft.booking) { S.draft.booking.price_tier = ''; S.draft.booking.price_year = ''; } }, true);
 // the banner over the booking form, and what goes to the accessories order later
 function qbkHead(d) {
@@ -92,6 +94,16 @@ function qbkAvail(D) {
   }
   (D.bookings || []).forEach(b => { const r = b.app && b.app.rec; if (b.state === 'waiting' && out[b.spec] && r && (r.price_tier === 'old' || r.price_old)) od(b.spec).w++; });
   for (const [k, o] of Object.entries(old)) out[k].o = { f: o.f, w: o.w, ...(Object.keys(o.b).length ? { b: o.b } : {}) };
+  // 2/12: per model year (HR-V e:HEV MY26 ราคาเก่า / MY27 ใหม่ share grade names): y[year] = { n: cars in stock, f: free,
+  // on / of: the old-price part of them, b: free per branch }
+  const yr = {};
+  for (const c of (D.cars && D.cars.values ? D.cars.values() : [])) {
+    if (!out[c.spec] || !c.year) continue;
+    const y = ((yr[c.spec] ||= {})[c.year] ||= { n: 0, f: 0, on: 0, of: 0, b: {} }), old = carOldPrice(c);
+    y.n++; if (old) y.on++;
+    if (c.status === 'free') { y.f++; if (old) y.of++; y.b[c.br] = (y.b[c.br] || 0) + 1; }
+  }
+  for (const [k, ys] of Object.entries(yr)) out[k].y = Object.fromEntries(Object.entries(ys).map(([y, v]) => [y, { n: v.n, f: v.f, on: v.on, of: v.of, ...(Object.keys(v.b).length ? { b: v.b } : {}) }]));
   return out;
 }
 // 30/11: same text whatever the key order (jsonb stores keys in its own order, so a plain compare always differed and every open web rewrote it)

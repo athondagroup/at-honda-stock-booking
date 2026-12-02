@@ -3753,6 +3753,37 @@ MODEL_COLORS["New City Hatchback Regular"] = (MODEL_COLORS["New City Hatchback"]
   ...item,
   grades: Array.isArray(item.grades) ? item.grades.map((g) => g === "Turbo S" ? "S" : g) : item.grades
 }));
+GRADES_DATA["HR-V eHEV"].unshift({ name: "e:HEV E (MY27)", price: 929000 }, { name: "e:HEV EL (MY27)", price: 1099000 }, { name: "e:HEV EL ภายในสีเทาเบจ (MY27)", price: 1099000 }, { name: "HRC TRAILSPORT (MY27)", price: 1127000 }, { name: "e:HEV RS (MY27)", price: 1207000 });
+GRADES_DATA["CR-V eHEV"].push({ name: "HRC TRAILSPORT", price: 1799000 });
+GRADES_DATA["New City Regular"].push({ name: "e:HEV RS (ภายในสีเทาแพลทินัม)", price: 779000 });
+(() => {
+  const add = (mk, name, grades, extra) => {
+    const c = (MODEL_COLORS[mk] || []).find((x) => x.name === name);
+    if (!c)
+      return;
+    c.grades = [...c.grades || [], ...grades];
+    if (c.priceByGrade || extra)
+      c.priceByGrade = { ...c.priceByGrade || {}, ...Object.fromEntries(grades.map((g) => [g, extra && extra[g] !== undefined ? extra[g] : c.price || 0])) };
+  };
+  const E = "e:HEV E (MY27)", EL = "e:HEV EL (MY27)", ELB = "e:HEV EL ภายในสีเทาเบจ (MY27)", T = "HRC TRAILSPORT (MY27)", RS = "e:HEV RS (MY27)";
+  add("HR-V eHEV", "Crystal Black Pearl", [E, EL, ELB, T, RS], { [E]: 8000, [EL]: 8000, [ELB]: 8000, [T]: 0, [RS]: 0 });
+  add("HR-V eHEV", "Meteoroid Gray Metallic", [E, EL], { [E]: 0, [EL]: 0 });
+  add("HR-V eHEV", "Platinum White Pearl", [E, EL, ELB, T, RS], { [E]: 12000, [EL]: 12000, [ELB]: 12000, [T]: 4000, [RS]: 4000 });
+  MODEL_COLORS["HR-V eHEV"].push({ name: "Urban Gray Pearl", grades: [T, RS], code: "#787C83", price: 0 });
+  MODEL_COLORS["HR-V eHEV"].push({ name: "Rose Gold Metallic หลังคาดำ", grades: [EL, RS], code: "#B76E79", price: 0, priceByGrade: { [EL]: 1e4, [RS]: 2000 } });
+  MODEL_COLORS["CR-V eHEV"].forEach((c) => {
+    if (c.name === "Urban Gray Pearl") {
+      c.grades = [...c.grades, "HRC TRAILSPORT"];
+      c.priceByGrade = { ...c.priceByGrade || {}, "HRC TRAILSPORT": 0 };
+    }
+  });
+  (MODEL_COLORS["New City Regular"] || []).forEach((c) => {
+    if (c.name === "สีขาวแพลทินัม") {
+      c.grades = [...c.grades, "e:HEV RS (ภายในสีเทาแพลทินัม)"];
+      c.priceByGrade = { ...c.priceByGrade || {}, "e:HEV RS (ภายในสีเทาแพลทินัม)": 0 };
+    }
+  });
+})();
 const BALLOON_RATE_CITY = { 48: 0.45, 60: 0.4, 84: 0.25 };
 const BALLOON_RATE_OTHERS = { 48: 0.4, 60: 0.35, 84: 0.2 };
 const BALLOON_RATE_STEPWGN = { 48: 0.5, 60: 0.45, 84: 0.3 };
@@ -4685,12 +4716,16 @@ const AT_GROUP_MKEY = {
   civic: "Civic eHEV",
   civicEL: "Civic eHEV EL",
   hrv: "HR-V eHEV",
+  hrv27: "HR-V eHEV",
+  hrv27E: "HR-V eHEV",
   accord: "Accord eHEV",
   crv: "CR-V eHEV",
   crvHunt: "CR-V eHEV",
+  crvHrc: "CR-V eHEV",
   en2: "eN2",
   step: "StepWgn eHEV"
 };
+const AT_SUB_GROUP = { crvHunt: { id: "H", tag: "HuNT · " }, crvHrc: { id: "T", tag: "" }, hrv27: { id: "N", tag: "" }, hrv27E: { id: "NE", tag: "" } };
 const cfgStr = (v) => v === undefined || v === null ? "" : String(v).trim();
 const cfgNum = (v) => {
   const t = cfgStr(v).replace(/[^\d.\-]/g, "");
@@ -4932,6 +4967,9 @@ const AT_PRICE_MAP = {
   eN2: { "e:N2": ["e:N2", "e:N2", 2026, "cur"] },
   "StepWgn eHEV": { "e:HEV SPADA": ["STEP WGN e:HEV", "e:HEV SPADA", 2026, "cur"] }
 };
+Object.assign(AT_PRICE_MAP["HR-V eHEV"], { "e:HEV E (MY27)": ["HR-V e:HEV", "e:HEV E", 2027, "cur"], "e:HEV EL (MY27)": ["HR-V e:HEV", "e:HEV EL", 2027, "cur"], "e:HEV EL ภายในสีเทาเบจ (MY27)": ["HR-V e:HEV", "e:HEV EL", 2027, "cur"], "HRC TRAILSPORT (MY27)": ["HR-V e:HEV", "HRC TRAILSPORT", 2027, "cur"], "e:HEV RS (MY27)": ["HR-V e:HEV", "e:HEV RS", 2027, "cur"] });
+AT_PRICE_MAP["CR-V eHEV"]["HRC TRAILSPORT"] = ["CR-V e:HEV", "HRC TRAILSPORT", 2027, "cur"];
+AT_PRICE_MAP["New City Regular"]["e:HEV RS (ภายในสีเทาแพลทินัม)"] = ["CITY e:HEV", "e:HEV RS", 2027, "cur"];
 const AT_COLOR_CODE = [
   [/ทาฟเฟต้า|taffeta/i, "TTW"],
   [/แพลทินัม|platinum white/i, "PMW"],
@@ -4942,6 +4980,7 @@ const AT_COLOR_CODE = [
   [/เออร์เบิน หลังคาดำ/i, "UBB"],
   [/เออร์เบิน|urban gray/i, "UBG"],
   [/แคนยอน|canyon/i, "CYB"],
+  [/rose ?gold|โรสโกลด์/i, "RS1"],
   [/lunar|ลูน่า/i, "LUS"],
   [/ignite/i, "IRB"],
   [/sunlight/i, "PSW"],
@@ -4961,7 +5000,7 @@ const AT_SOURCES = ["Walk-in", "Call", "ลูกค้าแนะนำ", "Onl
 const AT_COMPANY = { PSC: "บริษัท เอที ฮอนด้า ออโตโมบิล (ภาษีเจริญ) จำกัด", ATE: "บริษัท เอที ฮอนด้า ออโตโมบิล (เอกชัย-บางบอน) จำกัด", SPH: "บริษัท เอที ฮอนด้า ออโตโมบิล (สามพราน) จำกัด", KPA: "บริษัท เอที ฮอนด้า ออโตโมบิล (กำแพงแสน) จำกัด" };
 const atSpecOf = (uiModel, gradeName, colorName) => {
   const m = (AT_PRICE_MAP[MODEL_MAPPING[uiModel]] || {})[gradeName], c0 = atColorCode(colorName);
-  const code = /ภายใน.*แพลทินัม|platinum interior/i.test(gradeName || "") ? { CBL: "CBX", MTG: "MTX" }[c0] || c0 : c0;
+  const code = /ภายใน.*(แพลทินัม|เทาเบจ)|platinum interior/i.test(gradeName || "") ? { CBL: "CBX", MTG: "MTX", PMW: "PMX" }[c0] || c0 : c0;
   return m && code ? { model: m[0], grade: m[1], color: code } : null;
 };
 const atAvailOf = (uiModel, gradeName, colorName) => {
@@ -4971,7 +5010,16 @@ const atAvailOf = (uiModel, gradeName, colorName) => {
   if (!sp)
     return null;
   const a = AT_AVAIL.specs[`${sp.model}|${sp.grade}|${sp.color}`] || { f: 0, i: 0, w: 0 };
-  const hasOld = Object.values(AT_PRICE_MAP).some((g) => Object.values(g).some((x) => x[0] === sp.model && x[1] === sp.grade && x[3] === "old"));
+  const mm = (AT_PRICE_MAP[MODEL_MAPPING[uiModel]] || {})[gradeName] || [], yr = Number(mm[2]) || 0;
+  const same = Object.values(AT_PRICE_MAP).flatMap((g) => Object.values(g)).filter((x) => x[0] === sp.model && x[1] === sp.grade);
+  const years = [...new Set(same.map((x) => Number(x[2]) || 0))], latest = Math.max(...years, 0);
+  if (a.y && (years.length > 1 || same.some((x) => x[3] === "old"))) {
+    const Y = a.y[yr] || { n: 0, f: 0, on: 0, of: 0 }, o = a.o || { f: 0, w: 0 };
+    if (mm[3] === "old")
+      return { f: Y.of || 0, n: Y.on || 0, i: 0, w: yr === latest ? o.w || 0 : 0, tier: "old" };
+    return { f: Math.max(0, (Y.f || 0) - (Y.of || 0)), n: Math.max(0, (Y.n || 0) - (Y.on || 0)), i: yr === latest ? a.i || 0 : 0, w: yr === latest ? Math.max(0, (a.w || 0) - (o.w || 0)) : 0, ...Y.b && !Y.of ? { b: Y.b } : {}, tier: yr < latest ? "old" : "cur" };
+  }
+  const hasOld = same.some((x) => x[3] === "old");
   if (!hasOld)
     return a;
   const o = a.o || { f: 0, w: 0 }, tier = ((AT_PRICE_MAP[MODEL_MAPPING[uiModel]] || {})[gradeName] || [])[3];
@@ -5023,7 +5071,9 @@ const cfgApplyPrices = (catalog) => {
         AT_PRICE_STATUS.missing.push(`${mk} · ${g.name}`);
         return;
       }
-      const rows = prices.filter((p) => p.model === m[0] && p.grade === m[1] && Number(p.year) === m[2] && (p.tier || "cur") === m[3] && Number(p.price) > 0);
+      const rows0 = prices.filter((p) => p.model === m[0] && p.grade === m[1] && Number(p.year) === m[2] && (p.tier || "cur") === m[3] && Number(p.price) > 0);
+      const inner = /ภายใน.*(แพลทินัม|เทาเบจ)/.test(g.name) ? rows0.filter((p) => /^(CBX|MTX|PMX)$/.test(p.color)) : [];
+      const rows = /ภายใน.*เทาแพลทินัม/.test(g.name) && /RS/.test(g.name) ? inner.length ? inner : rows0.filter((p) => p.color === "PMX") : rows0;
       if (!rows.length) {
         AT_PRICE_STATUS.missing.push(`${mk} · ${g.name}`);
         return;
@@ -5031,7 +5081,7 @@ const cfgApplyPrices = (catalog) => {
       const base = Math.min(...rows.map((p) => Number(p.price)));
       g.price = base;
       colors.filter((c) => !c.grades || c.grades.includes(g.name)).forEach((c) => {
-        const hit = rows.find((p) => p.color === atColorCode(c.name));
+        const cc = atColorCode(c.name), cx = /ภายใน.*(แพลทินัม|เทาเบจ)/.test(g.name) ? { CBL: "CBX", MTG: "MTX", PMW: "PMX" }[cc] || cc : cc, hit = rows.find((p) => p.color === cx) || rows.find((p) => p.color === cc);
         if (!hit)
           return;
         c.priceByGrade = { ...c.priceByGrade || {}, [g.name]: Number(hit.price) - base };
@@ -5283,7 +5333,7 @@ const cfgApply = (cfg) => {
     if (!mk)
       return;
     (byMkey[mk] = byMkey[mk] || []).push(r);
-    if (r.group !== "crvHunt" && !AT_ACTIVE.labels[mk])
+    if (!AT_SUB_GROUP[r.group] && !AT_ACTIVE.labels[mk])
       AT_ACTIVE.labels[mk] = r.model;
   });
   Object.entries(AT_DYN.camp).forEach(([mk, g]) => {
@@ -5299,15 +5349,15 @@ const cfgApply = (cfg) => {
       return;
     }
     const list = [], rates = {};
-    rows.slice().sort((a, b) => (a.group === "crvHunt") - (b.group === "crvHunt") || String(a.code).localeCompare(String(b.code), "en", { numeric: true })).forEach((r) => {
+    rows.slice().sort((a, b) => !!AT_SUB_GROUP[a.group] - !!AT_SUB_GROUP[b.group] || String(a.group).localeCompare(String(b.group)) || String(a.code).localeCompare(String(b.code), "en", { numeric: true })).forEach((r) => {
       const suffix = cfgStr(r.code).split("-").slice(1).join("-") || cfgStr(r.no);
-      const id = (r.group === "crvHunt" ? "H" : "") + suffix;
+      const id = ((AT_SUB_GROUP[r.group] || {}).id || "") + suffix;
       const promo = cfgStr(r.rate) !== "";
       const bOk = (x) => /แคมเปญ/.test(x.type) && x.grp === r.group && cfgStr(x.no) === cfgStr(r.no), b = cfg.bind.find((x) => bOk(x) && cfgStr(x.month) === cfgStr(r.month)) || cfg.bind.find((x) => bOk(x) && !cfgStr(x.month));
       const table = b ? cfgRateTable(cfg.rates, b.code) : null;
       const o = {
         id,
-        name: (r.group === "crvHunt" ? "HuNT · " : "") + r.name,
+        name: ((AT_SUB_GROUP[r.group] || {}).tag || "") + r.name,
         supportValue: cfgNum(r.sup),
         freeInsuranceYears: cfgNum(r.freeIns),
         incompatibleWith: cfgStr(r.excl).split("/").map((x) => x.trim()).filter(Boolean),
@@ -5720,13 +5770,81 @@ const giftAutoKind = (g) => {
     return "reg";
   return null;
 };
+const QFAMILY = [
+  { label: "City", members: ["City ราคาปกติ – แคมเปญ ต.ค.", "City ราคาแนะนำ – แคมเปญเดิม ก.ย."] },
+  { label: "City Hatchback", members: ["City Hatchback ราคาปกติ – แคมเปญ ต.ค.", "City Hatchback ราคาแนะนำ – แคมเปญเดิม ก.ย."] }
+];
+const qFamilyOf = (ui) => QFAMILY.find((f) => f.members.includes(ui));
+const qModelValue = (ui) => {
+  const f = qFamilyOf(ui);
+  return f ? f.members[0] : ui;
+};
+const qModelOptions = () => {
+  const out = [], seen = new Set;
+  UI_MODELS.forEach((m) => {
+    const f = qFamilyOf(m);
+    if (!f) {
+      out.push({ value: m, label: uiModelLabel(m) });
+      return;
+    }
+    if (seen.has(f.label))
+      return;
+    seen.add(f.label);
+    out.push({ value: f.members[0], label: f.label });
+  });
+  return out;
+};
+const qGradeOld = (mKey, name) => {
+  const m = (AT_PRICE_MAP[mKey] || {})[name];
+  if (!m)
+    return false;
+  if (m[3] === "old")
+    return true;
+  if (mKey === "HR-V eHEV" && Number(m[2]) < 2027)
+    return true;
+  return Object.values(AT_PRICE_MAP).flatMap((g) => Object.values(g)).some((x) => x[0] === m[0] && x[1] === m[1] && Number(x[2]) > Number(m[2]));
+};
+const qGradeBase = (name) => String(name || "").replace(/\s*\((New Price|MY27)\)\s*$/, "");
+const qGradeLabel = (mKey, g) => qGradeOld(mKey, g.name) ? `${qGradeBase(g.name)} · ราคาเก่า ${formatCurrency(g.price)}` : qGradeBase(g.name);
+const qGradeInStock = (ui, name) => {
+  if (!AT_AVAIL.specs)
+    return true;
+  const mk = MODEL_MAPPING[ui], all = MODEL_COLORS[mk] || [], cs0 = all.filter((c) => !c.grades || c.grades.includes(name)), cs = cs0.length ? cs0 : all;
+  const as = cs.map((c) => atAvailOf(ui, name, c.name)).filter(Boolean);
+  if (!as.length)
+    return true;
+  return as.some((a) => a.n !== undefined ? a.n > 0 : (a.f || 0) + (a.w || 0) + (a.i || 0) > 0);
+};
+const qGradeOptions = (ui, keep) => {
+  const f = qFamilyOf(ui), members = f ? f.members : [ui], rows = [];
+  members.forEach((m) => (GRADES_DATA[MODEL_MAPPING[m]] || []).forEach((g) => rows.push({ ui: m, g, old: qGradeOld(MODEL_MAPPING[m], g.name) })));
+  return rows.filter((r) => !r.old || r.ui === ui && r.g.name === keep || qGradeInStock(r.ui, r.g.name)).sort((a, b) => a.old - b.old).map((r) => ({ value: r.ui + "\x01" + r.g.name, label: qGradeLabel(MODEL_MAPPING[r.ui], r.g), ui: r.ui, name: r.g.name }));
+};
+const qFirstGrade = (mKey, gs) => (gs || []).find((g) => !qGradeOld(mKey, g.name)) || (gs || [])[0];
+const qPickGrade = (v) => {
+  const [ui, name] = String(v || "").split("\x01");
+  const g = (GRADES_DATA[MODEL_MAPPING[ui]] || []).find((x) => x.name === name);
+  return g ? { ui, g } : null;
+};
+const campaignGroupFor = (mKey, gradeName) => {
+  const g = String(gradeName || "");
+  if (mKey === "CR-V eHEV")
+    return /HRC/.test(g) ? "crvHrc" : /HuNT/i.test(g) ? "crvHunt" : "crv";
+  if (mKey === "HR-V eHEV")
+    return /\(MY27\)/.test(g) ? /^e:HEV E \(/.test(g) ? "hrv27E" : "hrv27" : "hrv";
+  return null;
+};
 const campaignOptionsFor = (mKey, gradeName) => {
-  const list = OPTION_DATA[mKey] || [];
-  if (!list.some((o) => o.group === "crvHunt"))
+  const list = OPTION_DATA[mKey] || [], want = campaignGroupFor(mKey, gradeName);
+  if (!want)
     return list;
-  const hunt = /HuNT/i.test(gradeName || "");
-  const f = list.filter((o) => o.group === "crvHunt" === hunt);
-  return f.length ? f : list;
+  const main = want === "crv" || want === "hrv";
+  const f = list.filter((o) => o.group ? o.group === want : main);
+  if (f.length)
+    return f;
+  if (want === "crvHunt")
+    return list.filter((o) => !o.group || o.group === "crv");
+  return [];
 };
 const docNeg = (v) => getExpenseValue(v) > 0 ? "-" + formatCurrency(v) : "–";
 const custFinLabel = (l) => l === "ดอกเบี้ยแคมเปญ" ? "ผ่อนชำระ" : l || "";
@@ -11782,11 +11900,11 @@ const calculateInstallmentMap = (terms, inputs, manualRates) => {
 };
 const App = () => {
   const atCfg = useAtConfig();
-  const [uiModel, setUiModel] = useState(UI_MODELS[0]);
-  const [grade, setGrade] = useState(GRADES_DATA[MODEL_MAPPING[UI_MODELS[0]]][0]);
+  const [uiModel, setUiModel] = useState(qModelValue(UI_MODELS[0]));
+  const [grade, setGrade] = useState(GRADES_DATA[MODEL_MAPPING[qModelValue(UI_MODELS[0])]][0]);
   const [color, setColor] = useState(null);
   const [downPct, setDownPct] = useState(25);
-  const [campaign, setCampaign] = useState(OPTION_DATA[MODEL_MAPPING[UI_MODELS[0]]]?.[0] || { id: "1", name: "Standard" });
+  const [campaign, setCampaign] = useState(OPTION_DATA[MODEL_MAPPING[qModelValue(UI_MODELS[0])]]?.[0] || { id: "1", name: "Standard" });
   const [priceAdjustment, setPriceAdjustment] = useState(0);
   const [customerType, setCustomerType] = useState("general");
   const [paymentType, setPaymentType] = useState("ending");
@@ -12246,7 +12364,7 @@ const App = () => {
     const mKey = MODEL_MAPPING[uiModel];
     const gData = GRADES_DATA[mKey] || [{ name: "Std", price: 0 }];
     if (!gData.find((g) => g.name === grade.name && g.price === grade.price)) {
-      setGrade(gData[0]);
+      setGrade(qFirstGrade(mKey, gData));
       setCampaign(OPTION_DATA[mKey]?.[0] || { id: "1", name: "Standard" });
     }
   }, [uiModel]);
@@ -12255,7 +12373,7 @@ const App = () => {
     const gData = GRADES_DATA[mKey] || [{ name: "Std", price: 0 }];
     const gradeStillValid = gData.find((g) => g.name === grade?.name);
     if (!gradeStillValid) {
-      setGrade(gData[0]);
+      setGrade(qFirstGrade(mKey, gData));
       setColor(null);
     }
     const options = campaignOptionsFor(mKey, grade?.name);
@@ -14013,23 +14131,30 @@ const App = () => {
   })), /* @__PURE__ */ React.createElement("select", {
     id: "q-model",
     "aria-label": "รุ่น",
-    value: uiModel,
+    value: qModelValue(uiModel),
     onChange: (e) => setUiModel(e.target.value),
     className: "absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-  }, UI_MODELS.map((m) => /* @__PURE__ */ React.createElement("option", {
-    key: m,
-    value: m
-  }, uiModelLabel(m))))), /* @__PURE__ */ React.createElement("span", {
+  }, qModelOptions().map((m) => /* @__PURE__ */ React.createElement("option", {
+    key: m.value,
+    value: m.value
+  }, m.label)))), /* @__PURE__ */ React.createElement("span", {
     className: "text-gray-500 text-sm"
   }, "เกรด"), /* @__PURE__ */ React.createElement("select", {
     id: "q-grade",
-    value: grade.name,
-    onChange: (e) => setGrade(GRADES_DATA[MODEL_MAPPING[uiModel]].find((g) => g.name === e.target.value)),
+    value: uiModel + "\x01" + grade.name,
+    onChange: (e) => {
+      const p = qPickGrade(e.target.value);
+      if (!p)
+        return;
+      if (p.ui !== uiModel)
+        setUiModel(p.ui);
+      setGrade(p.g);
+    },
     className: `${QSEL} text-lg text-red-600`
-  }, GRADES_DATA[MODEL_MAPPING[uiModel]]?.map((g) => /* @__PURE__ */ React.createElement("option", {
-    key: g.name,
-    value: g.name
-  }, g.name))), /* @__PURE__ */ React.createElement("span", {
+  }, qGradeOptions(uiModel, grade.name).map((o) => /* @__PURE__ */ React.createElement("option", {
+    key: o.value,
+    value: o.value
+  }, o.label))), /* @__PURE__ */ React.createElement("span", {
     className: "text-gray-500 text-sm"
   }, "สี"), /* @__PURE__ */ React.createElement("select", {
     id: "q-color",
@@ -14073,7 +14198,7 @@ const App = () => {
       className: "font-bold"
     }, /* @__PURE__ */ React.createElement("i", {
       className: "fa-solid fa-warehouse mr-1"
-    }), "สต็อก AT", av.tier === "old" ? " (ราคาเดิม)" : av.tier === "cur" ? " (ราคาใหม่)" : "", ": ว่าง ", av.f, " คัน", br ? ` (${br})` : "", " · Quota กำลังมา ", av.i, " · ใบจองรอรถ ", av.w), /* @__PURE__ */ React.createElement("div", {
+    }), "สต็อก AT", av.tier === "old" ? " (ราคาเก่า)" : av.tier === "cur" ? " (ราคาใหม่)" : "", ": ว่าง ", av.f, " คัน", br ? ` (${br})` : "", " · Quota กำลังมา ", av.i, " · ใบจองรอรถ ", av.w), /* @__PURE__ */ React.createElement("div", {
       className: "opacity-80"
     }, short ? "รถไม่พอคิว ถ้าจองต้องรอ Honda จัดสรรเพิ่ม" : av.f > 0 ? "มีรถว่าง จองแล้วล็อกรถได้" : "ไม่มีรถว่างตอนนี้ รอ Quota ที่กำลังมา", t ? ` · อัปเดต ${t.toLocaleString("th-TH", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : ""));
   })(), /* @__PURE__ */ React.createElement("div", {
@@ -15184,24 +15309,32 @@ const App = () => {
     }, /* @__PURE__ */ React.createElement("div", {
       className: "grid grid-cols-1 md:grid-cols-12 gap-2 items-center"
     }, /* @__PURE__ */ React.createElement("select", {
-      value: uiModelShort(item.model),
+      value: qModelValue(item.model),
       onChange: (e) => {
         const nextModel = e.target.value;
         const nextMKey = MODEL_MAPPING[nextModel];
-        updateItem({ model: nextModel, grade: GRADES_DATA[nextMKey][0].name, campaignId: OPTION_DATA[nextMKey]?.[0]?.id || "1", color: null });
+        const g0 = qFirstGrade(nextMKey, GRADES_DATA[nextMKey]).name;
+        updateItem({ model: nextModel, grade: g0, campaignId: campaignOptionsFor(nextMKey, g0)?.[0]?.id || "1", color: null });
       },
       className: "md:col-span-3 text-xs border-gray-200 rounded p-1.5 bg-gray-50 font-bold text-gray-700"
-    }, UI_MODELS.map((m) => /* @__PURE__ */ React.createElement("option", {
-      key: m,
-      value: m
-    }, uiModelLabel(m)))), /* @__PURE__ */ React.createElement("select", {
-      value: item.grade,
-      onChange: (e) => updateItem({ grade: e.target.value, color: null }),
+    }, qModelOptions().map((m) => /* @__PURE__ */ React.createElement("option", {
+      key: m.value,
+      value: m.value
+    }, m.label))), /* @__PURE__ */ React.createElement("select", {
+      value: item.model + "\x01" + item.grade,
+      onChange: (e) => {
+        const p = qPickGrade(e.target.value);
+        if (!p)
+          return;
+        const mk = MODEL_MAPPING[p.ui];
+        const ops = campaignOptionsFor(mk, p.g.name);
+        updateItem({ model: p.ui, grade: p.g.name, color: null, ...ops.some((o) => String(o.id) === String(item.campaignId)) ? {} : { campaignId: ops[0]?.id || "1" } });
+      },
       className: "md:col-span-2 text-xs border-gray-200 rounded p-1.5 bg-gray-50 font-bold text-gray-700"
-    }, GRADES_DATA[mKey].map((g) => /* @__PURE__ */ React.createElement("option", {
-      key: g.name,
-      value: g.name
-    }, g.name))), /* @__PURE__ */ React.createElement("input", {
+    }, qGradeOptions(item.model, item.grade).map((o) => /* @__PURE__ */ React.createElement("option", {
+      key: o.value,
+      value: o.value
+    }, o.label))), /* @__PURE__ */ React.createElement("input", {
       type: "number",
       placeholder: "ส่วนลดราคารถ",
       value: item.priceAdjustment === 0 ? "" : item.priceAdjustment,
@@ -15231,7 +15364,7 @@ const App = () => {
       value: item.campaignId,
       onChange: (e) => updateItem({ campaignId: e.target.value }),
       className: "md:col-span-5 text-xs border-gray-200 rounded p-1.5 flex-1 bg-yellow-50 text-yellow-800 font-medium truncate"
-    }, OPTION_DATA[mKey]?.map((o) => /* @__PURE__ */ React.createElement("option", {
+    }, campaignOptionsFor(mKey, item.grade).map((o) => /* @__PURE__ */ React.createElement("option", {
       key: o.id,
       value: o.id
     }, o.name))), itemHasPromoRate ? /* @__PURE__ */ React.createElement("div", {
