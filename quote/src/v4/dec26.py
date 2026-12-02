@@ -148,3 +148,28 @@ rep("""            const [uiModel, setUiModel] = useState(UI_MODELS[0]);
 rep("useState(OPTION_DATA[MODEL_MAPPING[UI_MODELS[0]]]?.[0] || {id:'1', name:'Standard'});", "useState(OPTION_DATA[MODEL_MAPPING[qModelValue(UI_MODELS[0])]]?.[0] || {id:'1', name:'Standard'});")
 # a model change lands on the first current-price grade
 rep("                    setGrade(gData[0]);", "                    setGrade(qFirstGrade(mKey, gData));", 2)
+
+# ---------- ฮอนด้าช่วยผ่อน (SP158/26 HR-V E ทางเลือก 3): read from the option name
+# "Double Smile Plus 7 ปี … ฮอนด้าช่วยผ่อนเดือนละ 3,599 บาท งวดที่ 1–12" → DSP only, 84 งวด, remark for the sales person
+rep("        const getCampaignFinanceModes = (mKey, opId) => {", """        const qHelpOf = (mKey, opId) => {
+            const n = String(getCampaignOption(mKey, opId)?.name || ''), m = n.match(/ช่วยผ่อน(?:เดือนละ)?\\s*([\\d,]+)\\s*บาท\\s*งวดที่\\s*(\\d+)\\s*[–-]\\s*(\\d+)/);
+            if (!m) return null;
+            const y = n.match(/Double Smile Plus\\s*(\\d+)\\s*ปี/);
+            return { amt: Number(m[1].replace(/,/g, '')), from: Number(m[2]), to: Number(m[3]), dsp: /Double Smile Plus/.test(n), months: y ? Number(y[1]) * 12 : null };
+        };
+        const getCampaignFinanceModes = (mKey, opId) => {
+            const qh = qHelpOf(mKey, opId); if (qh && qh.dsp) return ['dsp'];""")
+rep("            if (financeType === 'dsp') return getDspAllowedTerms(mKey, Number(downPct));",
+    "            if (financeType === 'dsp') { const t = getDspAllowedTerms(mKey, Number(downPct)), qh = qHelpOf(mKey, campaignId); return qh && qh.months && t.includes(qh.months) ? [qh.months] : t; }")
+rep("""{isDSP && <div className="text-right text-[10px] text-gray-500 italic">{isFlexi ? FLEXI_NOTE : DSP_EXTENSION_NOTE}</div>}""",
+    """{isDSP && <div className="text-right text-[10px] text-gray-500 italic">{isFlexi ? FLEXI_NOTE : DSP_EXTENSION_NOTE}</div>}
+                                                    {(() => { const qh = qHelpOf(MODEL_MAPPING[uiModel], campaign?.id); if (!qh) return null; const t = qh.months || terms[0], r = calculatedInstallments?.[t], mo = Number(r?.monthly) || 0; return <div data-html2canvas-ignore="true" className="text-right text-[11px] text-emerald-700 font-medium italic">*ฮอนด้าช่วยผ่อน {qh.amt.toLocaleString()} บาท/เดือน งวดที่ {qh.from}–{qh.to}{mo > 0 ? <> · ลูกค้าจ่ายงวดที่ {qh.from}–{qh.to} = {Math.max(0, mo - qh.amt).toLocaleString()} บาท · งวดที่ {qh.to + 1}–{t} = {Math.round(mo).toLocaleString()} บาท</> : null}</div>; })()}""")
+rep("if (isDSP && !(isFlexi ? (atFlexiFor(selectedModelKey)?.terms || []) : getDspAllowedTerms(selectedModelKey, downPct)).includes(t)) return null;",
+    "if (isDSP && !(isFlexi ? (atFlexiFor(selectedModelKey)?.terms || []) : getAvailableFinanceTermOptions({ mKey: selectedModelKey, financeType: 'dsp', campaignId: campaign?.id, downPct })).includes(t)) return null;")
+rep("""                                                {!isStandardEligible && (
+                                                    <div className="flex flex-wrap items-center gap-2">
+                                                        <label htmlFor="q-bank-camp\"""",
+    """                                                {!isStandardEligible && qHelpOf(MODEL_MAPPING[uiModel], campaign?.id)?.dsp && <p className="text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-lg px-2 py-1.5 font-bold">ทางเลือกนี้ใช้ Double Smile Plus (HLTC){qHelpOf(MODEL_MAPPING[uiModel], campaign?.id)?.months ? ` ${qHelpOf(MODEL_MAPPING[uiModel], campaign?.id).months} งวด` : ''} เท่านั้น</p>}
+                                                {!isStandardEligible && !qHelpOf(MODEL_MAPPING[uiModel], campaign?.id)?.dsp && (
+                                                    <div className="flex flex-wrap items-center gap-2">
+                                                        <label htmlFor="q-bank-camp\"""")
