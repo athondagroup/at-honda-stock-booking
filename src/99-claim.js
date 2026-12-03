@@ -43,6 +43,7 @@ function claimApprover() { return !isSales() && S.role.role !== 'admin' && perms
 function viewComm(D) {
   if (isSales()) return claimSalesView(D);
   if (claimApprover()) return claimMgrView(D);
+  if (S.role.role === 'admin') return gapAdminView(D);
   if (S.role.role === 'admin') { const st = claimState(D); return `<div class="flex flex-wrap items-center gap-3 mb-3"><h1 class="font-head text-2xl font-semibold flex-1">CSI สาขา</h1>${claimRoundSel(D, st)}</div>${crCsiBox(D, st.round)}<p class="text-sm text-muted">กรอก CSI ของสาขาครั้งเดียวต่อรอบ · ใบสรุปค่าคอมของทุกเซลล์ในสาขาใช้ค่านี้</p>`; }
   return '<p class="text-muted">หน้านี้สำหรับเซลล์และผู้จัดการ</p>';
 }
@@ -146,6 +147,7 @@ function claimReadyMgr(D, st, th, tr) {
 }
 function claimBadge(D) {
   if (isSales()) return D.at.filter(a => isMine(a.sales) && claimOf(a) && claimOf(a).status === 'back').length;
+  if (S.role.role === 'admin' && typeof gapBadge === 'function') return gapBadge(D);
   if (!claimApprover()) return 0;
   const R = claimState(D).round;
   return new Set(D.at.filter(a => claimOf(a) && claimOf(a).status === 'sent' && claimScopeOk(a)).map(a => claimOf(a).batch)).size + crSheetCount(D, R, S.role.role === 'exec' ? 'mgr_ok' : 'sent');
