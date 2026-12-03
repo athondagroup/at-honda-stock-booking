@@ -178,3 +178,7 @@ rep("            const promoAvail = { rate: financeType !== 'cash' && promoRateO
     "            const promoNo = ['hrv27', 'hrv27E', 'crvHrc'].includes(campaignGroupFor(selectedModelKey, grade?.name || ''));\n            const promoAvail = { rate: !promoNo && financeType !== 'cash' && promoRateOk(selectedModelKey, activeInterestMode), fuel: !promoNo && promoFuelOk(selectedModelKey) };")
 rep("{(AT_PROMO.rate || AT_PROMO.fuel) && (promoAvail.rate || promoAvail.fuel || (AT_PROMO.rate && AT_PROMO.rate.mk.has(promoMk(selectedModelKey)))) && (",
     "{!promoNo && (AT_PROMO.rate || AT_PROMO.fuel) && (promoAvail.rate || promoAvail.fuel || (AT_PROMO.rate && AT_PROMO.rate.mk.has(promoMk(selectedModelKey)))) && (")
+
+# (2/12 ค่ำ) เกรด "ราคาเก่า" แสดงเฉพาะเมื่อ AT stock ยังมีรถ "ว่าง" ของเกรดนั้น (รถที่จองแล้ว / ใบจองรอรถ ไม่นับ) — HR-V MY26 ที่เหลือแต่คันติดจองไม่ต้องแสดง
+rep("            return as.some(a => a.n !== undefined ? a.n > 0 : (a.f || 0) + (a.w || 0) + (a.i || 0) > 0);",
+    "            return as.some(a => (a.f || 0) > 0);")
