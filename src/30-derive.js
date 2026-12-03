@@ -425,8 +425,26 @@ function deriveNow(key) {
         const lc = (bk && bk.cust) || l.prospect || '';
         const byName = !same && !!(lc && info.cust && keyScore(nameKey(lc), nameKey(info.cust)) >= 2);
         if (byName) { info.same = true; info.byName = true; }
-        if (gone || same || byName) { l.idsTook = info; l.live = false; } else { l.idsInfo = info; l.idsAsk = !l.ids_keep; }
+        // 3/12: an IDS allocation with booking no. + customer + the booking's sales (all three) is final: a lock for someone else
+        // on this car is released at once (lockIdsSync writes it down and tells the sales); the car follows IDS
+        const ib = idsNo ? bkByNo.get(idsNo) : null, full = !!(idsNo && info.cust && ib && ib.sales);
+        if (gone || same || byName) { l.idsTook = info; l.live = false; }
+        else if (full) { info.sales = ib.sales; l.idsOver = info; l.live = false; }
+        else { l.idsInfo = info; l.idsAsk = !l.ids_keep; }
       }
+    }
+  }
+  // 3/12: the lock's customer has been given another car by IDS (booking no. + customer + sales, same model): this lock is released
+  // and its car is free again (unless something else holds it)
+  { const alloc = [];
+    for (const c of cars.values()) { if (c.advFake || c.st !== 'booked' || !c.bk || !c.cust) continue; const ib = bkByNo.get(c.bk); if (!ib || !ib.sales) continue;
+      alloc.push({ vin: c.vin, no: c.bk, cust: c.cust, sales: ib.sales, model: String(c.spec || '').split('|')[0], nk: nameKey(c.cust) }); }
+    for (const l of locks) {
+      if (!l.live || l.status === 'pending' || l.type === 'dealer' || !l.vin) continue;
+      const lc = String((l.booking && l.booking.cust) || l.prospect || '').split('/').pop().trim(); if (!lc) continue;
+      const nk = nameKey(lc), lm = String((cars.get(l.vin) || {}).spec || l.spec || '').split('|')[0];
+      const hit = alloc.find(x => x.vin !== l.vin && (!lm || !x.model || x.model === lm) && keyScore(nk, x.nk) >= 2);
+      if (hit) { l.idsMoved = { vin: hit.vin, no: hit.no, cust: hit.cust, sales: hit.sales }; l.live = false; }
     }
   }
   // 19/11: a temporary lock and a booking lock on the same unit for the same customer = one lock: the booking lock wins,
