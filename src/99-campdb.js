@@ -7,7 +7,7 @@ const CDB_TAB = { camp: 'แคมเปญ Honda', margin: 'Margin มาตร
 const CDB_LAST = { camp: 'P', margin: 'J', priv: 'J' };
 const CDB_MKEY = { accord: 'Accord e:HEV', crv: 'CR-V e:HEV', city: 'City e:HEV', cityHb: 'City HB e:HEV', civic: 'Civic e:HEV', hrv: 'HR-V e:HEV', en2: 'e:N2', step: 'STEP WGN e:HEV', avancier: 'Avancier' };
 const CDB_PRIV = { gtg: 'Gen to Gen', ln: 'Local Native', hk: 'ฮอนด้าเคียงข้างคุณ', td: 'e:N2 Test Drive (เงินสนับสนุน)', loyalty: 'Honda Loyalty (ลดดอกเบี้ย −0.15%)', fj: 'First Jobber (ลดดอกเบี้ย −0.10%)', yto: "You're the One (ลดดอกเบี้ย −0.15%)", rate_off: 'โปรเสริม: ส่วนลดดอกเบี้ย (ยอด = %)', fuel: 'โปรเสริม: บัตรเติมน้ำมัน (ยอด = บาท)' };
-const CDB_PRIVM = { city: 'New City', cityHb: 'City Hatchback', civic: 'New Civic', hrv: 'New HR-V', accord: 'New Accord', crv: 'New CR-V', en2: 'e:N2', step: 'STEP WGN', avancier: 'AVANCIER', all: 'ทุกรุ่นที่ร่วม' };
+const CDB_PRIVM = { city: 'New City', cityHb: 'City Hatchback', civic: 'New Civic', hrv: 'New HR-V', accord: 'New Accord', crv: 'New CR-V', crvHrc: 'CR-V HRC TRAILSPORT', en2: 'e:N2', step: 'STEP WGN', avancier: 'AVANCIER', all: 'ทุกรุ่นที่ร่วม' };
 const cdbDocId = k => k === 'camp' ? 'campaigns' : k === 'priv' ? 'privileges' : 'margins';
 const cdbDoc = k => S.ref.get(cdbDocId(k)) || {};
 const cdbCan = () => campUpCan();

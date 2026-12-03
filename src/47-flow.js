@@ -251,6 +251,7 @@ function feeGrp(a, what) {
   if (m.startsWith('CR-V')) return m.includes('E:HEV') ? 'crv' : 'crv15';
   if (m.startsWith('HR-V')) return 'hrv';
   if (m.startsWith('STEP')) return 'step';
+  if (m.startsWith('AVANCIER')) return what === 'ins' ? 'avancier' : 'crv';   // 3/12 HAIB078: own premiums, registration as CR-V
   if (m.startsWith('E:N2')) return 'en2';
   if (m.startsWith('BR-V')) return 'brv';
   if (m.startsWith('WR-V')) return 'wrv';

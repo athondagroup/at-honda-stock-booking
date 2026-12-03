@@ -182,3 +182,27 @@ rep("{(AT_PROMO.rate || AT_PROMO.fuel) && (promoAvail.rate || promoAvail.fuel ||
 # (2/12 ค่ำ) เกรด "ราคาเก่า" แสดงเฉพาะเมื่อ AT stock ยังมีรถ "ว่าง" ของเกรดนั้น (รถที่จองแล้ว / ใบจองรอรถ ไม่นับ) — HR-V MY26 ที่เหลือแต่คันติดจองไม่ต้องแสดง
 rep("            return as.some(a => a.n !== undefined ? a.n > 0 : (a.f || 0) + (a.w || 0) + (a.i || 0) > 0);",
     "            return as.some(a => (a.f || 0) > 0);")
+
+# 3/12 (SP159/26 · HAIB078/2026 · SP133/26 ฉบับเพิ่มเติม 3)
+# - Gen to Gen ตามกลุ่มแคมเปญของเกรดก่อน (CR-V HRC TRAILSPORT 10,000 / 15,000 ≠ CR-V 25,000 / 30,000) แล้วค่อยใช้ของรุ่น
+_n = s.count("AT_PRIV.gtg[atMkey]"); assert _n >= 3, _n
+s = s.replace("AT_PRIV.gtg[atMkey]", "AT_PRIV.gtg[atPrivKey]")
+_n = s.count("            const atMkey = AT_MKEY[MODEL_MAPPING[uiModel]] || '';\n"); assert _n == 1, _n
+s = s.replace("            const atMkey = AT_MKEY[MODEL_MAPPING[uiModel]] || '';\n",
+    "            const atMkey = AT_MKEY[MODEL_MAPPING[uiModel]] || '';\n            const atPrivKey = (() => { const g = campaignGroupFor(MODEL_MAPPING[uiModel], grade?.name || ''); return g && AT_PRIV.gtg[g] ? g : atMkey; })();\n")
+# - เบี้ยประกัน AVANCIER (HAIB078/2026: HEI 26-D / Super Pack / Triple Pack) แยกจาก CR-V · ค่าจดยังใช้กลุ่มเดิม
+#   รุ่นจากหลังบ้านใส่ "ins" แยกจาก "fee" ได้ · ตารางเบี้ยจากเว็บ AT stock รับกลุ่มที่ไม่มีในชุดเดิมด้วย
+rep("                    AT_FEE_GROUP[mk] = { reg: meta.fee === 'civicEL' ? 'civic' : meta.fee, ins: meta.fee };",
+    "                    AT_FEE_GROUP[mk] = { reg: meta.fee === 'civicEL' ? 'civic' : meta.fee, ins: meta.ins || meta.fee };")
+rep("""                return [fees.month || r[0], r[1], r[2], r[3], r[4], ...y, String(Math.round(total * 100) / 100), r[9] || 'Y', r[10] || ''];
+            });""", """                return [fees.month || r[0], r[1], r[2], r[3], r[4], ...y, String(Math.round(total * 100) / 100), r[9] || 'Y', r[10] || ''];
+            });
+            const seenIns = new Set((AT_SNAPSHOT.ins || []).map(r => r[2]));
+            Object.entries(fees.ins || {}).filter(([g]) => !seenIns.has(g)).forEach(([g, t]) => ['1', '2', '3'].forEach(n => {
+                const v = t && t[n]; if (!Array.isArray(v) || !v.length) return;
+                const total = v.reduce((a, x) => a + (Number(x) || 0), 0);
+                ins.push([fees.month || '', g, g, g, n, ...[0, 1, 2].map(i => fmt(v[i])), String(Math.round(total * 100) / 100), 'Y', '']);
+            }));""")
+# - e:N2 3 ปี ปีที่ 1 = 28,500.52 (เดิมพิมพ์ 28,500.83)
+rep('"eN2": { 1: [30500.35], 2: [28500.52, 28000.83], 3: [28500.83, 28000.83, 25000.55] },',
+    '"eN2": { 1: [30500.35], 2: [28500.52, 28000.83], 3: [28500.52, 28000.83, 25000.55] },')
