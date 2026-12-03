@@ -23,7 +23,10 @@ function shLiveSt(c, l, lv) {
   if (!l) return k2 ? { k: 'bad', web: '', sheet: k2, where: where2, readAt: lat } : { k: 'ok', why: `อยู่ใน${where2} · ช่องใบจองว่าง (อ่านชีตจริง ${fmtDT(lat)})`, readAt: lat };
   const w2 = ltTextOf(l), cu2 = (l.booking && l.booking.cust) || l.prospect || l.dealer_name || '', f2 = shN(String(cu2).split('/').pop().trim().split(/\s+/)[0] || '');
   if (k2 && (shN(k2) === shN(w2) || (f2.length >= 3 && shN(k2).includes(f2)))) return { k: 'ok', why: `${k2} (${where2})`, l, readAt: lat };
-  return k2 ? { k: 'bad', web: w2, sheet: k2, where: where2, l, readAt: lat } : { k: 'wait', web: w2, why: `อยู่ใน${where2} แต่ช่องใบจองยังว่าง`, l, readAt: lat, live: true };
+  // 3/12: the cell holds IDS's booking number and the customer column the same name as the lock: IDS gave the car to this customer
+  const lcu = String(cu2).split('/').pop().trim();
+  if (k2 && lv.cu && lcu && typeof keyScore === 'function' && keyScore(nameKey(lcu), nameKey(lv.cu)) >= 2) return { k: 'ok', why: `IDS จัดสรร ${k2} · ${lv.cu} = ลูกค้าของล็อกนี้ (${where2})`, l, readAt: lat };
+  return k2 ? { k: 'bad', web: w2, sheet: k2 + (lv.cu ? ' · ' + lv.cu : ''), where: where2, l, readAt: lat } : { k: 'wait', web: w2, why: `อยู่ใน${where2} แต่ช่องใบจองยังว่าง`, l, readAt: lat, live: true };
 }
 function carSheetSt(c, D) {
   if (!c || c.quota || c.gone) return null;
@@ -36,8 +39,8 @@ function carSheetSt(c, D) {
     if (!(c.bkno || c.bk)) return shLiveSt(c, l, lv0);
     // 3/12: an IDS allocation in the web is checked against the real sheet too: the web's IDS copy can be older than the sheet
     const no = String(c.bkno || c.bk), k3 = lv0.k, f3 = shN(String(c.cust || '').split(/\s+/)[0] || ''), w3 = `ชีต ${lv0.tab} แถว ${lv0.row}`;
-    if (!lv0.dup && k3 && (shN(k3).includes(shN(no)) || (f3.length >= 3 && shN(k3).includes(f3)))) return { k: 'ok', why: `IDS จัดสรร ${no} · ${c.cust || ''} (${w3})`, l, readAt: SH_LIVE.at };
-    return { k: 'bad', web: `IDS ในเว็บ: ${no} ${c.cust || ''}`, sheet: k3, where: `${w3} · ข้อมูล IDS ในเว็บอาจเก่ากว่าชีต อัปเดต IDS สาขานี้`, l, readAt: SH_LIVE.at, ids: true };
+    if (!lv0.dup && k3 && (shN(k3).includes(shN(no)) || (f3.length >= 3 && shN(k3).includes(f3)) || (lv0.cu && c.cust && keyScore(nameKey(lv0.cu), nameKey(c.cust)) >= 2))) return { k: 'ok', why: `IDS จัดสรร ${no} · ${c.cust || ''} (${w3})`, l, readAt: SH_LIVE.at };
+    return { k: 'bad', web: `IDS ในเว็บ: ${no} ${c.cust || ''}`, sheet: k3 + (lv0.cu ? ' · ' + lv0.cu : ''), where: `${w3} · ข้อมูล IDS ในเว็บอาจเก่ากว่าชีต อัปเดต IDS สาขานี้`, l, readAt: SH_LIVE.at, ids: true };
   } }
   if (!ids && !useQ && carAlloc(c) && !l) {
     const lv = shLiveGet(c.vin);
@@ -109,9 +112,9 @@ async function shLiveRead(force) {
       const p = idsGsPayload(await mcp.callTool('Google Sheets', 'get_values', { spreadsheetId: id, range: `'${t}'!A1:AD800` }, { cache: false }));
       const rows = p && Array.isArray(p.values) ? p.values : null; if (!rows) { bad.push(t); return; }
       const h = rows.findIndex(x => (x || []).some(v => String(v).includes('หมายเลขตัวถัง')) && (x || []).some(v => String(v).includes('เลขที่ใบสั่งจอง'))); if (h < 0) { bad.push(t); return; }
-      const vi = rows[h].findIndex(v => String(v).includes('หมายเลขตัวถัง')), bi = rows[h].findIndex(v => String(v).includes('เลขที่ใบสั่งจอง'));
+      const vi = rows[h].findIndex(v => String(v).includes('หมายเลขตัวถัง')), bi = rows[h].findIndex(v => String(v).includes('เลขที่ใบสั่งจอง')), ci = rows[h].findIndex(v => String(v).trim() === 'ชื่อลูกค้า');
       rows.forEach((x, i) => { if (i <= h) return; const v = String((x || [])[vi] || '').toUpperCase().trim(); if (!/^[A-Z0-9]{17}$/.test(v)) return;
-        const o = vins.get(v); if (o) o.dup = true; else vins.set(v, { tab: t, row: i + 1, k: String((x || [])[bi] == null ? '' : x[bi]).trim() }); });
+        const o = vins.get(v); if (o) o.dup = true; else vins.set(v, { tab: t, row: i + 1, k: String((x || [])[bi] == null ? '' : x[bi]).trim(), cu: ci >= 0 ? String((x || [])[ci] == null ? '' : x[ci]).trim() : '' }); });
     } catch (e) { bad.push(t); }
   }));
   SH_LIVE = { busy: false, at: new Date().toISOString(), t: Date.now(), vins, bad }; shDiag('read:done ' + vins.size + ' bad ' + bad.join(',')); render();
