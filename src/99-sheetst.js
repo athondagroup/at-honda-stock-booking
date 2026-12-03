@@ -47,7 +47,7 @@ function carSheetSt(c, D) {
     if (l && (l.imported || l.sheet_text) && !l.typed) return { k: 'ok', why: `ล็อกนี้มาจากชื่อในชีต "${l.sheet_text || ltTextOf(l)}"`, l, readAt };
     // 26/11: the web's Stock copy (pasted IDS file) does not list this car (pulled back as special, received here, moved, Advance):
     // the real sheet, read for these cars (shLiveRead), is the sheet's side
-    const lv = shLiveGet(c.vin);
+    const lv = shLiveGet(c.vin), lat = SH_LIVE && SH_LIVE.at;
     if (lv) return shLiveSt(c, l, lv);
     const pasted = S.ids.get('stock_' + c.br), pd = pasted && (pasted.asof || pasted.at) ? fmtD(String(pasted.asof || pasted.at).slice(0, 10)) : '';
     if (SH_LIVE && SH_LIVE.vins && !(SH_LIVE.bad || []).length) return { k: 'na', why: `ไม่พบเลขตัวถังนี้ในชีต Stock ทั้ง 4 สาขา (อ่านชีตจริง ${fmtDT(lat)})`, readAt: lat };
