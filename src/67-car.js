@@ -99,7 +99,7 @@ function carModal(m, D) {
       ${row('ใบจองใน IDS', c.bkno ? `<span class="code">${esc(c.bkno)}</span>${c.bkdate ? ` · จอง ${fmtD(c.bkdate)}` : ''}${c.cust && !hideCust ? ` · ${esc(c.cust)}` : c.cust ? ' · ลูกค้าของเซลล์อื่น' : ''}` : '')}
       ${row('วันที่จัดสรร', c.alloc ? fmtD(c.alloc) : '')}
       ${carOutRows(c, D, row)}
-      ${inv ? row('ใบกำกับ (DL)', `${esc(inv.inv || '')} · ${fmtD(inv.idate)}${inv.ddate ? ` · ส่งมอบ ${fmtD(inv.ddate)}` : ' · ยังไม่ส่งมอบ'}${inv.company ? ' · รถบริษัท' : ''}${inv.sales && !isSales() ? ` · ${esc(inv.sales)}` : ''}`) : ''}
+      ${inv ? row('ใบกำกับ (DL)', `${esc(inv.inv || '')} · ${fmtD(inv.idate)}${inv.ddate ? ` · ส่งมอบ ${fmtD(inv.ddate)}` : ' · ยังไม่ส่งมอบ'}${inv.other ? ` · ขายให้${inv.to && BRS.includes(inv.to) ? 'สาขา ' + esc(inv.to) : 'ดีลเลอร์ ' + esc(inv.to || '')}` : inv.company ? ' · รถบริษัท' : ''}${inv.sales && !isSales() ? ` · ${esc(inv.sales)}` : ''}`) : ''}
     </tbody></table>
     ${bk && (!isSales() || isMine(bk.sales)) ? `<div class="mt-3 p-3 rounded-lg text-sm" style="background:var(--surface-2)">ใบจอง AT Honda ที่ได้รถคันนี้: <b>${esc(bk.cust || '')}</b> · ${esc(bk.sales || '')} · ${bk.flow && bk.flow.next ? `ขั้นถัดไป ${FLOW_LABEL[bk.flow.next]}` : 'ส่งมอบแล้ว'} <button class="btn btn-ghost btn-sm" data-act="at-open" data-id="${esc(bk.id)}">เปิดใบจอง</button></div>` : ''}</div>
     <div class="flex flex-col gap-3 min-w-0">

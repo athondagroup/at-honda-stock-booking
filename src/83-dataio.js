@@ -214,7 +214,7 @@ function idsViewHead() {
   return { vin: 'VIN', model: 'รุ่น', grade: 'เกรด', color: 'สี', year: 'ปี', note: 'หมายเหตุ', consign: 'ฝากขาย', stockin: 'วันที่เข้าสต็อก', prod: 'ผลิต', ref: 'Quota Ref', bkno: 'เลขที่ใบจอง', bknote: 'หมายเหตุใบจอง',
     cust: 'ลูกค้า', sold: 'แจ้งขาย', company: 'รถบริษัท', alloc: 'จัดสรร', bkdate: 'วันที่จอง', engine: 'เลขเครื่อง', no: 'เลขที่ใบจอง', date: 'วันที่จอง', sales: 'เซลล์', ids: 'IDS', ws: 'W/S Order',
     aging: 'อายุ', est: 'ประมาณการ', m: 'เดือน', vnote: 'หมายเหตุ VIN', qty: 'จำนวน', week: 'สัปดาห์', cdate: 'Create date', ndc: 'NDC out', dstock: 'Dealer stock in', otype: 'Order type',
-    inv: 'เลขที่ใบกำกับ', idate: 'วันที่ใบกำกับ', ddate: 'วันที่ส่งมอบ', fin: 'ไฟแนนซ์', other: 'ขายให้สาขาอื่น', archived: 'เก็บสำรอง', br: 'สาขา' };
+    inv: 'เลขที่ใบกำกับ', idate: 'วันที่ใบกำกับ', ddate: 'วันที่ส่งมอบ', fin: 'ไฟแนนซ์', other: 'ขายให้สาขา/ดีลเลอร์อื่น', to: 'ขายให้', archived: 'เก็บสำรอง', br: 'สาขา' };
 }
 function idsViewRows(src, br) { const o = idsViewRows0(src, br), code = (BR[br] || {}).code || br; return { cols: [...o.cols, 'br'], rows: o.rows.map(r => ({ ...r, br: code })) }; }
 function idsViewRows0(src, br) {
@@ -225,6 +225,8 @@ function idsViewRows0(src, br) {
 function idsViewModal(m) {
   const H = idsViewHead(), { cols, rows } = idsViewRows(m.src, m.br), q = searchKey(m.q || '');
   const show = c => rows.some(r => r[c] !== null && r[c] !== undefined && r[c] !== '' && r[c] !== false);
+  // 3/12: a sale to another branch / dealer (booking no. 53…) is not a company car: only an invoice to this branch's own company is
+  if (m.src === 'invoice') rows.forEach(r => { if (r.other) r.company = false; });
   const C = cols.filter(show), val = v => v === true ? 'Y' : v === false || v === null || v === undefined ? '' : String(v);
   let list = q ? rows.filter(r => C.some(c => searchKey(val(r[c])).includes(q))) : rows.slice();
   if (m.sort) { const [c, dir] = m.sort; list.sort((a, b) => (dir ? -1 : 1) * val(a[c]).localeCompare(val(b[c]), 'th', { numeric: true })); }
@@ -241,6 +243,7 @@ async function idsViewXlsx() {
   const m = S.modal; if (!m || m.kind !== 'idsview') return;
   let X; try { X = await loadXLSX(); } catch (e) { toast('โหลดตัวสร้างไฟล์ Excel ไม่สำเร็จ', 'bad'); return; }
   const H = idsViewHead(), { cols, rows } = idsViewRows(m.src, m.br), val = v => v === true ? 'Y' : v === false || v === null || v === undefined ? '' : v;
+  if (m.src === 'invoice') rows.forEach(r => { if (r.other) r.company = false; });
   const aoa = [cols.map(c => H[c] || c), ...rows.map(r => cols.map(c => val(r[c])))];
   const wb = X.utils.book_new(), ws = X.utils.aoa_to_sheet(aoa); ws['!cols'] = cols.map(() => ({ wch: 16 })); X.utils.book_append_sheet(wb, ws, (SRC_LABEL[m.src] || m.src).replace('/', '-'));
   const buf = X.write(wb, { type: 'array', bookType: 'xlsx' });
