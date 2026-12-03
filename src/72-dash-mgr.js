@@ -148,12 +148,55 @@ function finKey(a, D) { if (isCash(a.rec)) return 'ซื้อสด'; const k0
 function finKey0(a, D) { const v = atVin(a), i = v && D && D.invByVin.get(v); return String((a.rec.flow && a.rec.flow.fin && a.rec.flow.fin.company) || a.rec.finance || (i && i.fin) || 'ไฟแนนซ์ (ยังไม่ระบุบริษัท)').toUpperCase(); }
 function atVin(a) { return (a.match && a.match.vin) || (a.rec.flow && a.rec.flow.assign && a.rec.flow.assign.vin) || a.logVin || null; }
 // รถยนต์ (28/10): what the stock tells about the cars, moved here from ยอดขาย
+// 3/12: [สต็อก | โควต้า] — the quota view values one month's quota not in stock yet: ยังไม่เข้า (no VIN) and กำลังเข้า (VIN, not
+// arrived) apart. A quota car that arrived (matched to stock) or was sold is counted in the stock value instead, never twice.
+const thMon = m => m && m.includes('-') ? monLabel(m) : m || '–';
+function carValMonths(D) { return [...new Set(D.quota.filter(q => q.m && inBr(q)).map(q => q.m))].sort(); }
+function carValState(D) {
+  const v = S.carVal = S.carVal || { mode: 'stock', m: '' }, ms = carValMonths(D), cur = D.today.slice(0, 7);
+  if (!ms.includes(v.m)) v.m = ms.includes(cur) ? cur : ms.filter(m => m > cur)[0] || ms.at(-1) || cur;
+  return { v, ms };
+}
+function quotaValue(D, m) {
+  const qs = D.quota.filter(q => q.m === m && inBr(q)), pr = q => { const p = carListPrice(q.vin, q.model, q.grade, q.color, D); return p ? Number(p.price) || 0 : 0; };
+  const z = () => ({ n: 0, v: 0, fn: 0, fv: 0 }), tot = { w: z(), i: z(), a: z() }, rows = new Map(); let noPrice = 0;
+  for (const q of qs) {
+    const k = q.st === 'waiting' ? 'w' : q.st === 'vin' ? 'i' : 'a', v = pr(q); if (!v && k !== 'a') noPrice++;
+    const r = rows.get(q.model || 'ไม่ระบุ') || { k: q.model || 'ไม่ระบุ', w: z(), i: z(), a: z() };
+    for (const o of [r[k], tot[k]]) { o.n++; o.v += v; if (q.open) { o.fn++; o.fv += v; } }
+    rows.set(r.k, r);
+  }
+  return { rows: [...rows.values()].filter(r => r.w.n || r.i.n).sort((a, b) => (b.w.v + b.i.v) - (a.w.v + a.i.v)), tot, n: qs.length, noPrice };
+}
+function carValBar(D) {
+  const { v, ms } = carValState(D);
+  return `<div class="flex flex-wrap items-center gap-2 mb-3"><div class="seg" role="group" aria-label="มูลค่า">${[['stock', 'สต็อก'], ['quota', 'โควต้า']].map(([k, t]) => `<button data-act="carval-mode" data-k="${k}" aria-pressed="${v.mode === k}">${t}</button>`).join('')}</div>
+    ${v.mode === 'quota' ? `<select class="p-2 rounded-lg border border-line text-sm" style="background:var(--surface)" data-carval="m" aria-label="เดือนโควต้า">${ms.map(m => `<option value="${m}" ${m === v.m ? 'selected' : ''}>เดือน ${thMon(m)}</option>`).join('')}</select>` : ''}</div>`;
+}
+function dashQuotaVal(D, V) {
+  const { v } = carValState(D), m = v.m, Q = quotaValue(D, m), T = Q.tot, sp = st => ({ m: 'qval', qm: m, qst: st, label: `โควต้า ${thMon(m)}` });
+  const cell = (o, st, model) => o.n ? `${drillNum(o.n, { ...sp(st), model })} <span class="text-muted">คัน</span>` : '–';
+  return `${tiles([
+    tile('โควต้ายังไม่เข้า <span class="text-xs">(ยังไม่มีเลขตัวถัง)</span>', fmtN(T.w.n), { tone: T.w.n ? 'warn' : '', drill: T.w.n ? sp('waiting') : null, sub2: `ว่างขายได้ ${fmtN(T.w.fn)} คัน` }),
+    tile('โควต้ากำลังเข้า <span class="text-xs">(มีเลขตัวถังแล้ว)</span>', fmtN(T.i.n), { drill: T.i.n ? sp('vin') : null, sub2: `ว่างขายได้ ${fmtN(T.i.fn)} คัน` }),
+    tile('มูลค่ายังไม่เข้า (ราคาขาย)', fmtB(T.w.v), { sub2: `ว่างขายได้ ${fmtB(T.w.fv)}` }),
+    tile('มูลค่ากำลังเข้า (ราคาขาย)', fmtB(T.i.v), { sub2: `ว่างขายได้ ${fmtB(T.i.fv)}` }),
+    tile('เข้าแล้ว → ย้ายไปสต็อก', fmtN(T.a.n), { drill: T.a.n ? sp('in') : null, sub2: `จากโควต้า ${thMon(m)} ${fmtN(Q.n)} คัน · นับในมูลค่าสต็อกแล้ว` }),
+    tile(`รวม สต็อก + โควต้า ${thMon(m)}`, fmtB(V.tot.v + T.w.v + T.i.v), { sub2: `สต็อก ${fmtB(V.tot.v)} + โควต้า ${fmtB(T.w.v + T.i.v)}` })
+  ], 'sm:grid-cols-2 lg:grid-cols-3')}
+  ${dCard(`มูลค่าโควต้า ${thMon(m)} แยกรุ่น`, Q.rows.length ? `<div class="scroll-x"><table class="tbl text-sm"><thead><tr><th>รุ่น</th><th class="text-right">ยังไม่เข้า</th><th class="text-right">มูลค่า</th><th class="text-right">กำลังเข้า</th><th class="text-right">มูลค่า</th><th class="text-right">ว่างขายได้</th></tr></thead><tbody>
+    ${Q.rows.map(r => `<tr><td class="nowrap">${esc(r.k)}</td><td class="num text-right">${cell(r.w, 'waiting', r.k)}</td><td class="num text-right font-semibold">${r.w.n ? fmtN(r.w.v) : '–'}</td><td class="num text-right">${cell(r.i, 'vin', r.k)}</td><td class="num text-right font-semibold">${r.i.n ? fmtN(r.i.v) : '–'}</td><td class="num text-right">${r.w.fn + r.i.fn ? `${fmtN(r.w.fv + r.i.fv)} <span class="text-muted">(${r.w.fn + r.i.fn})</span>` : '–'}</td></tr>`).join('')}
+    <tr class="font-semibold"><td>รวม</td><td class="num text-right">${fmtN(T.w.n)}</td><td class="num text-right">${fmtN(T.w.v)}</td><td class="num text-right">${fmtN(T.i.n)}</td><td class="num text-right">${fmtN(T.i.v)}</td><td class="num text-right">${fmtN(T.w.fv + T.i.fv)} <span class="text-muted">(${T.w.fn + T.i.fn})</span></td></tr></tbody></table></div>` : '<p class="text-sm text-muted">ไม่มีรถโควต้าที่ยังไม่เข้าในเดือนนี้</p>',
+    `คิดจากราคาขายปัจจุบันตามรุ่น เกรด สี · ว่างขายได้ = ยังไม่มีใบจอง ล็อก หรือชื่อลูกค้า · กดจำนวนคันเพื่อดูรายคัน${Q.noPrice ? ` · ไม่มีราคา ${Q.noPrice} คัน (ไม่นับมูลค่า)` : ''}`)}`;
+}
 function dashCars(D) {
   const A = dashAna(D, true), cars = [...D.cars.values()].filter(c => inBr(c) && !c.company);
   const o60 = cars.filter(c => (c.age ?? 0) > 60).length, o90 = cars.filter(c => (c.age ?? 0) > 90).length, free = cars.filter(c => c.status === 'free').length;
   const V = stockValue(cars, D);
+  if (carValState(D).v.mode === 'quota') return `${pageHead('รถยนต์', 'มูลค่ารถโควต้าที่ยังไม่เข้าสต็อก แยกยังไม่เข้า (ยังไม่มีเลขตัวถัง) กับกำลังเข้า (มีเลขตัวถังแล้ว) · คันที่เข้าแล้วนับในสต็อก')}
+  ${dashTabs()}${brSeg()}${carValBar(D)}${dashQuotaVal(D, V)}`;
   return `${pageHead('รถยนต์', 'รถในสต็อกตอนนี้ · อายุรถนับจากวันผลิต (ถ้าไม่มี นับจากวันฝากศูนย์หรือวันเข้าสต็อก) · ไม่นับรถบริษัท')}
-  ${dashTabs()}${brSeg()}
+  ${dashTabs()}${brSeg()}${carValBar(D)}
   ${tiles([
     tile('รถในสต็อก', fmtN(cars.length), { drill: { m: 'stk', label: 'ทั้งหมด' }, sub2: `ว่างขายได้ ${fmtN(free)} คัน` }),
     tile('รถเกิน 60 วัน', fmtN(o60), { tone: o60 ? 'warn' : '', drill: { m: 'stk', min: 60, label: 'เกิน 60 วัน' } }),
@@ -278,3 +321,6 @@ function stockValue(cars, D) {
   return { rows: [...m.values()].sort((a, b) => b.v - a.v), tot, noPrice };
 }
 function fmtB(v) { return v >= 1e6 ? (v / 1e6).toFixed(2) + ' ล้าน' : fmtN(v); }
+
+Object.assign(ACTIONS, { 'carval-mode'(el) { S.carVal = S.carVal || {}; S.carVal.mode = el.dataset.k; render(); } });
+document.addEventListener('change', ev => { const t = ev.target; if (!t || !t.dataset || t.dataset.carval !== 'm') return; S.carVal = S.carVal || {}; S.carVal.m = t.value; render(); });
