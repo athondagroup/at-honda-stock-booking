@@ -32,7 +32,13 @@ function carSheetSt(c, D) {
   const useQ = !!qrow && (!ids || (!String(c.bknote || '').trim() && (!!qrow.vnote || (sy0 && sy0.error === 'not_found'))));
   const qdoc = useQ ? S.ids.get(`quota_${qrow.br}_${qrow.m}`) : null, doc = useQ ? qdoc : S.ids.get('stock_' + c.br), readAt = doc && doc.at ? String(doc.at) : '';
   const sheet = String((useQ ? qrow.vnote : c.bknote) || '').trim(), where = useQ ? 'Quota ' + qrow.ref : '';
-  if (!useQ && !(c.bkno || c.bk) && SH_LIVE && SH_LIVE.vins && !(SH_LIVE.bad || []).length) { const lv0 = shLiveGet(c.vin); if (lv0) return shLiveSt(c, l, lv0); }
+  if (!useQ && SH_LIVE && SH_LIVE.vins && !(SH_LIVE.bad || []).length) { const lv0 = shLiveGet(c.vin); if (lv0) {
+    if (!(c.bkno || c.bk)) return shLiveSt(c, l, lv0);
+    // 3/12: an IDS allocation in the web is checked against the real sheet too: the web's IDS copy can be older than the sheet
+    const no = String(c.bkno || c.bk), k3 = lv0.k, f3 = shN(String(c.cust || '').split(/\s+/)[0] || ''), w3 = `ชีต ${lv0.tab} แถว ${lv0.row}`;
+    if (!lv0.dup && k3 && (shN(k3).includes(shN(no)) || (f3.length >= 3 && shN(k3).includes(f3)))) return { k: 'ok', why: `IDS จัดสรร ${no} · ${c.cust || ''} (${w3})`, l, readAt: SH_LIVE.at };
+    return { k: 'bad', web: `IDS ในเว็บ: ${no} ${c.cust || ''}`, sheet: k3, where: `${w3} · ข้อมูล IDS ในเว็บอาจเก่ากว่าชีต อัปเดต IDS สาขานี้`, l, readAt: SH_LIVE.at, ids: true };
+  } }
   if (!ids && !useQ && carAlloc(c) && !l) {
     const lv = shLiveGet(c.vin);
     return lv && !lv.dup ? allocSt(c, lv.k, `ชีต ${lv.tab} แถว ${lv.row}`, SH_LIVE && SH_LIVE.at) : { k: 'ok', why: 'IDS จัดสรร ' + c.bk + ' · ' + c.cust, readAt, live: !SH_LIVE };
