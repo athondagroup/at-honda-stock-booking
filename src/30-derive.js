@@ -422,8 +422,11 @@ function deriveNow(key) {
             || (idsNo && (bk.no === idsNo || (a && a.no === idsNo))) || (bk.src === 'IDS' && l.vin && bk.vin === l.vin)));
         const src = gone || car, info = { same, st: gone ? 'delivered' : 'booked', no: idsNo || null, cust: src ? (gone && gone.inv && gone.inv.cust) || src.cust || null : (qb && qb.cust) || null };
         // the customer IDS gave the car to has the lock's customer name (a temporary lock has no booking to compare): done (ตกลง 19/10)
-        const lc = (bk && bk.cust) || l.prospect || '';
-        const byName = !same && !!(lc && info.cust && keyScore(nameKey(lc), nameKey(info.cust)) >= 2);
+        // 3/12: the lock's booking may have left the open list once delivered (bk null): fall back to the form's own customer, then
+        // the customer written in the sheet text ("เบียร / สุมลทิพย์ สีหนู")
+        const ap = bk && bk.app ? bk.app : l.bkref ? atByKey.get(l.bkref) : null, stc = String(l.sheet_text || '').split('/').slice(1).join(' ').trim();
+        const lcs = [(bk && bk.cust) || '', (ap && ap.cust) || '', l.prospect || '', stc].filter(Boolean), lc = lcs[0] || '';
+        const byName = !same && !!(lc && info.cust && lcs.some(n => keyScore(nameKey(n), nameKey(info.cust)) >= 2));
         if (byName) { info.same = true; info.byName = true; }
         // 3/12: an IDS allocation with booking no. + customer + the booking's sales (all three) is final: a lock for someone else
         // on this car is released at once (lockIdsSync writes it down and tells the sales); the car follows IDS

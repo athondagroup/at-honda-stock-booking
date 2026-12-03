@@ -18,7 +18,7 @@ function lockIdsCands(l, D) {
     .forEach(b => out.push({ key: b.key, label: `${b.no || 'ยังไม่อยู่ใน IDS'} · ${b.cust || ''} · ${specLabelText(b.spec)} · ${b.owner || ''} · จอง ${fmtD(b.date)}` }));
   return out;
 }
-function lockIdsCust(l) { return l.booking ? l.booking.cust || '' : l.type === 'temp' ? l.prospect || '' : l.dealer_name || ''; }
+function lockIdsCust(l) { return l.booking ? l.booking.cust || '' : l.type === 'temp' ? l.prospect || '' : l.type === 'dealer' ? l.dealer_name || '' : String(l.sheet_text || '').split('/').slice(1).join(' ').trim() || l.prospect || ''; }
 function lockIdsBox(l, D) {
   const info = l.idsInfo || {}, br = l.car_br, can = perms().write && canLockMgr(l), pick = (S.lockIds || {})[l.id] || '';
   const cands = lockIdsCands(l, D);
