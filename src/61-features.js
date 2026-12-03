@@ -198,6 +198,7 @@ function inboxTopics() { return [['lockbk', 'อนุมัติล็อก�
   ['edit', 'อนุมัติแก้ไขอื่น'], ['ext', 'ต่อล็อก (ครบ 15 วัน)'], ['owner', 'เลือกเจ้าของเคส'], ['confirm', 'ยืนยันส่งมอบ']]; }
 function inboxTopic(x) {
   if (x.kind === 'lock') return x.l.type === 'temp' ? 'locktemp' : x.l.type === 'dealer' ? 'lockdealer' : 'lockbk';
+  if (x.kind === 'cxdoc') return 'cancel';
   if (x.kind === 'edit') return SPEC_KEYS.some(k => k in (x.a.change.fields || {})) ? 'spec' : 'edit';
   return x.kind;
 }
@@ -206,6 +207,7 @@ function inboxRowFor(x, D) {
   const a = x.a, ch = a.change, k = x.kind;
   if (k === 'cancel') return inboxRow(a, '', esc(`${ch.reason}${ch.note ? ' · ' + ch.note : ''}`), `ขอโดย ${who(ch)} ${fmtDT(ch.at)}`, 'เปิดเพื่ออนุมัติ');
   if (k === 'edit') return inboxRow(a, '', esc(changeText(ch)) + (ch.reason ? `<div>เหตุผล: ${esc(ch.reason)}</div>` : ''), `ขอโดย ${who(ch)} ${fmtDT(ch.at)}`, 'เปิดเพื่ออนุมัติ');
+  if (k === 'cxdoc') { const cx = a.rec.cancel, rf = cx.refund === 'refund'; return inboxRow(a, rf ? 'อนุมัติจ่ายคืนเงินจอง' : 'อนุมัติเอกสารยกเลิก', esc(`${cx.reason || ''}${rf ? ` · คืน ${money(cx.amount)} บาท` : ''} · กดเมื่อเอกสารเซ็นครบ`), `ยกเลิกโดย ${who(cx)} ${fmtDT(cx.at)}`, 'เปิดเพื่ออนุมัติ'); }
   if (k === 'owner') return inboxRow(a, '', `IDS คีย์ด้วย ID ${esc(a.idsSales)}${a.rec.owner_dispute.note ? ' · ' + esc(a.rec.owner_dispute.note) : ''}`, `แจ้งโดย ${who(a.rec.owner_dispute)} ${fmtDT(a.rec.owner_dispute.at)}`, 'เลือกเจ้าของเคส');
   const dv = (a.rec.flow && a.rec.flow.delivered) || {};
   return inboxRow(a, '', `ส่งมอบ ${fmtD(dv.date)} · ป้ายแดง ${esc(dv.plate || '–')}`, dv.at ? `บันทึกโดย ${who(dv)} ${fmtDT(dv.at)}` : '', 'เปิดเพื่อยืนยัน');

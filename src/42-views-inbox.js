@@ -8,6 +8,9 @@ function inboxItems(D) {
     if (a.change && canDecideBooking(a)) out.push({ kind: a.change.type === 'cancel' ? 'cancel' : 'edit', a, at: a.change.at });
     if (a.ownerCheck === 'disputed' && inChargeBr(a.br)) out.push({ kind: 'owner', a, at: a.rec.owner_dispute.at });
     if (!a.cancelled && a.flow.next === 'confirmed' && inChargeBr(a.br)) out.push({ kind: 'confirm', a, at: (a.rec.flow && a.rec.flow.delivered && a.rec.flow.delivered.at) || a.date });
+    // 3/12: the signed cancellation / refund paper waiting for the executive (was only in งานของฉัน), same rule as the alert
+    const cx = S.role.role === 'exec' && a.cancelled && a.rec.cancel && a.rec.cancel.at ? a.rec.cancel : null;
+    if (cx && !cx.exec_ok && (cx.refund !== 'refund' || (a.rec.refund && a.rec.refund.at)) && daysBetween(cx.at.slice(0, 10), todayISO()) <= 60) out.push({ kind: 'cxdoc', a, at: cx.at });
   }
   for (const l of D.locks) {
     if (l.status === 'pending' && l.replaces) { if (l.approver && S.me && l.approver === S.me.id) out.push({ kind: 'lock', l, at: l.requested_at }); }   // a change to a typed lock: the one who locked decides (10/11)
