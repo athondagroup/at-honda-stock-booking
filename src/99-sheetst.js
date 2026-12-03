@@ -93,7 +93,7 @@ function shLiveGet(vin) { return SH_LIVE && SH_LIVE.vins ? SH_LIVE.vins.get(Stri
 async function shLiveRead(force) {
   if (SH_LIVE && SH_LIVE.busy) return;
   if (!force && SH_LIVE && SH_LIVE.t && Date.now() - SH_LIVE.t < 10 * 60e3) return;
-  SH_LIVE = { ...(SH_LIVE || {}), busy: true, err: null }; render();
+  SH_LIVE = { ...(SH_LIVE || {}), busy: true, err: null }; shDiag('read:start'); render();
   const mcp = await gsUse().catch(() => null);
   if (!mcp) { SH_LIVE = { busy: false, err: 'nomcp', t: Date.now() }; render(); return; }
   const id = idsGsId(), vins = new Map(), bad = [];
@@ -108,14 +108,20 @@ async function shLiveRead(force) {
         const o = vins.get(v); if (o) o.dup = true; else vins.set(v, { tab: t, row: i + 1, k: String((x || [])[bi] == null ? '' : x[bi]).trim() }); });
     } catch (e) { bad.push(t); }
   }));
-  SH_LIVE = { busy: false, at: new Date().toISOString(), t: Date.now(), vins, bad }; render();
+  SH_LIVE = { busy: false, at: new Date().toISOString(), t: Date.now(), vins, bad }; shDiag('read:done ' + vins.size + ' bad ' + bad.join(',')); render();
 }
 function sheetStBar(cars, D) {
+  try { shDiag('bar:start'); const out = sheetStBarNow(cars, D); shDiag('bar:end'); return out; }
+  catch (e) { console.error('sheetStBar', e); shDiag('bar:error ' + String(e && e.message).slice(0, 200)); return `<div class="text-xs mb-2" style="color:var(--bad)">เทียบกับชีต Stock ไม่ได้ตอนนี้ (${esc(String(e && e.message).slice(0, 120))})</div>`; }
+}
+function sheetStBarNow(cars, D) {
   if (typeof ltCan !== 'function' || !(ltCan() || S.role.role === 'admin')) return '';
   const n = { ok: 0, wait: 0, bad: 0 }; let read = '', na = 0;
   for (const c of cars) { const s = carSheetSt(c, D); if (!s) continue; if (s.live) na++; if (!(s.k in n)) continue; n[s.k]++; if (s.readAt > read) read = s.readAt; }
   if (!(SH_LIVE && (SH_LIVE.busy || SH_LIVE.t))) setTimeout(() => shLiveRead(), 0);
-  if (typeof lockIdsAuto === 'function') lockIdsAuto(D);
+  shDiag('bar:loop ' + cars.length);
+  if (typeof lockIdsAuto === 'function') { try { lockIdsAuto(D); } catch (e) { console.error('lockIdsAuto', e); } }
+  shDiag('bar:auto');
   const todo = shBulkTargets(D), can = typeof ltCan === 'function' && ltCan();
   const f = S.filters.shst || '', pill = (k) => `<button class="chip ${f === k ? 'ring-2' : ''}" style="cursor:pointer" data-act="sheet-filter" data-v="${k}" aria-pressed="${f === k}">${SHEET_ST[k][0]} ${n[k]}</button>`;
   return `<div class="bg-surface border border-line rounded-lg p-3 mb-3 flex flex-wrap gap-2 items-center text-sm"><b>เทียบกับชีต Stock</b>${read ? `<span class="text-xs text-muted">อ่านชีตล่าสุด ${fmtDT(read)}</span>` : ''}
@@ -163,3 +169,12 @@ Object.assign(ACTIONS, {
     setTimeout(() => { const i = document.getElementById('lt-in'); if (i) { i.focus(); i.scrollIntoView({ block: 'center' }); } }, 0);
   }
 });
+
+// 3/12 diagnostics (live only): each step of the stock-page sheet bar is noted in this browser; if the page froze, the next
+// visit sends the last step reached to ref/diag_client so the cause can be found. Nothing is sent when every step finished.
+function shDiag(step) { try { if (!window.__WEB) return; localStorage.setItem('ath-diag', JSON.stringify({ step, t: Date.now(), v: S.view, r: S.role && S.role.role, sh: !!(SH_LIVE && SH_LIVE.at), n: SH_LIVE && SH_LIVE.vins ? SH_LIVE.vins.size : null })); } catch (e) { /* storage off */ } }
+setTimeout(() => { try {
+  if (!window.__WEB) return; const d = JSON.parse(localStorage.getItem('ath-diag') || 'null'); if (!d || d.step === 'render:end' || d.sent || Date.now() - d.t > 6 * 3600e3) return;
+  localStorage.setItem('ath-diag', JSON.stringify({ ...d, sent: true }));
+  setTimeout(() => { try { write('ref', 'diag_client', { at: new Date().toISOString(), by: (window.__WEB && window.__WEB.email) || null, last: d, ua: navigator.userAgent.slice(0, 160) }); } catch (e) { /* best effort */ } }, 8000);
+} catch (e) { /* ignore */ } }, 0);

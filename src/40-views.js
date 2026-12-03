@@ -124,7 +124,7 @@ function render() {
   // a field losing focus while the page is redrawn can fire change/blur handlers that redraw again
   if (rendering) { setTimeout(render, 0); return; }
   rendering = true;
-  try { renderNow(); renderFail = 0; } catch (e) { showRenderError(e); } finally { rendering = false; }
+  try { if (typeof shDiag === 'function') shDiag('render:start'); renderNow(); renderFail = 0; if (typeof shDiag === 'function') shDiag('render:end'); } catch (e) { showRenderError(e); if (typeof shDiag === 'function') shDiag('render:error ' + String(e && e.message).slice(0, 200)); } finally { rendering = false; }
   try { if (typeof vinMark === 'function') vinMark(); } catch (e) { /* the links are a convenience */ }
 }
 // a drawing error must never leave a blank or frozen page: show what broke and a way back
@@ -190,7 +190,10 @@ function renderNow() {
   // update the page in place instead of rebuilding it (22/10): typing in a search box keeps the keyboard and the
   // field, and pressing a number keeps the page where it is
   const sy = window.scrollY;
-  morphInto(main, backBar() + (groupOf(S.view).id === 'work' ? todayHead(D) : '') + groupTabs(badgeCounts(D)) + V(D));
+  const html = backBar() + (groupOf(S.view).id === 'work' ? todayHead(D) : '') + groupTabs(badgeCounts(D)) + V(D);
+  if (typeof shDiag === 'function') shDiag('render:html ' + S.view + ' ' + html.length);
+  morphInto(main, html);
+  if (typeof shDiag === 'function') shDiag('render:morphed');
   if (Math.abs(window.scrollY - sy) > 2 && !S.scrollTop) window.scrollTo(0, sy);
   S.scrollTop = false;
   const fe = fid && document.getElementById(fid);
