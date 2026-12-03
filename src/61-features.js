@@ -195,7 +195,7 @@ function bookingHistory(a) {
 
 // ---------- approval inbox: a combined tab and one tab per topic (lock for a booking, cancel, model change, …), oldest first
 function inboxTopics() { return [['lockbk', 'อนุมัติล็อกใบจอง'], ['locktemp', 'อนุมัติล็อกชั่วคราว'], ['lockdealer', 'อนุมัติแลก/ขายดีลเลอร์'], ['cancel', 'อนุมัติยกเลิก'], ['spec', 'อนุมัติเปลี่ยนรุ่น/เกรด/สี'],
-  ['edit', 'อนุมัติแก้ไขอื่น'], ['ext', 'ต่อล็อก (ครบ 15 วัน)'], ['owner', 'เลือกเจ้าของเคส'], ['confirm', 'ยืนยันส่งมอบ']]; }
+  ['edit', 'อนุมัติแก้ไขอื่น'], ['owner', 'เลือกเจ้าของเคส']]; }   // 4/12: ต่อล็อก / ยืนยันส่งมอบ removed (no longer used)
 function inboxTopic(x) {
   if (x.kind === 'lock') return x.l.type === 'temp' ? 'locktemp' : x.l.type === 'dealer' ? 'lockdealer' : 'lockbk';
   if (x.kind === 'cxdoc') return 'cancel';
@@ -214,15 +214,16 @@ function inboxRowFor(x, D) {
 }
 function viewInboxMgr(D) {
   const items = inboxItems(D), topics = inboxTopics();
-  const tab = topics.some(([k]) => k === S.sub.inbox) ? S.sub.inbox : 'all';
   const n = k => items.filter(x => inboxTopic(x) === k).length;
+  // 4/12: a topic tab shows only while it has items waiting ("รวม" always)
+  const tab = topics.some(([k]) => k === S.sub.inbox && n(k)) ? S.sub.inbox : 'all';
   const list = items.filter(x => tab === 'all' || inboxTopic(x) === tab).sort((x, y) => (x.at || '').localeCompare(y.at || ''));
-  const label = k => topics.find(t => t[0] === k)[1];
+  const label = k => (topics.find(t => t[0] === k) || [k, 'อื่น ๆ'])[1];
   const row = x => tab === 'all' ? `<div><div class="px-3 md:px-4 pt-3 text-xs font-medium" style="color:var(--muted)">${label(inboxTopic(x))}</div>${inboxRowFor(x, D)}</div>` : inboxRowFor(x, D);
   return `${pageHead('รอฉันอนุมัติ', `${S.role.role === 'exec' ? 'ทุกสาขา' : `สาขา ${mgrBranches().join(', ')}`} · แยกแท็บตามหัวข้อ เรียงจากที่รอนานที่สุด`)}
     <div class="flex gap-1 border-b border-line mb-3 overflow-x-auto" role="tablist">
       <button role="tab" class="tab" aria-selected="${tab === 'all'}" data-act="sub" data-key="inbox" data-sub="all">รวม <span class="badge">${items.length}</span></button>
-      ${topics.map(([k, t]) => `<button role="tab" class="tab ${n(k) ? '' : 'text-muted'}" aria-selected="${tab === k}" data-act="sub" data-key="inbox" data-sub="${k}">${t}${n(k) ? ` <span class="badge">${n(k)}</span>` : ''}</button>`).join('')}</div>
+      ${topics.filter(([k]) => n(k)).map(([k, t]) => `<button role="tab" class="tab" aria-selected="${tab === k}" data-act="sub" data-key="inbox" data-sub="${k}">${t} <span class="badge">${n(k)}</span></button>`).join('')}</div>
     <div class="bg-surface border border-line rounded-lg divide-y divide-line">${list.map(row).join('') || emptyBox(tab === 'all' ? 'ไม่มีอะไรรออนุมัติ' : `ไม่มีรายการ "${label(tab)}"`, 'เมื่อเซลล์หรือแอดมินส่งคำขอ รายการจะขึ้นที่นี่และในแจ้งเตือน')}</div>`;
 }
 
