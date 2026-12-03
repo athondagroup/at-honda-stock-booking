@@ -692,7 +692,7 @@ const ACTIONS = {
     const cur0 = S.locks.get(el.dataset.id);
     const L0 = derive().locks.find(x => x.id === el.dataset.id);
     if (L0 && L0.idsTook && !L0.idsTook.same) { toast(L0.idsTook.st === 'delivered' ? 'รถคันนี้ส่งมอบแล้ว อนุมัติไม่ได้ กดไม่อนุมัติเพื่อปิดคำขอ' : 'IDS จัดสรรรถคันนี้ให้ใบจองอื่นแล้ว อนุมัติไม่ได้ กดไม่อนุมัติเพื่อปิดคำขอ', 'bad'); return; }
-    if (cur0 && !(cur0.approver && S.me && cur0.approver === S.me.id) && !(cur0.replaces && cur0.typed && S.me && cur0.requested_by === S.me.id && typeof ltCan === 'function' && ltCan()) && !(cur0.type === 'dealer' ? perms().approveDealer : canLockMgr(lkD(cur0)))) { toast(`อนุมัติได้เฉพาะ${cur0.type === 'dealer' ? 'พี่อั้ม' : MGR_NAME[cur0.car_br] || 'ผู้จัดการสาขานั้น'}`, 'bad'); return; }
+    if (cur0 && !(cur0.approver && S.me && cur0.approver === S.me.id) && !(cur0.type === 'dealer' ? perms().approveDealer : canLockMgr(lkD(cur0)))) { toast(`อนุมัติได้เฉพาะ${cur0.type === 'dealer' ? 'พี่อั้ม' : MGR_NAME[cur0.car_br] || 'ผู้จัดการสาขานั้น'}`, 'bad'); return; }
     const id = el.dataset.id, l = await claimFresh('locks', id, x => x.status === 'pending');
     if (!l) return;
     const D = derive();
