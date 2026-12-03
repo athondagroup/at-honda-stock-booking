@@ -125,8 +125,7 @@ async function ltSheet(id, value, expect, force, quiet, opt) {
   if (qres) cur.sheet_quota = qres.range ? { at: now, range: qres.range, value: qres.value } : { at: now, error: qres.error || 'error', current: qres.current || null, where: qres.where || null };
   if (value === '' && res && res.ok) cur.sheet_cleared = now;
   await write('locks', id, cur);
-  if (opt && opt.silent) { /* bulk write: one summary at the end */ }
-  else if (quiet) { if (res && res.ok) toast(`ลงชีตให้แล้ว "${value}" (${l.vin || 'Quota ' + l.ref})`); }
+  if (quiet) { if (res && res.ok) toast(`ลงชีตให้แล้ว "${value}" (${l.vin || 'Quota ' + l.ref})`); }
   else if (res && res.code === 'conflict') toast(`ยังไม่ได้เขียนลงชีต: ช่องในชีตตอนนี้เป็น "${res.current || ''}" ไม่ตรงกับที่เว็บรู้ · ล็อกในเว็บบันทึกแล้ว`, 'bad');
   else if (!(res && res.ok)) toast(ltSheetWhy(res) + ' (ล็อกในเว็บบันทึกแล้ว)', 'bad');
   return res;

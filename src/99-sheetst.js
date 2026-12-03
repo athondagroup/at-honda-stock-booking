@@ -15,16 +15,6 @@ function allocSt(c, sheet, where, readAt) {
   if (s === shN(cu) || (f.length >= 3 && s.includes(f)) || s.includes(shN(c.bk))) return { k: 'ok', why: `IDS จัดสรร ${c.bk} · ${cu}${w}`, readAt };
   return { k: 'bad', al: true, web: `จัดสรรให้ ${cu} (${c.bk})`, sheet: String(sheet), where, readAt };
 }
-// 3/12: the real sheet (read on the Stock page) is the sheet's side whenever it has the car: "the web wrote it once" is not enough,
-// the stock tabs get replaced by a new IDS paste and the typed text is gone
-function shLiveSt(c, l, lv) {
-  const lat = SH_LIVE && SH_LIVE.at, where2 = `ชีต ${lv.tab} แถว ${lv.row}`, k2 = lv.k;
-  if (lv.dup) return { k: 'bad', web: l ? ltTextOf(l) : '', sheet: k2, where: where2 + ' (เลขตัวถังซ้ำในชีต ตรวจชีต)', l, readAt: lat };
-  if (!l) return k2 ? { k: 'bad', web: '', sheet: k2, where: where2, readAt: lat } : { k: 'ok', why: `อยู่ใน${where2} · ช่องใบจองว่าง (อ่านชีตจริง ${fmtDT(lat)})`, readAt: lat };
-  const w2 = ltTextOf(l), cu2 = (l.booking && l.booking.cust) || l.prospect || l.dealer_name || '', f2 = shN(String(cu2).split('/').pop().trim().split(/\s+/)[0] || '');
-  if (k2 && (shN(k2) === shN(w2) || (f2.length >= 3 && shN(k2).includes(f2)))) return { k: 'ok', why: `${k2} (${where2})`, l, readAt: lat };
-  return k2 ? { k: 'bad', web: w2, sheet: k2, where: where2, l, readAt: lat } : { k: 'wait', web: w2, why: `อยู่ใน${where2} แต่ช่องใบจองยังว่าง`, l, readAt: lat, live: true };
-}
 function carSheetSt(c, D) {
   if (!c || c.quota || c.gone) return null;
   const ids = c.src === 'IDS', qrow = carQuotaRow(c, D), l = typeof ltLockOf === 'function' ? ltLockOf(c, D) : null, sy0 = l && l.sheet_sync;
@@ -32,7 +22,6 @@ function carSheetSt(c, D) {
   const useQ = !!qrow && (!ids || (!String(c.bknote || '').trim() && (!!qrow.vnote || (sy0 && sy0.error === 'not_found'))));
   const qdoc = useQ ? S.ids.get(`quota_${qrow.br}_${qrow.m}`) : null, doc = useQ ? qdoc : S.ids.get('stock_' + c.br), readAt = doc && doc.at ? String(doc.at) : '';
   const sheet = String((useQ ? qrow.vnote : c.bknote) || '').trim(), where = useQ ? 'Quota ' + qrow.ref : '';
-  if (!useQ && !(c.bkno || c.bk) && SH_LIVE && SH_LIVE.vins && !(SH_LIVE.bad || []).length) { const lv0 = shLiveGet(c.vin); if (lv0) return shLiveSt(c, l, lv0); }
   if (!ids && !useQ && carAlloc(c) && !l) {
     const lv = shLiveGet(c.vin);
     return lv && !lv.dup ? allocSt(c, lv.k, `ชีต ${lv.tab} แถว ${lv.row}`, SH_LIVE && SH_LIVE.at) : { k: 'ok', why: 'IDS จัดสรร ' + c.bk + ' · ' + c.cust, readAt, live: !SH_LIVE };
@@ -47,8 +36,15 @@ function carSheetSt(c, D) {
     if (l && (l.imported || l.sheet_text) && !l.typed) return { k: 'ok', why: `ล็อกนี้มาจากชื่อในชีต "${l.sheet_text || ltTextOf(l)}"`, l, readAt };
     // 26/11: the web's Stock copy (pasted IDS file) does not list this car (pulled back as special, received here, moved, Advance):
     // the real sheet, read for these cars (shLiveRead), is the sheet's side
-    const lv = shLiveGet(c.vin);
-    if (lv) return shLiveSt(c, l, lv);
+    const lv = shLiveGet(c.vin), lat = SH_LIVE && SH_LIVE.at;
+    if (lv) {
+      const where2 = `ชีต ${lv.tab} แถว ${lv.row}`, k2 = lv.k;
+      if (lv.dup) return { k: 'bad', web: l ? ltTextOf(l) : '', sheet: k2, where: where2 + ' (เลขตัวถังซ้ำในชีต ตรวจชีต)', l, readAt: lat };
+      if (!l) return k2 ? { k: 'bad', web: '', sheet: k2, where: where2, readAt: lat } : { k: 'ok', why: `อยู่ใน${where2} · ช่องใบจองว่าง (อ่านชีตจริง ${fmtDT(lat)})`, readAt: lat };
+      const w2 = ltTextOf(l), cu2 = (l.booking && l.booking.cust) || l.prospect || l.dealer_name || '', f2 = shN(String(cu2).split(/\s+/)[0] || '');
+      if (k2 && (shN(k2) === shN(w2) || (f2.length >= 3 && shN(k2).includes(f2)))) return { k: 'ok', why: `${k2} (${where2})`, l, readAt: lat };
+      return k2 ? { k: 'bad', web: w2, sheet: k2, where: where2, l, readAt: lat } : { k: 'wait', web: w2, why: `อยู่ใน${where2} แต่ช่องใบจองยังว่าง`, l, readAt: lat };
+    }
     const pasted = S.ids.get('stock_' + c.br), pd = pasted && (pasted.asof || pasted.at) ? fmtD(String(pasted.asof || pasted.at).slice(0, 10)) : '';
     if (SH_LIVE && SH_LIVE.vins && !(SH_LIVE.bad || []).length) return { k: 'na', why: `ไม่พบเลขตัวถังนี้ในชีต Stock ทั้ง 4 สาขา (อ่านชีตจริง ${fmtDT(lat)})`, readAt: lat };
     return { k: 'na', why: `ไฟล์ Stock ${c.br || ''} ที่วางในเว็บ${pd ? ' (' + pd + ')' : ''} ไม่มีคันนี้${SH_LIVE && SH_LIVE.busy ? ' · กำลังตรวจชีตจริง…' : SH_LIVE && SH_LIVE.err ? ' · อ่านชีตจริงไม่ได้' : ''}`, readAt, live: true };
@@ -114,36 +110,14 @@ function sheetStBar(cars, D) {
   if (typeof ltCan !== 'function' || !(ltCan() || S.role.role === 'admin')) return '';
   const n = { ok: 0, wait: 0, bad: 0 }; let read = '', na = 0;
   for (const c of cars) { const s = carSheetSt(c, D); if (!s) continue; if (s.live) na++; if (!(s.k in n)) continue; n[s.k]++; if (s.readAt > read) read = s.readAt; }
-  if (!(SH_LIVE && (SH_LIVE.busy || SH_LIVE.t))) setTimeout(() => shLiveRead(), 0);
-  if (typeof lockIdsAuto === 'function') lockIdsAuto(D);
-  const todo = shBulkTargets(D), can = typeof ltCan === 'function' && ltCan();
+  if (na && !(SH_LIVE && (SH_LIVE.busy || SH_LIVE.t))) setTimeout(() => shLiveRead(), 0);
   const f = S.filters.shst || '', pill = (k) => `<button class="chip ${f === k ? 'ring-2' : ''}" style="cursor:pointer" data-act="sheet-filter" data-v="${k}" aria-pressed="${f === k}">${SHEET_ST[k][0]} ${n[k]}</button>`;
   return `<div class="bg-surface border border-line rounded-lg p-3 mb-3 flex flex-wrap gap-2 items-center text-sm"><b>เทียบกับชีต Stock</b>${read ? `<span class="text-xs text-muted">อ่านชีตล่าสุด ${fmtDT(read)}</span>` : ''}
     ${pill('ok')}${pill('wait')}${pill('bad')}${f ? '<button class="text-xs underline" data-act="sheet-filter" data-v="">ดูทั้งหมด</button>' : '<span class="text-xs text-muted">กดเพื่อกรอง</span>'}
-    ${can && todo.length && SH_LIVE && SH_LIVE.at ? `<button class="btn btn-red btn-sm" data-act="sheet-bulk" ${S.shBulk ? 'disabled' : ''} title="เขียนเฉพาะช่องที่ว่างในชีต (Stock และแถวโควต้าของคันนั้น) ไม่ทับช่องที่มีข้อมูล">${S.shBulk ? `กำลังเขียน ${S.shBulk.i}/${S.shBulk.n}…` : `เขียนล็อกลงชีต (${todo.length} ใบ)`}</button>` : ''}
     <button class="text-xs underline ml-auto" data-act="sheet-live" ${SH_LIVE && SH_LIVE.busy ? 'disabled' : ''}>${SH_LIVE && SH_LIVE.busy ? 'กำลังอ่านชีตจริง…' : 'อ่านชีตจริงอีกครั้ง'}</button>${SH_LIVE && SH_LIVE.at ? `<span class="text-xs text-muted">ชีตจริง ${fmtDT(SH_LIVE.at)}${(SH_LIVE.bad || []).length ? ' · อ่านไม่ได้: ' + esc(SH_LIVE.bad.join(', ')) : ''}</span>` : ''}</div>`;
-}
-// 3/12: every live lock the real sheet does not show yet: a car whose stock row has an empty booking cell, or a quota slot with no car
-// (the server writes only an empty cell: a cell holding something else comes back as a conflict and stays for the manager)
-function shBulkTargets(D) {
-  return D.locks.filter(l => l.live && ['approved', 'allocated'].includes(l.status) && (l.vin ? (() => { const c = D.cars.get(l.vin), s = c && carSheetSt(c, D); return !!(s && s.k === 'wait' && !s.al && s.l && s.l.id === l.id); })() : !!l.ref));
 }
 Object.assign(ACTIONS, {
   'sheet-live'() { shLiveRead(true); },
-  async 'sheet-bulk'() {
-    if (S.shBulk || !(typeof ltCan === 'function' && ltCan())) return;
-    const list = shBulkTargets(derive()), r = { ok: 0, conflict: 0, nf: 0, err: 0 };
-    if (!list.length) return;
-    S.shBulk = { i: 0, n: list.length }; render();
-    for (const l of list) {
-      S.shBulk.i++; render();
-      const res = await ltSheet(l.id, ltTextOf(l), '', false, true, { silent: true }).catch(() => null);
-      if (res && res.ok) r.ok++; else if (res && res.code === 'conflict') r.conflict++; else if (res && res.code === 'not_found') r.nf++; else r.err++;
-    }
-    S.shBulk = null;
-    toast(`${window.__WEB ? 'เขียนลงชีตแล้ว' : 'เว็บตัวอย่าง (ไม่เขียนจริง): จะเขียน'} ${r.ok} ใบ${r.conflict ? ` · ช่องมีข้อมูลอยู่แล้ว ${r.conflict}` : ''}${r.nf ? ` · ไม่พบในชีต ${r.nf}` : ''}${r.err ? ` · ไม่สำเร็จ ${r.err} (ลองใหม่)` : ''}`, r.err ? 'bad' : undefined);
-    shLiveRead(true);
-  },
   // 30/11: a car IDS allocated: write the booking's customer into the sheet's booking cell (over what is there, after a tap)
   async 'al-sheet'(el) {
     const D = derive(), c = D.cars.get(el.dataset.vin); if (!c || !carAlloc(c) || !(typeof ltCan === 'function' && ltCan())) return;
