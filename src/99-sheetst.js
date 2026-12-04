@@ -4,6 +4,8 @@
 // ⚠ ไม่ตรง     the two differ: keep the web's (write over the sheet) or take the sheet's (change the lock)
 // Only function declarations / ACTIONS here.
 function shN(v) { return String(v == null ? '' : v).replace(/\s+/g, '').toLowerCase(); }
+// 4/12: a looser key for names typed by hand: no vowel marks above/below, tone marks or ์ (พงษ์พัฒน์ = พงษ์พัฒน), no / . -
+function shL(v) { return shN(v).replace(/[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E\/.\-]/g, ''); }
 // 20/11: a car not in the stock tab yet (received here, or the stock tab has no row) whose Ref is still a quota row in the sheet
 // (Vin Number cell holding a name, no frame number): that row is the sheet's side. The quota lock follows the car.
 function carQuotaRow(c, D) { return c && c.ref ? D.quota.find(q => q.ref === c.ref && !q.vin) || null : null; }
@@ -21,8 +23,8 @@ function shLiveSt(c, l, lv) {
   const lat = SH_LIVE && SH_LIVE.at, where2 = `ชีต ${lv.tab} แถว ${lv.row}`, k2 = lv.k;
   if (lv.dup) return { k: 'bad', web: l ? ltTextOf(l) : '', sheet: k2, where: where2 + ' (เลขตัวถังซ้ำในชีต ตรวจชีต)', l, readAt: lat };
   if (!l) return k2 ? { k: 'bad', web: '', sheet: k2, where: where2, readAt: lat } : { k: 'ok', why: `อยู่ใน${where2} · ช่องใบจองว่าง (อ่านชีตจริง ${fmtDT(lat)})`, readAt: lat };
-  const w2 = ltTextOf(l), cu2 = (l.booking && l.booking.cust) || l.prospect || l.dealer_name || '', f2 = shN(String(cu2).split('/').pop().trim().split(/\s+/)[0] || '');
-  if (k2 && (shN(k2) === shN(w2) || (f2.length >= 3 && shN(k2).includes(f2)))) return { k: 'ok', why: `${k2} (${where2})`, l, readAt: lat };
+  const w2 = ltTextOf(l), cu2 = (l.booking && l.booking.cust) || l.prospect || l.dealer_name || '', f2 = shL(String(cu2).split('/').pop().trim().split(/\s+/)[0] || '');
+  if (k2 && (shL(k2) === shL(w2) || (f2.length >= 3 && shL(k2).includes(f2)))) return { k: 'ok', why: `${k2} (${where2})`, l, readAt: lat };
   // 3/12: the cell holds IDS's booking number and the customer column the same name as the lock: IDS gave the car to this customer
   const lcu = String(cu2).split('/').pop().trim();
   if (k2 && lv.cu && lcu && typeof keyScore === 'function' && keyScore(nameKey(lcu), nameKey(lv.cu)) >= 2) return { k: 'ok', why: `IDS จัดสรร ${k2} · ${lv.cu} = ลูกค้าของล็อกนี้ (${where2})`, l, readAt: lat };
@@ -38,8 +40,8 @@ function carSheetSt(c, D) {
   if (!useQ && SH_LIVE && SH_LIVE.vins && !(SH_LIVE.bad || []).length) { const lv0 = shLiveGet(c.vin); if (lv0) {
     if (!(c.bkno || c.bk)) return shLiveSt(c, l, lv0);
     // 3/12: an IDS allocation in the web is checked against the real sheet too: the web's IDS copy can be older than the sheet
-    const no = String(c.bkno || c.bk), k3 = lv0.k, f3 = shN(String(c.cust || '').split(/\s+/)[0] || ''), w3 = `ชีต ${lv0.tab} แถว ${lv0.row}`;
-    if (!lv0.dup && k3 && (shN(k3).includes(shN(no)) || (f3.length >= 3 && shN(k3).includes(f3)) || (lv0.cu && c.cust && keyScore(nameKey(lv0.cu), nameKey(c.cust)) >= 2))) return { k: 'ok', why: `IDS จัดสรร ${no} · ${c.cust || ''} (${w3})`, l, readAt: SH_LIVE.at };
+    const no = String(c.bkno || c.bk), k3 = lv0.k, f3 = shL(String(c.cust || '').split(/\s+/)[0] || ''), w3 = `ชีต ${lv0.tab} แถว ${lv0.row}`;
+    if (!lv0.dup && k3 && (shN(k3).includes(shN(no)) || (f3.length >= 3 && shL(k3).includes(f3)) || (lv0.cu && c.cust && keyScore(nameKey(lv0.cu), nameKey(c.cust)) >= 2))) return { k: 'ok', why: `IDS จัดสรร ${no} · ${c.cust || ''} (${w3})`, l, readAt: SH_LIVE.at };
     return { k: 'bad', web: `IDS ในเว็บ: ${no} ${c.cust || ''}`, sheet: k3 + (lv0.cu ? ' · ' + lv0.cu : ''), where: `${w3} · ข้อมูล IDS ในเว็บอาจเก่ากว่าชีต อัปเดต IDS สาขานี้`, l, readAt: SH_LIVE.at, ids: true };
   } }
   if (!ids && !useQ && carAlloc(c) && !l) {
