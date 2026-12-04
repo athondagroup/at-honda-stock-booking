@@ -212,7 +212,7 @@ rep('"eN2": { 1: [30500.35], 2: [28500.52, 28000.83], 3: [28500.83, 28000.83, 25
 rep("            const isBeg = paymentType === 'beginning';\n            const bankForRate =",
     """            if (selectedBankForRate === 'KK' && !(forcedFinanceType === 'standard' && !hasPromoRateForCampaign) && hasPromoRateForCampaign
                 && (/^New City/.test(rawModelKeyForRate || '') || rawModelKeyForRate === 'StepWgn eHEV') && Number(downPct) >= 25 && Number(term) <= 48)
-                return makeInvalidInstallment(term, 'KKP ไม่ให้ใช้ช่องดาวน์ 25% ผ่อน 12–48 เดือน (Incentive 15,000)');
+                return makeInvalidInstallment(term, 'ถ้าเลือก KKP ห้ามใช้ช่อง ดาวน์ 25% ผ่อน 12–48 งวด');
             const isBeg = paymentType === 'beginning';
             const bankForRate =""")
 
