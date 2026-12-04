@@ -128,7 +128,9 @@ function privFor(x, month) {
   const mk = termsModelKey(x.model), rows = privRows().filter(r => r.mkey === mk), req = month || (termsMonths(x)[0]) || todayISO().slice(0, 7), use = termsMonthUse(rows, req);
   // an older month than the first keyed one (the Jul-Sep campaign): the table has no amounts for it, so none are filled in (typed by hand)
   const miss = !!(use && use > req), get = k => miss ? null : rows.find(r => r.month === use && r.priv === k) || null;
-  return { gtg: get('gtg'), ln: get('ln'), td: get('td'), month: use, miss, req };
+  // 3/12 SP159: CR-V HRC TRAILSPORT has its own Gen to Gen amounts (row mkey "crvHrc", same month)
+  const sub = mk === 'crv' && /HRC/i.test(x.grade || '') ? privRows().find(r => r.mkey === 'crvHrc' && r.priv === 'gtg' && r.month === use) : null;
+  return { gtg: miss ? null : sub || get('gtg'), ln: get('ln'), td: get('td'), month: use, miss, req };
 }
 // what the picked campaign rules out (its name says "ไม่ร่วม Gen to Gen / Local Native")
 function privBlocked(camp) { const n = String(camp && camp.name || ''); const m = n.match(/ไม่ร่วม([^)]*)/); const t = m ? m[1] : ''; return { gtg: /Gen to Gen/i.test(t), ln: /Local Native/i.test(t) }; }

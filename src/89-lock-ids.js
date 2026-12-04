@@ -18,7 +18,7 @@ function lockIdsCands(l, D) {
     .forEach(b => out.push({ key: b.key, label: `${b.no || 'ยังไม่อยู่ใน IDS'} · ${b.cust || ''} · ${specLabelText(b.spec)} · ${b.owner || ''} · จอง ${fmtD(b.date)}` }));
   return out;
 }
-function lockIdsCust(l) { return l.booking ? l.booking.cust || '' : l.type === 'temp' ? l.prospect || '' : l.dealer_name || ''; }
+function lockIdsCust(l) { return l.booking ? l.booking.cust || '' : l.type === 'temp' ? l.prospect || '' : l.type === 'dealer' ? l.dealer_name || '' : String(l.sheet_text || '').split('/').slice(1).join(' ').trim() || l.prospect || ''; }
 function lockIdsBox(l, D) {
   const info = l.idsInfo || {}, br = l.car_br, can = perms().write && canLockMgr(l), pick = (S.lockIds || {})[l.id] || '';
   const cands = lockIdsCands(l, D);
@@ -34,6 +34,7 @@ function lockIdsBox(l, D) {
       : '<p class="text-xs text-muted mt-1">รอผู้จัดการสาขาของรถเลือกใบจองที่ตรง</p>'}</div>`;
 }
 function lockIdsList(D, vis) {
+  lockIdsAuto(D);
   const ask = vis.filter(l => l.idsAsk && ['pending', 'approved', 'allocated'].includes(l.status));
   if (!ask.length) return '';
   return `<h2 class="font-head text-lg font-semibold mb-1" style="color:var(--bad)">IDS จัดสรรรถที่มีล็อกให้ลูกค้าชื่ออื่น เลือกใบจองที่ตรง <span class="text-base">${ask.length}</span></h2>
@@ -50,7 +51,7 @@ function lockIdsLine(l, info) {
 }
 // after an upload: write down the locks closed by name, and tell Telegram once about each lock IDS gave to another name
 async function lockIdsSync() {
-  const D = derive(), res = { done: 0, ask: 0 }, doneL = [], askL = [];
+  const D = derive(), res = { done: 0, ask: 0 }, doneL = [], askL = [], relL = [];
   for (const l of D.locks) {
     if (!['pending', 'approved', 'allocated'].includes(l.status)) continue;
     // IDS gave the car to this lock's own booking, or to the same customer name: the lock is done
@@ -61,6 +62,17 @@ async function lockIdsSync() {
       x.ids_done = { no: info.no || null, cust: info.cust || null, by_name: !!info.byName, at: x.done_at };
       if (info.no && !x.bkref) x.ids_bk = 'ids:' + info.no;
       if (await saveLock(l.id, x, info.byName ? 'สำเร็จ: IDS จัดสรรให้ลูกค้าคนนี้แล้ว (ชื่อตรง)' : 'สำเร็จ: IDS จัดสรรคันนี้ให้ใบจองนี้แล้ว', `${info.cust || ''}${info.no ? ' · ใบจอง ' + info.no : ''}`)) { res.done++; doneL.push('✅ ' + lockIdsLine(l, info)); }
+    } else if ((l.idsOver || l.idsMoved) && ['approved', 'allocated'].includes(l.status)) {
+      // 3/12: IDS gave this car to someone else (booking no. + customer + sales), or gave this lock's customer another car: released at once
+      const o = l.idsOver || l.idsMoved, why = l.idsOver ? `IDS จัดสรรคันนี้ให้ ${o.cust || ''} (${o.no || ''} · ${o.sales || ''})` : `IDS จัดสรรรถคันอื่นให้ลูกค้าคนนี้แล้ว (${o.vin} · ${o.no || ''})`;
+      const x = await claimFresh('locks', l.id, r => ['approved', 'allocated'].includes(r.status)); if (!x) continue;
+      markUndo(x, 'ปลดล็อก (ยึดการจัดสรร IDS)', x.status);
+      x.status = 'released'; x.rel = { at: new Date().toISOString(), by: 'ระบบ (IDS)', self: false, reason: why };
+      x.ids_closed = { no: o.no || null, cust: o.cust || null, sales: o.sales || null, vin: o.vin || null, kind: l.idsOver ? 'over' : 'moved', auto: true, at: x.rel.at };
+      if (await saveLock(l.id, x, 'ปลดล็อก: ยึดการจัดสรร IDS', why)) {
+        res.rel = (res.rel || 0) + 1; relL.push(`🔓 ${l.vin} ${lockIdsCust(l) || ''} (${l.owner || '–'}) · ${why}`);
+        if (l.idsMoved && typeof ltSheet === 'function' && l.sheet_sync && !l.sheet_sync.error) await ltSheet(l.id, '', ltTextOf(l), false, true).catch(() => null);
+      }
     } else if (l.idsAsk && l.idsInfo && l.ids_tg !== (l.idsInfo.no || l.idsInfo.cust)) {
       const x = await claimFresh('locks', l.id, () => true); if (!x) continue;
       x.ids_tg = l.idsInfo.no || l.idsInfo.cust;
@@ -68,6 +80,7 @@ async function lockIdsSync() {
     }
   }
   const lines = [...(doneL.length ? ['ล็อกสำเร็จ IDS จัดสรรให้ลูกค้าคนเดียวกัน', ...doneL] : []), ...(askL.length ? [(doneL.length ? '\n' : '') + 'IDS จัดสรรรถที่มีล็อกให้ลูกค้าชื่ออื่น รอผู้จัดการเลือกใบจองที่ตรงในเว็บ', ...askL] : [])];
+  if (relL.length) lines.push((lines.length ? '\n' : '') + 'ปลดล็อกอัตโนมัติ ยึดการจัดสรร IDS', ...relL);
   await lockIdsTg(lines);
   return res;
 }
@@ -112,3 +125,13 @@ Object.assign(ACTIONS, {
   }
 });
 document.addEventListener('change', ev => { const t = ev.target; if (t && t.dataset && t.dataset.lockids) { (S.lockIds ||= {})[t.dataset.lockids] = t.value; render(); } });
+
+// 3/12: locks IDS has overruled are written down (released) the first time a manager / executive / branch admin opens the web after
+// the IDS data came in; the page already treats them as released before that
+function lockIdsAuto(D) {
+  if (!perms().write || !(S.role.role === 'admin' || (typeof ltCan === 'function' && ltCan()))) return;
+  if (S.idsAutoAt && Date.now() - S.idsAutoAt < 5 * 60e3) return;
+  if (!D.locks.some(l => (l.idsOver || l.idsMoved) && ['approved', 'allocated'].includes(l.status))) return;
+  S.idsAutoAt = Date.now();
+  setTimeout(() => lockIdsSync().then(r => { if (r && r.rel) toast(`ปลดล็อกตามการจัดสรร IDS ${r.rel} คัน`); }).catch(e => console.error('ids auto', e)), 0);
+}

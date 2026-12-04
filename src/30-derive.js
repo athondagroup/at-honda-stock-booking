@@ -252,6 +252,12 @@ function deriveNow(key) {
     a.ids = bk ? idsByKey.get(bk.key) : null;
     // matched to an IDS booking whose name is spelt differently: IDS is the reference, the form's spelling is kept beside it
     if (a.ids && a.ids.cust && normName(a.ids.cust) !== normName(a.cust)) { a.custForm = a.cust; a.cust = a.ids.cust; }
+    // 4/12: the same once the IDS booking left the file (delivered): the stock / DL record it is matched to names the buyer
+    // (e.g. the buyer changed from บุญรอด to สมศรี and the form was paired by hand with สมศรี's IDS booking)
+    else if (!a.ids && a.match && a.match.status === 'matched') {
+      const r = a.match.recs.find(x => x.kind === 'dl' && x.name) || a.match.recs.find(x => x.kind === 'stock' && x.name);
+      if (r && normName(r.name) !== normName(a.cust)) { a.custForm = a.cust; a.cust = r.name; }
+    }
     if (!a.no && a.match) a.no = a.match.no;
     a.idsSales = a.match ? a.match.idsSales : a.idsLeft ? a.idsLeft.sales || null : a.idsGone ? a.idsGone.sales || null : null;
     // IDS is the reference for model / grade / colour; the booking keeps its place in the queue and nobody retypes it.
@@ -422,11 +428,32 @@ function deriveNow(key) {
             || (idsNo && (bk.no === idsNo || (a && a.no === idsNo))) || (bk.src === 'IDS' && l.vin && bk.vin === l.vin)));
         const src = gone || car, info = { same, st: gone ? 'delivered' : 'booked', no: idsNo || null, cust: src ? (gone && gone.inv && gone.inv.cust) || src.cust || null : (qb && qb.cust) || null };
         // the customer IDS gave the car to has the lock's customer name (a temporary lock has no booking to compare): done (ตกลง 19/10)
-        const lc = (bk && bk.cust) || l.prospect || '';
-        const byName = !same && !!(lc && info.cust && keyScore(nameKey(lc), nameKey(info.cust)) >= 2);
+        // 3/12: the lock's booking may have left the open list once delivered (bk null): fall back to the form's own customer, then
+        // the customer written in the sheet text ("เบียร / สุมลทิพย์ สีหนู")
+        const ap = bk && bk.app ? bk.app : l.bkref ? atByKey.get(l.bkref) : null, stc = String(l.sheet_text || '').split('/').slice(1).join(' ').trim();
+        const lcs = [(bk && bk.cust) || '', (ap && ap.cust) || '', l.prospect || '', stc].filter(Boolean), lc = lcs[0] || '';
+        const byName = !same && !!(lc && info.cust && lcs.some(n => keyScore(nameKey(n), nameKey(info.cust)) >= 2));
         if (byName) { info.same = true; info.byName = true; }
-        if (gone || same || byName) { l.idsTook = info; l.live = false; } else { l.idsInfo = info; l.idsAsk = !l.ids_keep; }
+        // 3/12: an IDS allocation with booking no. + customer + the booking's sales (all three) is final: a lock for someone else
+        // on this car is released at once (lockIdsSync writes it down and tells the sales); the car follows IDS
+        const ib = idsNo ? bkByNo.get(idsNo) : null, full = !!(idsNo && info.cust && ib && ib.sales);
+        if (gone || same || byName) { l.idsTook = info; l.live = false; }
+        else if (full) { info.sales = ib.sales; l.idsOver = info; l.live = false; }
+        else { l.idsInfo = info; l.idsAsk = !l.ids_keep; }
       }
+    }
+  }
+  // 3/12: the lock's customer has been given another car by IDS (booking no. + customer + sales, same model): this lock is released
+  // and its car is free again (unless something else holds it)
+  { const alloc = [];
+    for (const c of cars.values()) { if (c.advFake || c.st !== 'booked' || !c.bk || !c.cust) continue; const ib = bkByNo.get(c.bk); if (!ib || !ib.sales) continue;
+      alloc.push({ vin: c.vin, no: c.bk, cust: c.cust, sales: ib.sales, model: String(c.spec || '').split('|')[0], nk: nameKey(c.cust) }); }
+    for (const l of locks) {
+      if (!l.live || l.status === 'pending' || l.type === 'dealer' || !l.vin) continue;
+      const lc = String((l.booking && l.booking.cust) || l.prospect || '').split('/').pop().trim(); if (!lc) continue;
+      const nk = nameKey(lc), lm = String((cars.get(l.vin) || {}).spec || l.spec || '').split('|')[0];
+      const hit = alloc.find(x => x.vin !== l.vin && (!lm || !x.model || x.model === lm) && keyScore(nk, x.nk) >= 2);
+      if (hit) { l.idsMoved = { vin: hit.vin, no: hit.no, cust: hit.cust, sales: hit.sales }; l.live = false; }
     }
   }
   // 19/11: a temporary lock and a booking lock on the same unit for the same customer = one lock: the booking lock wins,

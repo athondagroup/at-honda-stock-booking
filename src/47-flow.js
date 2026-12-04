@@ -82,7 +82,7 @@ function atModal(m, D) {
   if (m.edit) return editPanel(m, a);
   if (m.refund) return refundPanel(m, a);
   const imgs = [...(r.doc_imgs || []).map(id => ['ใบจอง', id]), ...(r.slip_imgs || []).map(id => ['สลิป', id]), ...((r.flow?.fin?.docs) || []).map(id => ['เอกสารไฟแนนซ์', id])];
-  const rows = [...(a.custForm ? [['ชื่อลูกค้า', `${a.cust} (ตาม IDS) · ในฟอร์ม AT สะกด "${a.custForm}"`]] : []), ['วันที่จอง', fmtD(a.date)], ['สาขา', `${a.br || ''} ${BR[a.br]?.name || ''}`], ['เซลล์เจ้าของ (AT)', `${a.sales || ''}${a.salesBr ? ` (สาขา ${a.salesBr})` : ''}`],
+  const rows = [...(a.custForm ? [['ชื่อลูกค้า', `${a.cust} (ตาม IDS) · ในฟอร์ม AT: "${a.custForm}"`]] : []), ['วันที่จอง', fmtD(a.date)], ['สาขา', `${a.br || ''} ${BR[a.br]?.name || ''}`], ['เซลล์เจ้าของ (AT)', `${a.sales || ''}${a.salesBr ? ` (สาขา ${a.salesBr})` : ''}`],
     ['สาขาที่ออกรถ', a.cross ? `${a.delivBr} · ขายข้ามสาขา: ยอดขายนับให้สาขา ${a.delivBr} ค่าคอมเป็นของ ${a.sales}` : null], ['ลงคิวใหม่เมื่อ', r.queue_date && r.queue_date !== r.booking_date ? `${fmtD(r.queue_date)} (เปลี่ยนรุ่น/สี)` : null], ['ลูกค้า', mine ? a.cust : 'ลูกค้าของเซลล์อื่น'],
     ['รุ่น', `${a.model} ${a.grade} ${a.color}${a.specFromIds ? ' (ตาม IDS)' : ''}`], ['ฟอร์ม AT ลงไว้', a.specFromIds ? `${a.atSpec.model} ${a.atSpec.grade} ${a.atSpec.color} · ระบบใช้รุ่นตาม IDS คิวเดิม` : null], ['เงื่อนไข', [r.purchase, r.finance].filter(Boolean).join(' · ')], ['ประกันภัย', r.insurance], ['ราคารถ', bookPriceLine(a, D)], ['ส่วนลด', money(r.discount)], ['FOC ที่ใช้ทั้งหมด', money(r.foc_total)],
     ['มัดจำ', r.deposit ? money(r.deposit) : (r.imported ? 'ไม่มีในฟอร์มเดิม' : '–')], ['แหล่งที่มา', r.source], ['Lead ID', r.lead_id], ['หมายเหตุ', r.note], ['ข้อความในฟอร์มเดิม', r.imported ? r.model_text : null]].filter(([, v]) => v !== null && v !== undefined && v !== '');
@@ -141,7 +141,7 @@ function flowPanel(m, a, D) {
     const cur = fl.next === k;
     const skip = k === 'po' && fl.poSkip && !done;
     const icon = skip ? `<span class="w-6 h-6 rounded-full grid place-items-center text-xs font-bold" style="background:var(--warn-soft, #fde9c8);color:var(--warn)" title="ข้ามไว้ก่อน">–</span>` : done ? `<span class="w-6 h-6 rounded-full grid place-items-center text-xs font-bold" style="background:var(--good);color:#fff">✓</span>` : `<span class="w-6 h-6 rounded-full grid place-items-center text-xs font-bold" style="background:${cur ? 'var(--warn)' : 'var(--surface-2)'};color:${cur ? '#fff' : 'var(--muted)'}">${FLOW.indexOf(k) + 1}</span>`;
-    return `<div class="flex gap-3"><div class="pt-0.5">${icon}</div><div class="flex-1 min-w-0 pb-3 border-b border-line"><div class="font-medium ${cur ? '' : done ? '' : 'text-muted'}">${FLOW_LABEL[k]}</div>${body || ''}${stepEditUI(a, m, k)}</div></div>`;
+    return `<div class="flex gap-3" id="fl-step-${k}"><div class="pt-0.5">${icon}</div><div class="flex-1 min-w-0 pb-3 border-b border-line"><div class="font-medium ${cur ? '' : done ? '' : 'text-muted'}">${FLOW_LABEL[k]}</div>${body || ''}${stepEditUI(a, m, k)}</div></div>`;
   };
   const can = k => stepAllowed(a, k) && stepOpen(a, k);
   const bookedBody = () => {
@@ -251,6 +251,7 @@ function feeGrp(a, what) {
   if (m.startsWith('CR-V')) return m.includes('E:HEV') ? 'crv' : 'crv15';
   if (m.startsWith('HR-V')) return 'hrv';
   if (m.startsWith('STEP')) return 'step';
+  if (m.startsWith('AVANCIER')) return what === 'ins' ? 'avancier' : 'crv';   // 3/12 HAIB078: own premiums, registration as CR-V
   if (m.startsWith('E:N2')) return 'en2';
   if (m.startsWith('BR-V')) return 'brv';
   if (m.startsWith('WR-V')) return 'wrv';

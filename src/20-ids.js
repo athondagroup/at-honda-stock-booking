@@ -231,7 +231,7 @@ const IDS = (() => {
         // another branch or dealer is kept as such (ไม่นับยอดขาย). A car invoiced to this branch's own company stays as a company car.
         if (r.sale_inv && r.sale_inv_date && (buyer || !isCompany(r.customer_name))) {
           res.sold.push({ inv: r.sale_inv, idate: r.sale_inv_date, ddate: null, vin: r.vin, no: BK_NO.test(bn) ? bn : null, cust: r.customer_name, sales: null, fin: null,
-            company: isCompany(r.customer_name), model: m.model, grade: m.grade, color: (r.color || '').toUpperCase() || null, other: !!buyer, to: buyer ? buyer.to : null });
+            company: isCompany(r.customer_name) && !buyer, model: m.model, grade: m.grade, color: (r.color || '').toUpperCase() || null, other: !!buyer, to: buyer ? buyer.to : null });
           continue;
         }
         res.rows.push({
@@ -306,7 +306,7 @@ const IDS = (() => {
         const buyer = buyerOf(r.customer_name, res.br);
         res.rows.push({
           inv, idate: r.invoice_date, ddate: r.delivery_date, vin: r.vin, no: r.booking_no, cust: r.customer_name, sales: r.sales_name,
-          fin: r.finance_company, company: isCompany(r.customer_name), model: m.model, grade: m.grade, color: (r.color || '').toUpperCase() || null,
+          fin: r.finance_company, company: isCompany(r.customer_name) && !buyer, model: m.model, grade: m.grade, color: (r.color || '').toUpperCase() || null,
           other: buyer ? true : null, to: buyer ? buyer.to : null
         });
       }

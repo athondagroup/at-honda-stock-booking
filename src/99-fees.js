@@ -1,7 +1,7 @@
 // ---------- หลังบ้าน: ค่าจดทะเบียน, เบี้ยประกัน, รายการ FOC (ขอ 31/10): edited here, saved to ref/fees and ref/foc
 // The executive edits, the managers look. What is saved here wins over the files shipped with the site (foc.json / fees.json).
 // Only function declarations and the ACTIONS / listeners at the end: the first render runs before this file.
-const FEE_GRP = { city: 'City / City e:HEV', cityTurbo: 'City Turbo', cityHb: 'City Hatchback', wrv: 'WR-V', brv: 'BR-V', hrv: 'HR-V e:HEV', civic15: 'Civic 1.5', civic: 'Civic e:HEV (EL+ / RS)', civicEL: 'Civic e:HEV EL', accord15: 'Accord 1.5', accord: 'Accord e:HEV', crv15: 'CR-V 1.5', crv: 'CR-V e:HEV', step: 'STEP WGN e:HEV', en2: 'e:N2' };
+const FEE_GRP = { city: 'City / City e:HEV', cityTurbo: 'City Turbo', cityHb: 'City Hatchback', wrv: 'WR-V', brv: 'BR-V', hrv: 'HR-V e:HEV', civic15: 'Civic 1.5', civic: 'Civic e:HEV (EL+ / RS)', civicEL: 'Civic e:HEV EL', accord15: 'Accord 1.5', accord: 'Accord e:HEV', crv15: 'CR-V 1.5', crv: 'CR-V e:HEV', step: 'STEP WGN e:HEV', en2: 'e:N2', avancier: 'AVANCIER' };
 function feState() { return S.fe = S.fe || { tab: 'reg', q: '', code: '', add: {}, show: 60 }; }
 function feFees() { const f = feState(); if (!f.fees) f.fees = JSON.parse(JSON.stringify(refStatic('fees') || { reg: {}, ins: {} })); f.fees.reg = f.fees.reg || {}; f.fees.ins = f.fees.ins || {}; return f.fees; }
 function feFoc() { const f = feState(); if (!f.foc) { const d = refStatic('foc') || { cols: ['model', 'cat', 'part', 'vendor', 'name', 'cost', 'sale', 'note', 'pieces', 'src'], rows: [] }; f.foc = JSON.parse(JSON.stringify(d)); } return f.foc; }

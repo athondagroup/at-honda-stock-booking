@@ -70,9 +70,12 @@ function matchForms(at, idsB, cars, inv) {
     const ak = nameKey(a.cust);
     // a person confirmed the pairing (or said "not this one") on the booking itself
     const pick = matchKeyN(a.rec.match_pick && a.rec.match_pick.key), skip = new Set((a.rec.match_skip || []).map(matchKeyN));
+    // 4/12: a person paired the form with IDS booking "ids:<no>"; once the car is delivered that booking leaves the IDS booking file,
+    // so its stock / DL record (same booking number) keeps the pairing — the invoice name can differ (another family member)
+    const pickNo = (/^ids:(.+)$/.exec(pick || '') || [])[1] || '';
     for (const r of recs) {
       if (skip.has(r.key) || altOf.has(r.key)) continue;
-      if (pick && r.key === pick) { pairs.push({ a, r, score: 1000, same: true, manual: true }); continue; }
+      if (pick && (r.key === pick || (pickNo && r.kind !== 'booking' && String(r.no || '') === pickNo))) { pairs.push({ a, r, score: 1000, same: true, manual: true }); continue; }
       if (a.no && r.no && a.no === r.no) { pairs.push({ a, r, score: 100, same: true }); continue; }
       const ns = keyScore(ak, r.k);
       if (!ns) continue;

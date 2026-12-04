@@ -17,7 +17,7 @@ const ICON = {
 };
 const NAV = [
   { id: 'avail', label: 'รถว่าง' },
-  { id: 'comm', get label() { return isSales() ? 'ค่าคอมของฉัน' : S.role.role === 'admin' ? 'CSI สาขา' : 'อนุมัติค่าคอม'; } },
+  { id: 'comm', get label() { return isSales() ? 'ค่าคอมของฉัน' : S.role.role === 'admin' ? 'ข้อมูลไม่ครบ' : 'อนุมัติค่าคอม'; } },
   { id: 'dash', label: 'ภาพรวม' }, { id: 'alerts', label: 'แจ้งเตือน' }, { id: 'inbox', get label() { return perms().approve ? 'รออนุมัติ' : 'คำขอของฉัน'; } }, { id: 'stock', label: 'สต็อก' }, { id: 'book', label: 'Booking' },
   { id: 'quota', label: 'Quota' }, { id: 'lock', label: 'ล็อกรถ' }, { id: 'sold', label: 'ส่งมอบ / แจ้งขาย' }, { id: 'flow', label: 'ขั้นตอนส่งมอบ' }, { id: 'receive', label: 'รับรถเข้า' },
   { id: 'upload', label: 'อัปเดตข้อมูล IDS' }, { id: 'campup', label: 'อัปเดตรายงานแคมเปญ' }, { id: 'campdb', label: 'ตารางแคมเปญรายเดือน' }, { id: 'admin', label: 'หลังบ้าน' }, { id: 'datafix', label: 'ข้อมูลผิด/ขาด' }
@@ -46,7 +46,7 @@ const GROUPS = [
   { id: 'work', label: 'งานวันนี้', get views() { return perms().approve ? ['inbox', 'alerts'] : ['alerts', 'inbox']; }, icon: 'alerts' },
   { id: 'bookg', label: 'ใบจอง', views: ['book'], icon: 'book' },
   { id: 'stockg', get label() { return isSales() ? 'รถว่าง' : 'รถ'; }, views: ['stock', 'quota', 'lock', 'sold', 'receive', 'avail'], icon: 'stock' },
-  { id: 'commg', get label() { return isSales() ? 'ค่าคอม' : S.role.role === 'admin' ? 'CSI สาขา' : 'อนุมัติค่าคอม'; }, views: ['comm'], icon: 'comm' },
+  { id: 'commg', get label() { return isSales() ? 'ค่าคอม' : S.role.role === 'admin' ? 'ข้อมูลไม่ครบ' : 'อนุมัติค่าคอม'; }, views: ['comm'], icon: 'comm' },
   { id: 'dash', get label() { return isSales() || S.role.role === 'admin' ? 'สรุป' : 'รายงาน'; }, views: ['dash'] },
   { id: 'tools', label: 'เพิ่มเติม', views: ['datafix', 'upload', 'campup', 'campdb', 'admin'], icon: 'upload' }
 ];
@@ -124,7 +124,7 @@ function render() {
   // a field losing focus while the page is redrawn can fire change/blur handlers that redraw again
   if (rendering) { setTimeout(render, 0); return; }
   rendering = true;
-  try { renderNow(); renderFail = 0; } catch (e) { showRenderError(e); } finally { rendering = false; }
+  try { if (typeof shDiag === 'function') shDiag('render:start'); renderNow(); renderFail = 0; if (typeof shDiag === 'function') shDiag('render:end'); } catch (e) { showRenderError(e); if (typeof shDiag === 'function') shDiag('render:error ' + String(e && e.message).slice(0, 200)); } finally { rendering = false; }
   try { if (typeof vinMark === 'function') vinMark(); } catch (e) { /* the links are a convenience */ }
 }
 // a drawing error must never leave a blank or frozen page: show what broke and a way back
@@ -190,7 +190,10 @@ function renderNow() {
   // update the page in place instead of rebuilding it (22/10): typing in a search box keeps the keyboard and the
   // field, and pressing a number keeps the page where it is
   const sy = window.scrollY;
-  morphInto(main, backBar() + (groupOf(S.view).id === 'work' ? todayHead(D) : '') + groupTabs(badgeCounts(D)) + V(D));
+  const html = backBar() + (groupOf(S.view).id === 'work' ? todayHead(D) : '') + groupTabs(badgeCounts(D)) + V(D);
+  if (typeof shDiag === 'function') shDiag('render:html ' + S.view + ' ' + html.length);
+  morphInto(main, html);
+  if (typeof shDiag === 'function') shDiag('render:morphed');
   if (Math.abs(window.scrollY - sy) > 2 && !S.scrollTop) window.scrollTo(0, sy);
   S.scrollTop = false;
   const fe = fid && document.getElementById(fid);
