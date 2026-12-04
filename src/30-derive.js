@@ -252,6 +252,12 @@ function deriveNow(key) {
     a.ids = bk ? idsByKey.get(bk.key) : null;
     // matched to an IDS booking whose name is spelt differently: IDS is the reference, the form's spelling is kept beside it
     if (a.ids && a.ids.cust && normName(a.ids.cust) !== normName(a.cust)) { a.custForm = a.cust; a.cust = a.ids.cust; }
+    // 4/12: the same once the IDS booking left the file (delivered): the stock / DL record it is matched to names the buyer
+    // (e.g. the buyer changed from บุญรอด to สมศรี and the form was paired by hand with สมศรี's IDS booking)
+    else if (!a.ids && a.match && a.match.status === 'matched') {
+      const r = a.match.recs.find(x => x.kind === 'dl' && x.name) || a.match.recs.find(x => x.kind === 'stock' && x.name);
+      if (r && normName(r.name) !== normName(a.cust)) { a.custForm = a.cust; a.cust = r.name; }
+    }
     if (!a.no && a.match) a.no = a.match.no;
     a.idsSales = a.match ? a.match.idsSales : a.idsLeft ? a.idsLeft.sales || null : a.idsGone ? a.idsGone.sales || null : null;
     // IDS is the reference for model / grade / colour; the booking keeps its place in the queue and nobody retypes it.
