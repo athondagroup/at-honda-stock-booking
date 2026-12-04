@@ -218,3 +218,38 @@ rep("            const isBeg = paymentType === 'beginning';\n            const b
 
 # 4/12 รูปใบเสนอราคา (iPad / html2canvas): ชื่อรุ่นโดนตัดครึ่งล่าง — ช่องชื่อรุ่นไม่ตัดข้อความ (ไม่ใช้ overflow hidden) ตัดบรรทัดได้ถ้ายาว
 rep('<span className="truncate flex-1">{uiModelShort(uiModel)}</span>', '<span className="flex-1 min-w-0 break-words leading-normal pb-0.5">{uiModelShort(uiModel)}</span>')
+
+# 4/12 ใบจองขึ้นซ้ำในรายงาน: เซลล์กด "สร้างใบจอง" หลายรอบ (แก้ดาวน์ / ชื่อ / เบอร์) → ได้บันทึกใบจองใหม่ทุกครั้ง
+# (1) ใบจองที่สร้างไปแล้วในรอบนี้ ยังไม่ได้ส่งเข้าเว็บ AT stock และลูกค้าคนเดิม → แก้ใบเดิม ไม่สร้างใหม่
+rep("""                quoteLog.add({
+                    uid: atCfg.viewer.id || '', kind: 'booking', name: formData.customerName || quoteFileName, ...quoteSummary(),""",
+    """                const bkPrev = stockBkId && quoteLog.entries.find(e => e.id === stockBkId && e.kind === 'booking' && !e.stock);
+                const bkReuse = !!(bkPrev && qBkKey(bkPrev.customerName) === qBkKey(formData.customerName || customerName));
+                (bkReuse ? (rec => quoteLog.update(stockBkId, { ...rec, at: new Date().toISOString() })) : quoteLog.add)({
+                    uid: atCfg.viewer.id || '', kind: 'booking', name: formData.customerName || quoteFileName, ...quoteSummary(),""")
+rep("                }).then(() => setStockBkId(quoteLog.lastId()));\n                setShowBookingForm(false);",
+    "                }).then(() => setStockBkId(bkReuse ? stockBkId : quoteLog.lastId()));\n                setShowBookingForm(false);")
+# (2) ใบที่ซ้ำอยู่แล้ว: ใบจองของเซลล์คนเดิม ลูกค้าคนเดิม รุ่นเดิม นับเป็นใบเดียว (เก็บใบที่ส่งเข้าเว็บ AT stock แล้ว ไม่มีก็ใบล่าสุด)
+rep("        const QUOTE_KIND_LABEL = {", """        const qBkKey = (n) => String(n || '').replace(/^(คุณ|นาย|นางสาว|นาง|น\\.ส\\.)\\s*/, '').replace(/[\\s\\u0E48-\\u0E4C]/g, '').toLowerCase();
+        const qBkDups = (entries) => {
+            const best = {}, hide = new Set();
+            (entries || []).forEach(e => {
+                if (e.kind !== 'booking' || !qBkKey(e.customerName)) return;
+                const k = [e.uid || e.consultantName || '', qBkKey(e.customerName), e.modelKey || e.uiModel || ''].join('|');
+                const b = best[k];
+                const better = !b || (!!e.stock !== !!b.stock ? !!e.stock : String(e.at || '') > String(b.at || ''));
+                if (!b) { best[k] = e; return; }
+                if (better) { hide.add(b.id); best[k] = e; } else hide.add(e.id);
+            });
+            return hide;
+        };
+        const QUOTE_KIND_LABEL = {""")
+rep("""                const q = reportQuery.trim().toLowerCase();
+                return quoteLog.entries.filter(e => {""", """                const q = reportQuery.trim().toLowerCase(), bkDup = qBkDups(quoteLog.entries);
+                return quoteLog.entries.filter(e => {
+                    if (bkDup.has(e.id)) return false;""")
+rep("""            const history = useMemo(() => quoteLog.entries.filter(e => e.data && !e.hidden && (atCfg.isAdmin""",
+    """            const history = useMemo(() => { const bkDup = qBkDups(quoteLog.entries); return quoteLog.entries.filter(e => e.data && !e.hidden && !bkDup.has(e.id) && (atCfg.isAdmin""")
+rep("""                data: e.data, createdAt: new Date(e.at), stock: e.stock ? { at: e.stock.at } : null
+            })), [quoteLog.entries, atCfg.isAdmin, atCfg.viewer.id]);""", """                data: e.data, createdAt: new Date(e.at), stock: e.stock ? { at: e.stock.at } : null
+            })); }, [quoteLog.entries, atCfg.isAdmin, atCfg.viewer.id]);""")
