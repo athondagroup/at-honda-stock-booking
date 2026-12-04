@@ -206,3 +206,12 @@ rep("""                return [fees.month || r[0], r[1], r[2], r[3], r[4], ...y,
 # - e:N2 3 ปี ปีที่ 1 = 28,500.52 (เดิมพิมพ์ 28,500.83)
 rep('"eN2": { 1: [30500.35], 2: [28500.52, 28000.83], 3: [28500.83, 28000.83, 25000.55] },',
     '"eN2": { 1: [30500.35], 2: [28500.52, 28000.83], 3: [28500.52, 28000.83, 25000.55] },')
+
+# 4/12 KKP ดอกเบี้ยพิเศษร่วมแคมเปญ HATC (3/12/69): ช่องที่ติด ** (Incentive 15,000 · ดาวน์ 25% ผ่อน 12–48 เดือน) ไม่ให้ใช้กับ KKP
+#   City ทุกตารางแคมเปญ (ราคาแนะนำ / ราคาปกติ / Hatchback) และ STEP WGN · ไฟแนนซ์อื่นใช้ได้ตามปกติ · HR-V E (ตารางเดียวกับ City ทาง 3) ไม่ติด **
+rep("            const isBeg = paymentType === 'beginning';\n            const bankForRate =",
+    """            if (selectedBankForRate === 'KK' && !(forcedFinanceType === 'standard' && !hasPromoRateForCampaign) && hasPromoRateForCampaign
+                && (/^New City/.test(rawModelKeyForRate || '') || rawModelKeyForRate === 'StepWgn eHEV') && Number(downPct) >= 25 && Number(term) <= 48)
+                return makeInvalidInstallment(term, 'KKP ไม่ให้ใช้ช่องดาวน์ 25% ผ่อน 12–48 เดือน (Incentive 15,000)');
+            const isBeg = paymentType === 'beginning';
+            const bankForRate =""")
