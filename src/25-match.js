@@ -75,7 +75,9 @@ function matchForms(at, idsB, cars, inv) {
     const pickNo = (/^ids:(.+)$/.exec(pick || '') || [])[1] || '';
     for (const r of recs) {
       if (skip.has(r.key) || altOf.has(r.key)) continue;
-      if (pick && (r.key === pick || (pickNo && r.kind !== 'booking' && String(r.no || '') === pickNo))) { pairs.push({ a, r, score: 1000, same: true, manual: true }); continue; }
+      if (pick && r.key === pick) { pairs.push({ a, r, score: 1000, same: true, manual: true }); continue; }
+      // 4/12: …but only when the stock / DL customer is the form's customer: a car invoiced / delivered to another name is not this form's car
+      if (pickNo && r.kind !== 'booking' && String(r.no || '') === pickNo && keyScore(ak, r.k) >= 2) { pairs.push({ a, r, score: 1000, same: true, manual: true }); continue; }
       if (a.no && r.no && a.no === r.no) { pairs.push({ a, r, score: 100, same: true }); continue; }
       const ns = keyScore(ak, r.k);
       if (!ns) continue;

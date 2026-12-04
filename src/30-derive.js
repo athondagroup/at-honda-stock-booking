@@ -320,6 +320,9 @@ function deriveNow(key) {
     if (lkVin.size) for (const a of at) {
       if (a.cancelled || a.demo || a.logVin || (a.rec.flow && a.rec.flow.assign && a.rec.flow.assign.vin) || (a.match && a.match.vin)) continue;
       const l = lkVin.get('app:' + a.id) || lkVin.get(a.key);
+      // 4/12: the car was invoiced / delivered to another name (DL): it is not this form's car, whatever the lock said
+      const dl = l && X.inv.find(i => i.vin === l.vin && i.cust && !i.company && !i.other);
+      if (dl && keyScore(nameKey(a.cust), nameKey(dl.cust)) < 2) { a.lockOtherCust = { vin: l.vin, cust: dl.cust, no: dl.no, lock: l.id }; continue; }
       if (l && !held.has(l.vin)) { a.logVin = l.vin; a.logOut = { d: String(l.ids_done.at || '').slice(0, 10), why: `IDS จัดสรร ${l.ids_done.no || ''}` }; a.lockNo = l.ids_done.no || null; held.add(l.vin); a.flow = flowOf(a, today); }
     } }
 
