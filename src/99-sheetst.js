@@ -111,9 +111,12 @@ async function shLiveRead(force) {
   if (!mcp) { SH_LIVE = { busy: false, err: 'nomcp', t: Date.now() }; render(); return; }
   const id = idsGsId(), vins = new Map(), bad = [];
   // the four tabs at the same time (about one call's wait); the page is already drawn, it redraws once when they are in
-  await Promise.all(BRS.map(async t => {
+  // 4/12: one read for the four tabs (Google allows 60 reads a minute for the whole web); the Claude preview has no batch: one call per tab
+  let batch = null;
+  try { const pb = idsGsPayload(await mcp.callTool('Google Sheets', 'batch_get', { spreadsheetId: id, ranges: BRS.map(t => `'${t}'!A1:AD800`) }, { cache: false })); if (pb && Array.isArray(pb.valueRanges)) batch = pb.valueRanges; } catch (e) { batch = null; }
+  await Promise.all(BRS.map(async (t, ti) => {
     try {
-      const p = idsGsPayload(await mcp.callTool('Google Sheets', 'get_values', { spreadsheetId: id, range: `'${t}'!A1:AD800` }, { cache: false }));
+      const p = batch ? batch[ti] : idsGsPayload(await mcp.callTool('Google Sheets', 'get_values', { spreadsheetId: id, range: `'${t}'!A1:AD800` }, { cache: false }));
       const rows = p && Array.isArray(p.values) ? p.values : null; if (!rows) { bad.push(t); return; }
       const h = rows.findIndex(x => (x || []).some(v => String(v).includes('หมายเลขตัวถัง')) && (x || []).some(v => String(v).includes('เลขที่ใบสั่งจอง'))); if (h < 0) { bad.push(t); return; }
       const vi = rows[h].findIndex(v => String(v).includes('หมายเลขตัวถัง')), bi = rows[h].findIndex(v => String(v).includes('เลขที่ใบสั่งจอง')), ci = rows[h].findIndex(v => String(v).trim() === 'ชื่อลูกค้า');

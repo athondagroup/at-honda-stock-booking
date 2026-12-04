@@ -34,6 +34,22 @@ async function token(sa: any, write = false) {
   const r = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=${head}.${claim}.${b64url(sig)}` });
   const j = await r.json(); if (!j.access_token) throw new Error("google token"); return j.access_token;
 }
+// 4/12: Google allows 60 reads a minute for the service account; a burst (several locks written at once + the page reading
+// the four tabs) went over and every read failed (429). Reads are batched (values:batchGet, one read for many tabs) and a 429
+// waits and tries again (up to 3 times, about 25 s in all).
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+async function gfetch(url: string, init: RequestInit): Promise<Response> {
+  let r = await fetch(url, init);
+  for (const ms of [4000, 8000, 13000]) { if (r.status !== 429) break; console.error("sheets 429, retry in", ms); await sleep(ms); r = await fetch(url, init); }
+  return r;
+}
+async function batchGet(base: string, tw: string, ranges: string[]): Promise<(string[][] | null)[]> {
+  if (!ranges.length) return [];
+  const q = ranges.map((x) => "ranges=" + encodeURIComponent(x)).join("&");
+  const r = await gfetch(`${base}/values:batchGet?${q}`, { headers: { Authorization: `Bearer ${tw}` } });
+  if (!r.ok) { const g = await r.json().catch(() => ({})); console.error("batchGet", r.status, g && g.error && g.error.message); return ranges.map(() => null); }
+  const j = await r.json(); return ranges.map((_, i) => ((j.valueRanges || [])[i] || {}).values || []);
+}
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   let body: any; try { body = await req.json(); } catch { return out({ code: "bad_request" }, 400); }
@@ -57,15 +73,16 @@ Deno.serve(async (req) => {
       if (!vin && !/^[A-Z0-9]{6,20}$/.test(ref)) return out({ code: "bad_request" }, 400);
       const tw = await token(JSON.parse(SA), !body.dry);
       const base = `https://sheets.googleapis.com/v4/spreadsheets/${CELL_SHEET}`;
-      const get = async (range: string) => { try { const r = await fetch(`${base}/values/${encodeURIComponent(range)}`, { headers: { Authorization: `Bearer ${tw}` } }); return r.ok ? ((await r.json()).values || []) : null; } catch { return null; } };
       const stock: Record<string, any> = {};
-      for (const tab of CELL_TABS) stock[tab] = await get(`'${tab}'!A1:AD800`);
-      let quota: Record<string, any> | null = {};
+      let quota: Record<string, any> | null = {}, qTabs: string[] = [];
       if (!body.stock_only) try {
-        const meta = await fetch(`${base}?fields=sheets.properties.title`, { headers: { Authorization: `Bearer ${tw}` } });
-        if (!meta.ok) quota = null;
-        else for (const t of cellQuotaTabs(((await meta.json()).sheets || []).map((x: any) => x.properties.title))) quota![t] = await get(`'${t}'!A1:Z600`);
+        const meta = await gfetch(`${base}?fields=sheets.properties.title`, { headers: { Authorization: `Bearer ${tw}` } });
+        if (!meta.ok) quota = null; else qTabs = cellQuotaTabs(((await meta.json()).sheets || []).map((x: any) => x.properties.title));
       } catch { quota = null; }
+      // one read for the four stock tabs and the quota tabs
+      const vals = await batchGet(base, tw, [...CELL_TABS.map((t) => `'${t}'!A1:AD800`), ...qTabs.map((t) => `'${t}'!A1:Z600`)]);
+      CELL_TABS.forEach((t, i) => stock[t] = vals[i]);
+      if (quota) qTabs.forEach((t, i) => quota![t] = vals[CELL_TABS.length + i]);
       const plan: any = cellPlan({ vin, ref, value: body.value, expect: body.expect, expect_quota: body.expect_quota, force: body.force, stock_only: !!body.stock_only }, { stock, quota });
       if (body.dry || plan.code !== "ok") return out({ ...plan, dry: !!body.dry });
       const done: any[] = [];
@@ -111,10 +128,10 @@ Deno.serve(async (req) => {
         }
         return out({ code: "not_found" });
       }
-      for (const tab of tabs) {
-        const r = await fetch(`${base}/values/${encodeURIComponent(`'${tab}'!A1:AD800`)}`, { headers: { Authorization: `Bearer ${tw}` } });
-        if (!r.ok) continue;
-        const rows: string[][] = (await r.json()).values || [];
+      const tv = await batchGet(base, tw, tabs.map((t) => `'${t}'!A1:AD800`));
+      for (const [ti, tab] of tabs.entries()) {
+        const rows: string[][] | null = tv[ti];
+        if (!rows) continue;
         const h = rows.findIndex((x) => x.some((v) => String(v).includes("หมายเลขตัวถัง")) && x.some((v) => String(v).includes("เลขที่ใบสั่งจอง")));
         if (h < 0) continue;
         const vi = rows[h].findIndex((v) => String(v).includes("หมายเลขตัวถัง")), bi = rows[h].findIndex((v) => String(v).includes("เลขที่ใบสั่งจอง"));
@@ -141,8 +158,17 @@ Deno.serve(async (req) => {
     }
     const t = await token(JSON.parse(SA));
     const base = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(body.spreadsheetId)}`;
+    // 4/12: several ranges in one read (the stock page reads the four branch tabs at once)
+    if (body.tool === "batch_get") {
+      const ranges = (Array.isArray(body.ranges) ? body.ranges : []).map(String).slice(0, 20);
+      if (!ranges.length) return out({ code: "bad_request" }, 400);
+      const q = ranges.map((x: string) => "ranges=" + encodeURIComponent(x)).join("&");
+      const rb = await gfetch(`${base}/values:batchGet?${q}`, { headers: { Authorization: `Bearer ${t}` } });
+      if (!rb.ok) { const g = await rb.json().catch(() => ({})); console.error("sheets batch", rb.status, g && g.error && g.error.message); return out({ code: "tool_error", status: rb.status, message: (g && g.error && g.error.message) || "" }, 502); }
+      return out(await rb.json());
+    }
     const url = body.range ? `${base}/values/${encodeURIComponent(body.range)}` : `${base}?fields=${encodeURIComponent((body.fields && body.fields.length ? body.fields : ["sheets.properties.title"]).join(","))}`;
-    const r = await fetch(url, { headers: { Authorization: `Bearer ${t}` } });
+    const r = await gfetch(url, { headers: { Authorization: `Bearer ${t}` } });
     // say why: 403 = the sheet is not shared with the service account (its e-mail goes back so the page can show it), 404 = wrong link
     if (!r.ok) { const g = await r.json().catch(() => ({})); console.error("sheets", r.status, g && g.error && g.error.message); return out({ code: "tool_error", status: r.status, message: (g && g.error && g.error.message) || "", share_with: JSON.parse(SA).client_email || "" }, 502); }
     return out(await r.json());
