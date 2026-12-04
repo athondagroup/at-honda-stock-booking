@@ -253,3 +253,183 @@ rep("""            const history = useMemo(() => quoteLog.entries.filter(e => e.
 rep("""                data: e.data, createdAt: new Date(e.at), stock: e.stock ? { at: e.stock.at } : null
             })), [quoteLog.entries, atCfg.isAdmin, atCfg.viewer.id]);""", """                data: e.data, createdAt: new Date(e.at), stock: e.stock ? { at: e.stock.at } : null
             })); }, [quoteLog.entries, atCfg.isAdmin, atCfg.viewer.id]);""")
+
+# 4/12 หน้า "สรุปเซลล์" (ผู้ดูแล): ใครทำใบเสนอราคากี่ใบ รุ่นอะไร และเป็นใบจองกี่คัน (ใบจองจากเว็บ AT stock)
+rep("        const QUOTE_KIND_LABEL = {", r"""        const qFam = (s) => {
+            const t = String(s || '').toLowerCase().replace(/[\s\-_:]/g, '');
+            if (t.includes('avancier')) return 'Avancier';
+            if (t.includes('hatchback')) return 'City Hatchback';
+            if (t.includes('city')) return 'City';
+            if (t.includes('civic')) return 'Civic';
+            if (t.includes('hrv')) return 'HR-V';
+            if (t.includes('crv')) return 'CR-V';
+            if (t.includes('accord')) return 'Accord';
+            if (t.includes('en2') || t.includes('en1')) return 'e:N';
+            if (t.includes('step')) return 'STEP WGN';
+            if (t.includes('brv')) return 'BR-V';
+            return String(s || '-').trim() || '-';
+        };
+        const QSalesSummary = ({ entries, roster, fmtMonth }) => {
+            const ymNow = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 7);
+            const [ym, setYm] = useState(ymNow);
+            const [br, setBr] = useState('all');
+            const [bks, setBks] = useState(null);
+            const [open, setOpen] = useState('');
+            const months = useMemo(() => [...new Set([ymNow, ...(entries || []).map(e => String(e.at || '').slice(0, 7)).filter(Boolean)])].sort().reverse(), [entries]);
+            useEffect(() => {
+                let on = true; setBks(null);
+                const q = window.__QWEB;
+                if (!q || !q.bookingsSince) { setBks([]); return; }
+                const from = new Date(Date.parse(ym + '-01T00:00:00+07:00') - 31 * 864e5).toISOString();
+                q.bookingsSince(from).then(r => on && setBks(r || []), () => on && setBks([]));
+                return () => { on = false; };
+            }, [ym]);
+            const brOf = useMemo(() => { const m = {}; (roster || []).forEach(r => { if (r && r.name) m[r.name.trim()] = r.br || ''; }); return m; }, [roster]);
+            const data = useMemo(() => {
+                const dup = qBkDups(entries);
+                const qs = (entries || []).filter(e => !e.hidden && !dup.has(e.id) && ['image', 'saved', 'booking'].includes(e.kind) && !/ผู้ดูแลระบบ/.test(e.consultantName || ''));
+                const tz = (t) => new Date(Date.parse(t) + 7 * 3600e3).toISOString();
+                const inM = qs.filter(e => tz(e.at || '').slice(0, 7) === ym);
+                const bkAll = (bks || []).filter(b => b.st !== 'cancelled');
+                const bkM = bkAll.filter(b => (b.bd || tz(b.at || '')).slice(0, 7) === ym);
+                const S = {}, M = {};
+                const row = (n) => S[n] || (S[n] = { name: n, br: brOf[n] || '', imgs: 0, deals: new Set(), cust: new Set(), fam: {}, bk: 0, via: 0, link: 0, bkFam: {}, last: '' });
+                const mrow = (f) => M[f] || (M[f] = { fam: f, deals: 0, bk: 0, via: 0, grades: {} });
+                inM.forEach(e => {
+                    const n = (e.consultantName || '-').trim(), r = row(n), f = qFam(e.uiModel || e.modelKey), d = tz(e.at).slice(0, 10);
+                    if (e.kind === 'image') r.imgs++;
+                    const k = [f, e.grade || '', e.color || '', d].join('|');
+                    if (!r.deals.has(k)) { r.deals.add(k); r.fam[f] = (r.fam[f] || 0) + 1; const m = mrow(f); m.deals++; if (e.grade) m.grades[e.grade] = (m.grades[e.grade] || 0) + 1; }
+                    if (qBkKey(e.customerName)) r.cust.add(qBkKey(e.customerName));
+                    if (String(e.at) > r.last) r.last = e.at;
+                });
+                bkM.forEach(b => {
+                    const n = (b.sales || '-').trim(), r = row(n), f = qFam(b.model), t = Date.parse(b.at || '') || 0;
+                    if (!r.br && b.br) r.br = b.br;
+                    r.bk++; r.bkFam[f] = (r.bkFam[f] || 0) + 1; const m = mrow(f); m.bk++;
+                    const linked = !!b.q;
+                    const near = linked || qs.some(e => (e.consultantName || '').trim() === n && qFam(e.uiModel || e.modelKey) === f && Date.parse(e.at) <= t + 36e5 && Date.parse(e.at) >= t - 30 * 864e5);
+                    if (linked) r.link++;
+                    if (near) { r.via++; m.via++; }
+                });
+                let rows = Object.values(S).map(r => ({ ...r, deals: r.deals.size, cust: r.cust.size }));
+                if (br !== 'all') rows = rows.filter(r => r.br === br);
+                rows.sort((a, b) => (b.deals - a.deals) || (b.bk - a.bk));
+                const tot = rows.reduce((a, r) => ({ imgs: a.imgs + r.imgs, deals: a.deals + r.deals, cust: a.cust + r.cust, bk: a.bk + r.bk, via: a.via + r.via, link: a.link + r.link }), { imgs: 0, deals: 0, cust: 0, bk: 0, via: 0, link: 0 });
+                const brs = [...new Set(Object.values(S).map(r => r.br).filter(Boolean))].sort();
+                const models = Object.values(M).sort((a, b) => (b.deals - a.deals) || (b.bk - a.bk));
+                return { rows, tot, brs, models };
+            }, [entries, bks, ym, br, brOf]);
+            const pct = (a, b) => b ? Math.round(a * 100 / b) + '%' : '–';
+            const famTxt = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(' · ');
+            const { rows, tot, brs, models } = data;
+            const maxDeals = Math.max(1, ...models.map(m => m.deals));
+            return (
+                <div className="max-w-7xl mx-auto space-y-4">
+                    <div className="flex flex-wrap items-end justify-between gap-3">
+                        <div>
+                            <h2 className="text-xl font-bold text-gray-900">สรุปเซลล์ · ใบเสนอราคา → ใบจอง</h2>
+                            <p className="text-xs text-gray-500">ดีล = รุ่น เกรด สี เดียวกันในวันเดียวกัน นับครั้งเดียว (ส่งรูปซ้ำไม่นับเพิ่ม) · ใบจอง = ใบจองในเว็บ AT stock ของเดือนนี้ (ไม่รวมยกเลิก)</p>
+                        </div>
+                        <div className="flex gap-2">
+                            <select id="ss-month" value={ym} onChange={e => setYm(e.target.value)} className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs font-bold bg-white">
+                                {months.map(m => <option key={m} value={m}>{fmtMonth(m)}</option>)}
+                            </select>
+                            <select id="ss-br" value={br} onChange={e => setBr(e.target.value)} className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs font-bold bg-white">
+                                <option value="all">ทุกสาขา</option>
+                                {brs.map(b => <option key={b} value={b}>{b}</option>)}
+                            </select>
+                        </div>
+                    </div>
+                    <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
+                        {[['ดีลที่เสนอราคา', tot.deals, `${tot.imgs} รูปที่ส่ง`, 'text-gray-900'], ['ใบจองทั้งหมด', bks ? tot.bk : '…', 'จากเว็บ AT stock', 'text-emerald-600'], ['จองที่มีใบเสนอราคา', bks ? tot.via : '…', `ส่งจากใบเสนอราคา ${tot.link}`, 'text-blue-600'], ['เปลี่ยนเป็นจอง', bks ? pct(tot.via, tot.deals) : '…', 'จองที่มีใบเสนอราคา ÷ ดีล', 'text-red-600'], ['จองโดยไม่มีใบเสนอราคา', bks ? tot.bk - tot.via : '…', 'ยังไม่ได้ใช้หน้าเสนอราคา', 'text-amber-600']].map(([l, v, s, c]) => (
+                            <div key={l} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-3">
+                                <div className="text-[10px] font-bold text-gray-500">{l}</div>
+                                <div className={`text-2xl font-black ${c}`}>{v}</div>
+                                <div className="text-[10px] text-gray-400">{s}</div>
+                            </div>
+                        ))}
+                    </div>
+                    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+                        <div className="px-4 py-3 border-b border-gray-100 font-bold text-gray-800 text-sm">รายเซลล์ ({rows.length})</div>
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-xs">
+                                <thead className="bg-gray-50 text-gray-500">
+                                    <tr>
+                                        <th className="text-left py-2 px-3">ที่ปรึกษาการขาย</th>
+                                        <th className="text-right py-2 px-2">ดีล</th>
+                                        <th className="text-right py-2 px-2">รูปที่ส่ง</th>
+                                        <th className="text-right py-2 px-2">มีชื่อลูกค้า</th>
+                                        <th className="text-left py-2 px-3">รุ่นที่เสนอ</th>
+                                        <th className="text-right py-2 px-2">ใบจอง</th>
+                                        <th className="text-right py-2 px-2">มีใบเสนอราคา</th>
+                                        <th className="text-right py-2 px-3">เปลี่ยนเป็นจอง</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {rows.map(r => (
+                                        <React.Fragment key={r.name}>
+                                            <tr className="border-t border-gray-100 hover:bg-gray-50 cursor-pointer" onClick={() => setOpen(open === r.name ? '' : r.name)}>
+                                                <td className="py-2 px-3"><div className="font-bold text-gray-900">{r.name}</div><div className="text-[10px] text-gray-400">{r.br || '-'}{r.last ? ' · ล่าสุด ' + new Date(r.last).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }) : ''}</div></td>
+                                                <td className="py-2 px-2 text-right font-black text-gray-900">{r.deals}</td>
+                                                <td className="py-2 px-2 text-right text-gray-500">{r.imgs}</td>
+                                                <td className={`py-2 px-2 text-right ${r.deals && r.cust * 2 < r.deals ? 'text-amber-600 font-bold' : 'text-gray-500'}`}>{r.cust}</td>
+                                                <td className="py-2 px-3 text-gray-600">{famTxt(r.fam) || '-'}</td>
+                                                <td className="py-2 px-2 text-right font-black text-emerald-600">{bks ? r.bk : '…'}</td>
+                                                <td className="py-2 px-2 text-right text-blue-600 font-bold">{bks ? r.via : '…'}</td>
+                                                <td className={`py-2 px-3 text-right font-black ${r.deals && r.via ? 'text-red-600' : 'text-gray-400'}`}>{bks ? pct(r.via, r.deals) : '…'}</td>
+                                            </tr>
+                                            {open === r.name && (
+                                                <tr className="bg-gray-50"><td colSpan={8} className="px-3 py-2 text-[11px] text-gray-600">
+                                                    <div><b>จองรุ่น:</b> {famTxt(r.bkFam) || '-'}</div>
+                                                    <div><b>จองที่ส่งจากใบเสนอราคา:</b> {r.link} คัน · <b>จองที่มีใบเสนอราคารุ่นเดียวกันภายใน 30 วันก่อนจอง:</b> {r.via - r.link} คัน · <b>จองโดยไม่มีใบเสนอราคา:</b> {r.bk - r.via} คัน</div>
+                                                </td></tr>
+                                            )}
+                                        </React.Fragment>
+                                    ))}
+                                    {!rows.length && <tr><td colSpan={8} className="py-8 text-center text-gray-400">ยังไม่มีข้อมูลเดือนนี้</td></tr>}
+                                </tbody>
+                                {rows.length > 0 && (
+                                    <tfoot className="bg-gray-50 font-bold border-t border-gray-200">
+                                        <tr>
+                                            <td className="py-2 px-3">รวม</td>
+                                            <td className="py-2 px-2 text-right">{tot.deals}</td>
+                                            <td className="py-2 px-2 text-right">{tot.imgs}</td>
+                                            <td className="py-2 px-2 text-right">{tot.cust}</td>
+                                            <td className="py-2 px-3"></td>
+                                            <td className="py-2 px-2 text-right text-emerald-600">{bks ? tot.bk : '…'}</td>
+                                            <td className="py-2 px-2 text-right text-blue-600">{bks ? tot.via : '…'}</td>
+                                            <td className="py-2 px-3 text-right text-red-600">{bks ? pct(tot.via, tot.deals) : '…'}</td>
+                                        </tr>
+                                    </tfoot>
+                                )}
+                            </table>
+                        </div>
+                    </div>
+                    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
+                        <div className="font-bold text-gray-800 text-sm mb-3">รายรุ่น · ดีลที่เสนอ เทียบ ใบจอง</div>
+                        <div className="space-y-2">
+                            {models.map(m => (
+                                <div key={m.fam}>
+                                    <div className="flex justify-between text-xs"><span className="font-bold text-gray-900">{m.fam}</span><span className="text-gray-500">ดีล <b className="text-gray-900">{m.deals}</b> · จอง <b className="text-emerald-600">{bks ? m.bk : '…'}</b> · มีใบเสนอราคา <b className="text-blue-600">{bks ? m.via : '…'}</b> · {bks ? pct(m.via, m.deals) : ''}</span></div>
+                                    <div className="h-2 bg-gray-100 rounded-full mt-1 relative overflow-hidden">
+                                        <div className="h-2 bg-red-400 rounded-full absolute left-0 top-0" style={{ width: (m.deals * 100 / maxDeals) + '%' }}></div>
+                                        <div className="h-2 bg-emerald-500 rounded-full absolute left-0 top-0" style={{ width: (Math.min(m.bk, maxDeals) * 100 / maxDeals) + '%' }}></div>
+                                    </div>
+                                    <div className="text-[10px] text-gray-400 mt-0.5">{famTxt(m.grades)}</div>
+                                </div>
+                            ))}
+                        </div>
+                        <div className="text-[10px] text-gray-400 mt-3">แถบแดง = ดีลที่เสนอราคา · แถบเขียว = ใบจอง · "มีใบเสนอราคา" = ใบจองที่ส่งจากหน้าใบเสนอราคา หรือเซลล์คนเดียวกันเสนอราคารุ่นเดียวกันภายใน 30 วันก่อนจอง</div>
+                    </div>
+                </div>
+            );
+        };
+        const QUOTE_KIND_LABEL = {""")
+rep("...(atCfg.isAdmin ? [{ key: 'report', label: 'รายงาน', icon: 'fa-chart-column' },",
+    "...(atCfg.isAdmin ? [{ key: 'salessum', label: 'สรุปเซลล์', icon: 'fa-users' }, { key: 'report', label: 'รายงาน', icon: 'fa-chart-column' },")
+rep("grid ${atCfg.isAdmin ? 'grid-cols-5' : 'grid-cols-3'} sm:flex sm:gap-1", "grid ${atCfg.isAdmin ? 'grid-cols-6' : 'grid-cols-3'} sm:flex sm:gap-1")
+rep("(viewMode === 'report' || viewMode === 'admin')) setViewMode('quotation');", "(viewMode === 'report' || viewMode === 'admin' || viewMode === 'salessum')) setViewMode('quotation');")
+rep("['quotation', 'table', 'compare_saved', 'report'].includes(d.viewMode)", "['quotation', 'table', 'compare_saved', 'report', 'salessum'].includes(d.viewMode)")
+rep("                        {viewMode === 'report' && !atCfg.isAdmin && ",
+    "                        {viewMode === 'salessum' && atCfg.isAdmin && <QSalesSummary entries={quoteLog.entries} roster={(atCfg.cfg && atCfg.cfg.roster) || []} fmtMonth={fmtMonth} />}\n                        {viewMode === 'report' && !atCfg.isAdmin && ")

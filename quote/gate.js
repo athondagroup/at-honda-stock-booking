@@ -207,6 +207,11 @@
         if (error) throw err(error);
         const out = {}; (data || []).forEach(r => { if (r.q && (!out[r.q] || r.st !== 'cancelled')) out[r.q] = { id: r.id, no: r.no || '', receipt: r.rc || '', cancelled: r.st === 'cancelled' }; }); return out;
       },
+      // สรุปเซลล์: ใบจองในเว็บ AT stock ตั้งแต่วันที่ (ไม่รวมข้อมูลลูกค้า)
+      bookingsSince: async from => {
+        const { data, error } = await sb.from('docs').select('id,sales:data->>sales,br:data->>br,model:data->>model,grade:data->>grade,color:data->>color,bd:data->>booking_date,at:data->>created_at,st:data->>status,q:data->>quote_id').eq('col', 'bookings').gte('data->>created_at', from).limit(5000);
+        if (error) throw err(error); return data || [];
+      },
       members: async () => { const { data, error } = await sb.from('members').select('email,name,role,branch,sales_name,active'); if (error) throw err(error); return data || []; } };
     const user = { async me() { return me; }, async id() { return me.id; }, isOwner: () => isExec, canEdit: () => isExec };
     const caps = { db, user, downloads, mcp };
