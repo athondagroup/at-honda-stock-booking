@@ -44,7 +44,7 @@ async function qbkOpen(id) {
   if (g.price_tier === 'old') d.price_tier = 'old';
   if (g.price_year) d.price_year = g.price_year;
   d.quote_id = id;
-  d.quote = { id, at: st.at || null, by: st.by || null, sum: g.sum || null, po: Array.isArray(g.po) ? g.po : [] };
+  d.quote = { id, at: st.at || null, by: st.by || null, sum: g.sum || null, po: Array.isArray(g.po) ? focFill(g.po, d.model || g.model, d.grade || g.grade) : [] };
   d.aiFields = filled;
   const blob = await qbkImage(st.img);
   if (blob) S.files.bk.push({ blob, url: URL.createObjectURL(blob), name: 'ใบจองจากใบเสนอราคา.png', quote: true });
@@ -76,7 +76,7 @@ function qbkPoBox(d) {
     <p class="text-xs text-muted mt-2">บันทึกใบจองแล้ว รายการนี้ขึ้นในใบสั่งแต่งรถของใบจองนี้ให้เลย (แก้เพิ่มได้ที่ขั้น "ใบสั่งแต่งรถ")</p></fieldset>`;
 }
 // the accessories order of a booking from the quotation starts from the quotation's gifts
-function qbkPoItems(a) { const q = a && a.rec && a.rec.quote; return q && Array.isArray(q.po) ? q.po.map(x => ({ qty: 1, part: '', vendor: '', sale: 0, ...x, custom: true, cat: x.cat || 'จากใบเสนอราคา' })) : []; }
+function qbkPoItems(a) { const q = a && a.rec && a.rec.quote; return q && Array.isArray(q.po) ? focFill(q.po, a.model, a.grade).map(x => ({ qty: 1, part: '', vendor: '', sale: 0, ...x, custom: true, cat: x.cat || 'จากใบเสนอราคา' })) : []; }
 // ---- stock per spec for the quotation page: free cars, quota on the way, bookings waiting (counts only)
 function qbkAvail(D) {
   const out = {};
@@ -165,3 +165,45 @@ Object.assign(ACTIONS, {
   }
 });
 document.addEventListener('change', ev => { const t = ev.target; if (t && t.dataset && t.dataset.bkpick !== undefined && S.modal && S.modal.kind === 'bkpick') { S.modal.v = t.value; render(); } });
+// ---- รหัสอะไหล่ของแถมที่เซลล์พิมพ์เองในใบเสนอราคา (4/12): ชื่อไม่ตรงรายการ FOC ทุกตัวอักษร จึงไม่มีรหัส
+// เทียบด้วยคำสำคัญในรุ่นนั้น ถ้าเจอหลายตัวใช้ทุนที่ใส่ตัดสิน · "… H" = ของแท้ชุด DVP ของรุ่น · สายลากจูง / สายพ่วงแบต = SAFETY SET
+const FOC_SVC = /พ\.?ร\.?บ|พ่นกันสนิม|เคลือบสี|พ่นฆ่าเชื้อ|น้ำมัน\s*\d|จองภายใน|ประกัน|เช็กระยะ|เช็คระยะ|ค่าจด|ช่วยเหลือฉุกเฉิน|ส่วนลด/;
+const FOC_KEYS = [['ไฟส่องเท้า'], ['บันได'], ['กันสาด'], ['ถาดท้าย'], ['สัญญาณกะระยะ', 'เซ็นเซอร์'], ['xtra cole', 'ฟิล์ม'], ['กรอบป้าย'], ['พรม'], ['ผ้ายาง', 'ยางปูพื้น'], ['ม่าน', 'บังแดด'], ['ผ้าคลุม'], ['สเกิร์ต'], ['สปอยเลอร์'], ['กล้อง'], ['memory', 'เมม'], ['เซรามิก']];
+const focNorm = s => String(s || '').toLowerCase().replace(/[-_]/g, ' ').replace(/\s+/g, ' ').trim();
+function focGuess(x, model, grade) {
+  const name = focNorm(x && x.name);
+  if (!name || (x && x.part) || (x && (x.ult || x.hon))) return null;
+  if (FOC_SVC.test(name)) return { svc: true };
+  const codes = [...(MODEL_CODES[model] || []), 'OT', 'ALL'], cat = focCatalog().filter(i => codes.includes(i.model)), cost = Number(x.cost) || 0;
+  const pick = (i, extra) => ({ part: i.part || '', vendor: i.vendor || '', cat: i.cat || '', fname: i.name, ...(extra || {}) });
+  const same = cat.find(i => focNorm(i.name) === name); if (same) return pick(same);
+  // ของแท้ชุด DVP: คิ้วบันได H / คิ้วกันสาด H / ถาดท้ายรถ H → ชิ้นในชุด DVP ของรุ่น (City e:HEV ใช้ชุด eHEV)
+  if (/\sh$/.test(name) && /บันได|กันสาด|ถาดท้าย|กันรอย/.test(name)) {
+    const hev = /e:hev/i.test(`${model} ${grade}`), dv = cat.filter(i => i.cat === 'DVP Package' && (MODEL_CODES[model] || []).includes(i.model));
+    const pk = dv.find(i => /ehev|e:hev/i.test(i.name) === hev) || dv[0];
+    const w = ['บันได', 'กันสาด', 'ถาดท้าย', 'กันรอย'].find(k => name.includes(k));
+    const pc = pk && String(pk.pieces || '').split('|').map(t => t.split('~')).find(([n]) => String(n || '').includes(w));
+    if (pc) return { part: (pc[1] || '').trim(), vendor: pk.vendor || 'Honda แท้', cat: 'DVP Package', ptag: '(DVP)', note: pk.part || '', fname: `${pc[0].trim()} · ${pk.name.replace(/\s*[:(].*$/, '').trim()}` };
+  }
+  if (/สาย\s*(ลาก|ราก)|ลากจูง|สายพ่วง|safety|เซฟตี้/.test(name)) { const s = cat.find(i => /safety set/i.test(i.name)); if (s) return pick(s); }
+  const key = FOC_KEYS.find(ks => ks.some(k => name.includes(k)));
+  if (!key) return { cands: [] };
+  const c = cat.filter(i => i.cat !== 'DVP Package' && !/แพ|package/i.test(i.cat || '') && key.some(k => focNorm(i.name).includes(k)));
+  if (c.length === 1) return pick(c[0]);
+  const byCost = cost ? c.filter(i => Number(i.cost) === cost) : [];
+  if (byCost.length === 1) return pick(byCost[0]);
+  // "2 จุด" / "4 จุด" และคำอื่นในชื่อช่วยแยก
+  const words = name.split(' ').filter(w => w.length > 1), scored = (byCost.length ? byCost : c).map(i => [i, words.filter(w => focNorm(i.name).includes(w)).length]).sort((p, q) => q[1] - p[1]);
+  if (scored.length && scored[0][1] > (scored[1] ? scored[1][1] : -1) && scored[0][1] > 1) return pick(scored[0][0]);
+  return { cands: c.slice(0, 6) };
+}
+// ใส่รหัสให้รายการที่ไม่มีรหัส (ไม่แก้ชื่อ ทุน จำนวน) · คืนรายการใหม่
+function focFill(items, model, grade) {
+  return (items || []).map(x => {
+    const g = focGuess(x, model, grade);
+    if (!g || g.cands) return x;
+    if (g.svc) { const { nofoc, ...y } = x; return { ...y, svc: true }; }
+    const { nofoc, fname, ...h } = g, y = { ...x, ...h, auto: fname || true };
+    delete y.nofoc; if (!x.note && !h.note) delete y.note; return y;
+  });
+}
