@@ -215,3 +215,6 @@ rep("            const isBeg = paymentType === 'beginning';\n            const b
                 return makeInvalidInstallment(term, 'KKP ไม่ให้ใช้ช่องดาวน์ 25% ผ่อน 12–48 เดือน (Incentive 15,000)');
             const isBeg = paymentType === 'beginning';
             const bankForRate =""")
+
+# 4/12 รูปใบเสนอราคา (iPad / html2canvas): ชื่อรุ่นโดนตัดครึ่งล่าง — ช่องชื่อรุ่นไม่ตัดข้อความ (ไม่ใช้ overflow hidden) ตัดบรรทัดได้ถ้ายาว
+rep('<span className="truncate flex-1">{uiModelShort(uiModel)}</span>', '<span className="flex-1 min-w-0 break-words leading-normal pb-0.5">{uiModelShort(uiModel)}</span>')
