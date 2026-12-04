@@ -65,9 +65,24 @@ async function appendRow(sheetId: string, tab: string, fields: [string, string][
   }
   put((h) => /^หน้าใบจอง|รูป|ใบจอง.*(ภาพ|ไฟล์)|file/i.test(h), photoNote);
   if (!put((h) => /รหัสใบจองเว็บ/.test(h), webId) && row.length < 21) { while (row.length < 21) row.push(""); row[20] = webId; }
-  const r = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}/values/${encodeURIComponent(tab + "!A1")}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`, {
-    method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify({ values: [row] }) });
-  if (!r.ok) throw new Error(`sheet append ${r.status} ${(await r.text()).slice(0, 200)}`);
+  // the sheet has helper columns (Q) filled far below the data, so :append landed rows thousands of lines down (4/12).
+  // write into the row after the last filled column A instead, and only the non-empty cells, so helper formulas stay.
+  const ar = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}/values/${encodeURIComponent(tab + "!A:A")}`, { headers: H });
+  if (!ar.ok) throw new Error(`sheet read A ${ar.status}`);
+  const colA: string[][] = (await ar.json()).values || [];
+  let last = colA.length; while (last > 1 && !String((colA[last - 1] || [])[0] || "").trim()) last--;
+  const rn = Math.max(2, last + 1);
+  const col = (n: number) => { let s = ""; n++; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+  const data: { range: string; values: string[][] }[] = [];
+  for (let i = 0; i < row.length; i++) {
+    if (row[i] === "") continue;
+    let j = i; while (j + 1 < row.length && row[j + 1] !== "") j++;
+    data.push({ range: `${tab}!${col(i)}${rn}:${col(j)}${rn}`, values: [row.slice(i, j + 1)] });
+    i = j;
+  }
+  const r = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}/values:batchUpdate`, {
+    method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify({ valueInputOption: "USER_ENTERED", data }) });
+  if (!r.ok) throw new Error(`sheet write ${r.status} ${(await r.text()).slice(0, 200)}`);
 }
 
 // a booking changed or cancelled in the web: the same row in the form's response sheet is changed too (ตกลง 19/10)

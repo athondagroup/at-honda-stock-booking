@@ -131,3 +131,16 @@ function advSumModal(m, D) {
   return `<div class="flex items-start justify-between gap-3 mb-3"><h2 class="font-head text-xl font-semibold">รถ Advance และรถออกใบกำกับแล้ว ยังไม่ส่งมอบ</h2><button class="btn btn-ghost btn-sm" data-act="close">ปิด</button></div>${sum}${wait}`;
 }
 Object.assign(ACTIONS, { 'adv-sum'() { S.modal = { kind: 'advsum' }; render(); } });
+
+// 4/12: the same choice on the car page, for a car invoiced and not handed over (it was only in the stock page's list)
+function carAdvBox(c, D) {
+  if (isSales()) return '';
+  const w = c && c.vin ? invWaitingList(D).find(x => x.vin === c.vin) : null; if (!w) return '';
+  const can = perms().write && canAllocBr(w.br), a = advOf(w.vin, w);
+  return `<div class="mt-3 p-3 rounded-lg text-sm" style="background:var(--surface-2)"><div class="mb-1"><b>ออกใบกำกับแล้ว ยังไม่ส่งมอบ</b> · ใบกำกับ ${esc(w.inv || '')} ${fmtD(w.idate)} · ${esc(w.cust || '')} · ${w.age} วัน</div>
+    <div class="mb-2">${w.sheetDone ? chip('ชีตฟอร์มบอกส่งมอบแล้ว แต่ IDS ยังไม่มีวันส่งมอบ', 'warn') + ' ' : ''}${advChip(w, c)}</div>
+    ${can ? `<div class="flex flex-wrap gap-2"><button class="btn ${a && a.kind === 'real' ? 'btn-ghost' : 'btn-dark'} btn-sm" data-act="adv-one" data-vin="${esc(w.vin)}" data-kind="real">Advance มีลูกค้าจริง · คงล็อก รอส่งมอบ</button>
+      <button class="btn ${a && a.kind === 'fake' ? 'btn-ghost' : 'btn-red'} btn-sm" data-act="adv-one" data-vin="${esc(w.vin)}" data-kind="fake">Advance ไม่มีลูกค้าจริง · ยกเลิกล็อกและปล่อยรถ</button>
+      ${a ? `<button class="btn btn-ghost btn-sm" data-act="adv-one" data-vin="${esc(w.vin)}" data-kind="clear">ล้างที่ตั้งไว้</button>` : ''}</div>` : ''}</div>`;
+}
+Object.assign(ACTIONS, { 'adv-one'(el) { S.adv = { [el.dataset.vin]: true }; return ACTIONS['adv-set']({ dataset: { kind: el.dataset.kind } }); } });
