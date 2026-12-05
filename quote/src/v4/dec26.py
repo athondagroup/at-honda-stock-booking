@@ -445,3 +445,24 @@ rep("""            const currentInterestDiscountEligibility = getInterestDiscoun
     """            const loyaltyNo = qLoyaltyNo(selectedModelKey, grade?.name || '');
             const currentInterestDiscountEligibility = (e => loyaltyNo ? { ...e, hondaLoyalty: false } : e)(getInterestDiscountEligibility(selectedModelKey, activeInterestMode, selectedBank));
             useEffect(() => { if (loyaltyNo && isHondaLoyalty) setIsHondaLoyalty(false); }, [loyaltyNo, isHondaLoyalty]);""")
+
+# 5/12 (1) ฮอนด้าช่วยผ่อน: รายละเอียดอยู่ในรูปใบเสนอราคาด้วย (เดิมเห็นเฉพาะเซลล์)
+rep('return <div data-html2canvas-ignore="true" className="text-right text-[11px] text-emerald-700 font-medium italic">*ฮอนด้าช่วยผ่อน',
+    'return <div className="text-right text-[11px] text-emerald-700 font-medium italic">*ฮอนด้าช่วยผ่อน')
+# 5/12 (2) AVANCIER Double Smile Plus มีแค่ 48 / 60 งวด (HLTC2026/49)
+rep("            if (mKey === 'eN2') return [60];\n            return Number(dPct) < 10",
+    "            if (mKey === 'eN2') return [60];\n            if (/avancier/i.test(String(mKey || ''))) return [48, 60];\n            return Number(dPct) < 10")
+# 5/12 (3) คอม FN ค่าเริ่ม Double Smile Plus ของ AVANCIER = 6%
+rep("isDSP && /CR-V|Accord|STEP WGN/i.test(String(uiModel || '')) ? 6 : 8;", "isDSP && /CR-V|Accord|STEP WGN|AVANCIER/i.test(String(uiModel || '')) ? 6 : 8;")
+# 5/12 (4) ดอกเบี้ยรับขั้นต่ำ HLTC (จากช่องอ้างอิงของทางเลือก "ดอกเบี้ยรับขั้นต่ำ N") · Honda Pro −0.30% ลดขั้นต่ำตาม HLTC2026/54
+#     เตือนสีแดงเฉพาะหน้าจอเซลล์ ไม่อยู่ในรูปใบเสนอราคา / ใบจอง
+rep("""{isDSP && <div className="text-right text-[10px] text-gray-500 italic">{isFlexi ? FLEXI_NOTE : DSP_EXTENSION_NOTE}</div>}""",
+    """{isDSP && <div className="text-right text-[10px] text-gray-500 italic">{isFlexi ? FLEXI_NOTE : DSP_EXTENSION_NOTE}</div>}
+                                                    {(() => {
+                                                        if (isDSP || financeType === 'cash' || (selectedBank || 'HLTC') !== 'HLTC') return null;
+                                                        const m = String(campaign?.ref || '').match(/ดอกเบี้ยรับขั้นต่ำ\\s*([\\d,]+)/); if (!m) return null;
+                                                        const base = Number(m[1].replace(/,/g, '')), pro = promoEff === 'rate', min = pro ? ({ 15000: 6000, 25000: 16000, 40000: 31000 }[base] || base) : base;
+                                                        const low = terms.map(t => [t, calculatedInstallments?.[t]]).filter(([, r]) => r && !r.invalid && Number(r.totalInterest) < min);
+                                                        if (!low.length) return null;
+                                                        return <div data-html2canvas-ignore="true" className="no-print text-right text-[11px] text-red-600 font-bold"><i className="fa-solid fa-triangle-exclamation mr-1"></i>HLTC ดอกเบี้ยรับขั้นต่ำ {min.toLocaleString()} บาท{pro ? ` (ใช้ Honda Pro −0.30% จากเดิม ${base.toLocaleString()})` : ''} · ต่ำกว่าขั้นต่ำ: {low.map(([t, r]) => `${t} งวด ${Math.round(r.totalInterest).toLocaleString()}`).join(' · ')}{pro && base === 40000 && low.some(([, r]) => Number(r.totalInterest) < 15000) ? ' · ต่ำกว่า 15,000 HLTC ไม่รับพิจารณาสินเชื่อ' : ' · คอมได้ ค่าช่วยเหลือพิจารณารายกรณี'}</div>;
+                                                    })()}""")

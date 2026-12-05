@@ -160,8 +160,8 @@ function campIns(camp, id) {
   if (!camp || !camp.month) return null;
   const y = campInsYears(camp); return { y1: y >= 1 ? 'Honda แถม' : 'AT แถม', y2: y >= 2 ? 'Honda แถม' : null };
 }
-// finance commission % (30/11): 8% · HLTC Double Smile Plus: CR-V / Accord / STEP WGN 6% · can be typed over
-function fnDefault(x, o) { return /HLTC/i.test(o.fin_co || x.finCo || '') && x.dsp && /CR-?V|ACCORD|STEP/i.test(x.model || '') ? 6 : 8; }
+// finance commission % (30/11): 8% · HLTC Double Smile Plus: CR-V / Accord / STEP WGN / AVANCIER (5/12) 6% · can be typed over
+function fnDefault(x, o) { return /HLTC/i.test(o.fin_co || x.finCo || '') && x.dsp && /CR-?V|ACCORD|STEP|AVANCIER/i.test(x.model || '') ? 6 : 8; }
 function fnAmount(o) { const r = Number(o.rate), t = parseInt(o.term, 10), p = Number(o.fn_pct); return o.fin_amount && r > 0 && t > 0 && p > 0 ? Math.round(o.fin_amount * r / 100 * Math.min(t / 12, 6) * p / 100) : 0; }
 function commFinAmount(c) { const n = num(c.price) - num(c.discount) - num(c.down); return num(c.price) && n > 0 ? n : null; }
 const INS_KINDS = [['', 'ไม่ระบุ'], ...INSURERS.map(x => [x, x])];
