@@ -486,3 +486,8 @@ rep("""            const seenIns = new Set((AT_SNAPSHOT.ins || []).map(r => r[2]
     """            const seenReg = new Set((AT_SNAPSHOT.reg || []).map(r => r[1]));
             Object.entries(fees.reg || {}).filter(([g, v]) => !seenReg.has(g) && Array.isArray(v)).forEach(([g, v]) => reg.push(['ค่าจดทะเบียน · ' + g, g, fmt(v[0]), fmt(v[1]), 'ลูกค้าชำระ', 'Y', '']));
             const seenIns = new Set((AT_SNAPSHOT.ins || []).map(r => r[2]));""")
+
+# ---------- 5/12: ใบจองไฟแนนซ์ส่งเข้า AT stock แยก ส่วนลดราคารถ (ช่อง ส่วนลด (−)) กับ ส่วนลดดาวน์ (ช่อง ส่วนลดเงินดาวน์) — เดิมส่งยอดรวมแล้วหลังบ้านลงเป็นส่วนลดดาวน์ทั้งหมด
+rep("""                        ...(cash ? {} : { down: Math.round(downAmount) || 0, rate: inst.rate !== undefined && inst.rate !== '-' ? Number(inst.rate) : '', term, adv_inst: paymentType === 'beginning' }),""",
+    """                        ...(cash ? {} : { down: Math.round(downAmount) || 0, rate: inst.rate !== undefined && inst.rate !== '-' ? Number(inst.rate) : '', term, adv_inst: paymentType === 'beginning',
+                            disc: priceAdjustment < 0 ? -priceAdjustment : 0, down_disc: getExpenseValue(expenses.cashDiscount) || 0 }),""")
