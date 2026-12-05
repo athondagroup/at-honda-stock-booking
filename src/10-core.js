@@ -154,6 +154,12 @@ const adminOwns = a => !!(a && S.role.role === 'admin' && S.role.branch && [a.br
 const canAllocBr = br => (S.role.role === 'admin' && br === S.role.branch) || canApproveBr(br);
 // the executive does not have to attach photos / documents anywhere (10/11)
 function noImgNeed() { return !!(S.role && S.role.role === 'exec'); }
+// under a booking's name: "เดิม: <ชื่อในฟอร์ม>" when the buyer changed (IDS has another name), hidden from other sales (5/12)
+function custWas(a) {
+  if (!a || a.custRen !== 'rename' || !a.custForm) return '';
+  if (S.role.role === 'sales' && a.sales !== S.role.sales) return '';
+  return `<div class="text-xs" style="color:var(--warn)">เดิม: ${esc(a.custForm)}</div>`;
+}
 function custCell(name, sales, o = {}) {
   if (o.other) return chip('ขายให้สาขาอื่น', 'muted');
   if (o.company) return chip('รถบริษัท', 'muted');

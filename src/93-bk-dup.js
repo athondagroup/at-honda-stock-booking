@@ -23,7 +23,7 @@ function bkDupsOf(name, D, exceptId) {
   return D.at.filter(a => a.id !== exceptId && !a.cancelled && a.active && (bkDupSame(name, a.cust) || bkDupSame(name, a.rec.customer)))
     .sort((x, y) => String(y.date || '').localeCompare(String(x.date || '')));
 }
-function bkDupLine(a) { return `${esc(a.cust)}${a.custForm ? ` (ฟอร์ม: ${esc(a.custForm)})` : ''} · ${esc(a.model || '')} ${esc(gradeShort(a.model, a.grade) || a.grade || '')} ${esc(a.color || '')} · จอง ${fmtD(a.date)} · ${esc(a.sales || '–')} · ${esc(a.br || '')}`; }
+function bkDupLine(a) { return `${esc(a.cust)}${a.custForm ? (a.custRen === 'rename' ? ` (เดิม: ${esc(a.custForm)})` : ` (ฟอร์มสะกด: ${esc(a.custForm)})`) : ''} · ${esc(a.model || '')} ${esc(gradeShort(a.model, a.grade) || a.grade || '')} ${esc(a.color || '')} · จอง ${fmtD(a.date)} · ${esc(a.sales || '–')} · ${esc(a.br || '')}`; }
 // the form's fields that a replacement copies onto the old booking
 function gsDupFields() { return ['booking_date', 'br', 'sales', 'customer', 'source', 'model', 'grade', 'color', 'purchase', 'insurance', 'discount', 'foc_total', 'note', 'lead_id', 'doc_url']; }
 function gsDupDiff(doc, rec) {
