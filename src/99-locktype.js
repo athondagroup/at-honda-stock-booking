@@ -269,6 +269,19 @@ Object.assign(ACTIONS, {
     if (!old && !ltOpenCar(c) && !ltDemoCar(c)) { toast('รถคันนี้ล็อกแบบพิมพ์ไม่ได้ (IDS จัดสรรหรือออกใบกำกับแล้ว) ใช้ปุ่มขอล็อก', 'bad'); return; }
     if (!old && ltLockOf(c, D)) { toast('รถคันนี้มีล็อกแล้ว กดแก้ / ขอแก้แทน', 'bad'); return; }
     const ask = t.mode === 'ask' && old && !ltMine(oldD || old);
+    // 5/12: the same booking as the lock already on the car (only the sheet text changes, e.g. "โอ๋ /" → "โอ๋ / ชื่อลูกค้า"): no request to
+    // the person who locked it — the text is put on the lock as it is (dates and who locked it stay) and written to the sheet
+    if (old && t.mode !== 'new' && k !== 'temp' && k !== 'dealer' && old.type === 'booking') {
+      const bb = D.bookings.find(b => b.key === k || (b.app && b.app.key === k)), bk = bb ? (bb.app ? bb.app.key : bb.key) : null;
+      if (bk && bk === old.bkref) {
+        const was = ltTextOf(old), nl = ltNew(c, D, k, q, null);
+        if (!nl || nl.sheet_text === was) { S.lt = null; render(); return; }
+        const fresh = await claimFresh('locks', t.old, x => x.status === 'approved' || x.status === 'allocated'); if (!fresh) return;
+        if (!await saveLock(t.old, { ...fresh, sheet_text: nl.sheet_text, typed: true, typed_by: fresh.typed_by || S.me.id || null }, 'แก้ข้อความล็อก (ใบจองเดิม)', `"${was}" → "${nl.sheet_text}"`)) return;
+        S.lt = null; toast('แก้ข้อความล็อกแล้ว · ใบจองเดิม ไม่ต้องรออนุมัติ');
+        ltSheet(t.old, nl.sheet_text, was); return;
+      }
+    }
     const l = ltNew(c, D, k, q, ask ? { status: 'pending', start: null, end: null, approved_at: null, replaces: t.old, approver: old.typed_by || old.requested_by || null, approver_role: old.requested_role || null, notices: [] }
       : old ? { replaced: t.old } : null);
     if (!l) { toast('ไม่พบใบจองนี้', 'bad'); return; }
