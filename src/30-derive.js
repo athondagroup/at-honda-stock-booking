@@ -258,6 +258,8 @@ function deriveNow(key) {
       const r = a.match.recs.find(x => x.kind === 'dl' && x.name) || a.match.recs.find(x => x.kind === 'stock' && x.name);
       if (r && normName(r.name) !== normName(a.cust)) { a.custForm = a.cust; a.cust = r.name; }
     }
+    // 5/12: the name in IDS is another person (the buyer changed) → "เปลี่ยนชื่อผู้จอง"; the same name spelled differently → a grey note
+    if (a.custForm) a.custRen = nameSpellOnly(a.custForm, a.cust) ? 'spell' : 'rename';
     if (!a.no && a.match) a.no = a.match.no;
     a.idsSales = a.match ? a.match.idsSales : a.idsLeft ? a.idsLeft.sales || null : a.idsGone ? a.idsGone.sales || null : null;
     // IDS is the reference for model / grade / colour; the booking keeps its place in the queue and nobody retypes it.
@@ -1062,3 +1064,14 @@ function vinSpecMap(X) {
 
 // the form's status column "รถ Demon" = a real customer buying a demo car (12/11); only a test drive (ทดลองขับ / เทสไดร์ in the model) is no booking
 function demoSaleRec(r) { return !!(r && (r.demo_car || (r.demo && !/ทดลองขับ|เทสไดร์/.test(String(r.model_text || ''))))); }
+
+// two spellings of one person: the IDS-match rule, or first name and surname each within two letters (นัฐกาน ↔ ณัฐกาน, ธรรมนุส ↔ ธรรมสุข)
+function nameSpellOnly(x, y) {
+  if (keyScore(nameKey(x), nameKey(y)) >= 2) return true;
+  const parts = s => stripTitles(String(s || '').toLowerCase()).replace(/เเ/g, 'แ').replace(TONES, '').split(/\s+/).filter(Boolean);
+  const lev = (a, b) => { const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; };
+  const p = parts(x), q = parts(y);
+  if (p.length < 2 || p.length !== q.length) return false;
+  return p.every((w, i) => lev(w, q[i]) <= (w.length >= 5 ? 2 : 1));
+}

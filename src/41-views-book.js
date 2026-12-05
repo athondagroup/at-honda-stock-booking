@@ -161,7 +161,7 @@ function bookRow(r, D, p) {
       ${a && !r.demoRow && a.flow.next ? `<div class="text-xs text-muted">ถัดไป: ${a.flow.next === 'booked' ? 'ใบเสร็จมัดจำ' : FLOW_LABEL[a.flow.next]}</div>` : ''}`;
   return `<tr class="${r.noForm ? 'low' : ''}${a ? ' bk-row' : ''}" ${a ? `data-act="at-open" data-id="${esc(a.id)}" title="กดเพื่อเปิดใบจอง"` : ''}>
     <td class="nowrap"><span class="num">${fmtD(r.date)}</span>${r.no ? `<div class="code text-xs text-muted">${esc(r.no)}</div>` : ''}</td>
-    <td style="min-width:110px;max-width:170px">${custCell(r.cust, r.owner, { seed: r.seed })}${a && a.rec.doc_url ? `<div class="text-xs"><a class="underline" data-act="noop" href="${esc(a.rec.doc_url)}" target="_blank" rel="noopener">ใบจองใน Drive</a></div>` : ''}</td>
+    <td style="min-width:110px;max-width:170px">${custCell(r.cust, r.owner, { seed: r.seed })}${custWas(a)}${a && a.rec.doc_url ? `<div class="text-xs"><a class="underline" data-act="noop" href="${esc(a.rec.doc_url)}" target="_blank" rel="noopener">ใบจองใน Drive</a></div>` : ''}</td>
     <td class="nowrap">${salesCell(a ? a.sales : null, r.idsSales, r.demoRow ? 'demo' : a ? a.ownerCheck : null)}<div class="text-xs text-muted">${esc(r.br || '')} ${BR[r.br]?.name || ''}</div>${crossChip(a)}</td>
     <td class="nowrap">${(([m, g, c]) => `${esc(m)}<div class="text-xs text-muted">${esc(gradeShort(m, g) || g || '')} <span class="code">${esc(c || '')}</span></div>`)(String(r.spec || '?|?|?').split('|'))}${a && a.specFromIds ? '<span class="text-xs text-muted">(ตาม IDS)</span>' : ''}${a && (a.multi || a.multiOf) ? `<div>${chip('จอง 2 คัน', 'warn')}</div>` : ''}</td>
     <td class="nowrap" data-act="noop">${bkLockCell(r, D)}</td>
@@ -522,7 +522,7 @@ function flowBody(D) {
   ${list.length ? `<div class="bg-surface border border-line rounded-lg scroll-x"><table class="tbl">
     <thead><tr><th>วันที่จอง</th><th>ชื่อลูกค้า</th><th>เซลล์ / สาขา</th><th>รุ่น / เกรด / สี</th><th>IDS</th><th>ทำแล้ว</th><th></th></tr></thead>
     <tbody>${list.slice(0, 300).map(a => `<tr>
-      <td class="num nowrap">${fmtD(a.date)}</td><td style="min-width:150px">${custCell(a.cust, a.sales)}</td>
+      <td class="num nowrap">${fmtD(a.date)}</td><td style="min-width:150px">${custCell(a.cust, a.sales)}${custWas(a)}</td>
       <td class="nowrap">${salesCell(a.sales, a.idsSales, a.ownerCheck)}<div class="text-xs text-muted">${esc(a.br || '')}</div>${crossChip(a)}</td>
       <td class="nowrap">${specLabel(a.spec)}</td><td class="nowrap">${matchChip(a)}</td>
       <td class="nowrap">${flowDots(a)}${sub === 'delivered' && flowMissing(a).length ? `<div class="text-xs" style="color:var(--warn)">ยังขาด: ${flowMissing(a).join(', ')}</div>` : ''}</td>

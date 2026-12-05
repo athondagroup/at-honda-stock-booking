@@ -35,7 +35,7 @@ const INBOX_KIND = {
 };
 function inboxRow(a, title, detail, by, btn) {
   return `<div class="p-3 md:px-4 flex flex-wrap gap-x-5 gap-y-2 items-center">
-    <div class="min-w-[170px] flex-1"><div class="font-medium">${custCell(a.cust, a.sales)}</div><div class="text-sm">${specLabel(a.spec)}</div></div>
+    <div class="min-w-[170px] flex-1"><div class="font-medium">${custCell(a.cust, a.sales)}${custWas(a)}</div><div class="text-sm">${specLabel(a.spec)}</div></div>
     <div class="min-w-[170px] text-sm">${esc(a.sales || '')} · สาขา ${esc(a.br || '')}${a.cross ? ` · ${chip(`ขายข้ามสาขา → ${a.delivBr}`, 'neutral')}` : ''}<div class="text-xs text-muted">จอง ${fmtD(a.date)}${a.no ? ` · ${esc(a.no)}` : ''}</div></div>
     <div class="min-w-[200px] flex-1 text-sm">${title ? `<div class="font-medium">${title}</div>` : ''}${detail ? `<div class="text-muted">${detail}</div>` : ''}${by ? `<div class="text-xs text-muted">${by}</div>` : ''}</div>
     <div class="ml-auto"><button class="btn ${btn ? 'btn-dark' : 'btn-ghost'} btn-sm" data-act="at-open" data-id="${esc(a.id)}">${btn || 'เปิด'}</button></div></div>`;
