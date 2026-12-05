@@ -60,11 +60,13 @@ function bookRows(D) {
   return (D._bookRows = rows);
 }
 const BOOK_FILTERS = [['active', 'ยังไม่ส่งมอบ'], ['noids', 'ฟอร์ม AT ยังไม่อยู่ใน IDS'], ['noat', 'มีใน IDS แต่ไม่มีฟอร์ม AT'], ['waiting', 'รอรถ'], ['locked', 'ล็อก / รออนุมัติล็อก'], ['idscar', 'IDS จัดสรรรถแล้ว'],
-  ['assign', 'รอจัดสรรรถ'], ['confirm', 'รอยืนยันเจ้าของ / การจับคู่'], ['req', 'รออนุมัติแก้ไข / รอยกเลิก'], ['refund', 'ยกเลิกแล้ว รอทำใบคืนเงิน'], ['demo', 'รถ Demo (ซื้อรถ Demo / ทดลองขับ)'], ['dtoday', 'ส่งมอบวันนี้'], ['d7', 'นัดส่งมอบภายใน 7 วัน'], ['stuck', 'ต้องเร่งตาม'], ['done', 'ส่งมอบแล้ว'], ['cancel', 'ยกเลิก'], ['cxids', 'ยกเลิกแล้ว รอยกเลิกใน IDS'], ['all', 'ทั้งหมด']];
+  ['assign', 'รอจัดสรรรถ'], ['confirm', 'รอยืนยันเจ้าของ / การจับคู่'], ['req', 'รออนุมัติแก้ไข / รอยกเลิก'], ['refund', 'ยกเลิกแล้ว รอทำใบคืนเงิน'], ['demo', 'ซื้อรถ Demo'], ['dtoday', 'ส่งมอบวันนี้'], ['d7', 'นัดส่งมอบภายใน 7 วัน'], ['stuck', 'ต้องเร่งตาม'], ['done', 'ส่งมอบแล้ว'], ['cancel', 'ยกเลิก'], ['cxids', 'ยกเลิกแล้ว รอยกเลิกใน IDS'], ['demohist', 'ประวัติรถทดลองขับ'], ['all', 'ทั้งหมด']];
 function rowState(r, D, st) {
   const a = r.a, state = r.row ? r.row.state : null;
+  // 5/12: a test-drive form ("รถ Demon", 12/11) is not a sale — kept as history only, out of the working lists
+  if (r.demoRow) return st === 'demohist';
   if (st === 'all') return true;
-  if (r.demoRow) return st === 'active' || st === 'demo';   // a test-drive form (12/11)
+  if (st === 'demohist') return false;
   if (st === 'demo') return !!(r.row && r.row.state === 'democar');
   if (st === 'active') return a ? a.active : r.b.match !== 'cancel';
   if (st === 'noids') return !!(a && a.active && !a.match);
