@@ -297,7 +297,7 @@ function deriveNow(key) {
     for (const x of live) { const k = nameKey(x.cust).n + '|' + (x.spec || ''); (byK.get(k) || byK.set(k, []).get(k)).push(x); }
     for (const g of byK.values()) if (g.length > 1) for (const x of g) {
       const no = new Set(x.rec.dup_no || []);
-      const o = g.filter(y => y !== x && !no.has('at:' + y.id) && !(x.rec.multi && (x.rec.multi.with || []).includes(y.id)) && !(y.rec.multi && (y.rec.multi.with || []).includes(x.id)));
+      const o = g.filter(y => y !== x && !no.has('at:' + y.id) && !multiOk(x.rec.multi, y.id) && !multiOk(y.rec.multi, x.id));
       if (o.length) x.dupAt = o;
     } }
   // a car handed over in the delivery step here (date + red plate) also leaves stock, before DL catches up
@@ -366,7 +366,7 @@ function deriveNow(key) {
   bookings.forEach(b => { bookingByKey.set(b.key, b); if (b.app) bookingByKey.set(b.app.key, b); });
   // a "รถ Demon" form: the branch keeps a stock car as its demo, so the car must not show free (12/11). It never queues; it is a row
   // that a manager locks to a car (the lock holds until IDS turns the car into a company car).
-  const demoRows = at.filter(a => a.demo && !a.demoCar && !a.cancelled && !a.done).map(a => ({ key: a.key, app: a, state: 'demo', match: 'demo', spec: a.spec, model: a.model, grade: a.grade, color: a.color, cust: 'รถ Demo', no: null, br: a.br, owner: a.sales, sales: a.sales, date: a.date, qdate: a.date }));
+  const demoRows = at.filter(a => a.demo && !a.demoCar && !a.cancelled && !a.done).map(a => ({ key: a.key, app: a, hid: !!a.rec.hidden, state: 'demo', match: 'demo', spec: a.spec, model: a.model, grade: a.grade, color: a.color, cust: 'รถ Demo', no: null, br: a.br, owner: a.sales, sales: a.sales, date: a.date, qdate: a.date }));
   demoRows.forEach(b => bookingByKey.set(b.key, b));
   at.forEach(a => { a.row = bookingByKey.get(a.key) || null; });
 
@@ -1075,3 +1075,7 @@ function nameSpellOnly(x, y) {
   if (p.length < 2 || p.length !== q.length) return false;
   return p.every((w, i) => lev(w, q[i]) <= (w.length >= 5 ? 2 : 1));
 }
+
+// 5/12: "จองเพิ่ม" said by the sales who keyed the booking is a claim, not a decision: the duplicate check stays until an
+// admin / manager / executive answers it (คีย์ซ้ำ → รวมใบ, or ไม่ซ้ำ ลูกค้าจอง 2 คัน)
+function multiOk(m, otherId) { return !!m && (m.with || []).includes(otherId) && m.rk !== 'sales'; }

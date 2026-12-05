@@ -46,7 +46,7 @@ function bookRows(D) {
   if (D._bookRows) return D._bookRows;
   const rows = [], used = new Set();
   for (const a of D.at) {
-    if (a.demo) { const dr = D.bookingByKey.get(a.key); if (dr && dr.state === 'demo') rows.push({ key: a.key, a, b: null, row: dr, date: a.date, no: null, cust: 'รถ Demo', owner: a.sales, br: a.br, spec: a.spec, model: a.model, vin: null, demoRow: true }); continue; }
+    if (a.demo) { const dr = D.bookingByKey.get(a.key); if (dr && dr.state === 'demo') rows.push({ key: a.key, a, b: null, row: dr, date: a.date, no: null, cust: a.rec.hidden ? a.cust : 'รถ Demo', hid: !!a.rec.hidden, owner: a.sales, br: a.br, spec: a.spec, model: a.model, vin: null, demoRow: true }); continue; }
     if (a.demoCar && !a.match && !a.ids) continue;   // 19/11: a "รถ Demon" form not matched to IDS is not listed
     const ib = a.ids || a.idsLeft || a.idsGone;   // a cancelled booking keeps its IDS booking that is still open (one row, not two)
     if (ib) used.add(ib.key);
@@ -66,7 +66,7 @@ const BOOK_GROUPS = [
   ['ต้องทำ / ต้องตรวจ', [['assign', 'รอจัดสรรรถ'], ['check', 'ต้องตรวจ / รออนุมัติ'], ['stuck', 'ต้องเร่งตาม']]],
   ['ส่งมอบ', [['d7', 'นัดส่งมอบ 7 วัน (รวมวันนี้)'], ['done', 'ส่งมอบแล้ว']]],
   ['ยกเลิก', [['cancel', 'ยกเลิก'], ['cxwork', 'ยกเลิก · ยังมีงานค้าง']]],
-  ['อื่น ๆ', [['demohist', 'ประวัติรถทดลองขับ'], ['all', 'ทั้งหมด']]]];
+  ['อื่น ๆ', [['dupkey', 'คีย์ซ้ำ / รวมใบแล้ว'], ['demohist', 'ประวัติรถทดลองขับ'], ['all', 'ทั้งหมด']]]];
 const BOOK_FILTERS = BOOK_GROUPS.flatMap(g => g[1]);
 const BOOK_FILTERS_ALL = [...BOOK_FILTERS, ['noids', 'ฟอร์ม AT ยังไม่อยู่ใน IDS'], ['noat', 'มีใน IDS แต่ไม่มีฟอร์ม AT'], ['confirm', 'รอยืนยันเจ้าของ / การจับคู่'], ['req', 'รออนุมัติแก้ไข / รอยกเลิก'],
   ['dtoday', 'ส่งมอบวันนี้'], ['refund', 'ยกเลิกแล้ว รอทำใบคืนเงิน'], ['cxids', 'ยกเลิกแล้ว รอยกเลิกใน IDS']];
@@ -79,7 +79,9 @@ function bookStateOpts(st, D) {
 function rowState(r, D, st) {
   const a = r.a, state = r.row ? r.row.state : null;
   // 5/12: a test-drive form ("รถ Demon", 12/11) is not a sale — kept as history only, out of the working lists
-  if (r.demoRow) return st === 'demohist';
+  // 5/12: a booking taken out as keyed twice (merged / hidden) has its own history list; a real test-drive form the other
+  if (r.demoRow) return st === (r.hid ? 'dupkey' : 'demohist');
+  if (st === 'dupkey') return false;
   if (st === 'all') return true;
   if (st === 'demohist') return false;
   if (st === 'check') return ['noids', 'noat', 'confirm', 'req'].some(k => rowState(r, D, k));
@@ -173,7 +175,7 @@ function bookRow(r, D, p) {
   // ขอล็อกรถ / อนุมัติล็อก are gone from the list (11/11): managers type the lock in its column, anything odd is checked on the card
   // the booking's own locks are handled on this row: approve, allocate, extend, release, swap, undo (ตกลง 13/10)
 
-  const idsCell = r.demoRow ? '<span class="text-xs text-muted">ไม่ต้องคีย์ IDS (รถทดลองขับ)</span>' : a ? `${matchChip(a)}${a.matchAsk ? `<div>${chip('รอยืนยันการจับคู่', 'warn')}</div>` : ''}${b && b.ids ? `<div class="text-xs text-muted">${esc(b.ids)}</div>` : ''}`
+  const idsCell = r.hid ? `<span class="chip" style="background:var(--bad-soft);color:var(--bad)">คีย์ซ้ำ</span><div class="text-xs text-muted">${esc(String((a && a.rec.hidden && a.rec.hidden.why) || '').replace(/ F_[\w-]+| [0-9a-f]{20}/g, ''))}</div>` : r.demoRow ? '<span class="text-xs text-muted">ไม่ต้องคีย์ IDS (รถทดลองขับ)</span>' : a ? `${matchChip(a)}${a.matchAsk ? `<div>${chip('รอยืนยันการจับคู่', 'warn')}</div>` : ''}${b && b.ids ? `<div class="text-xs text-muted">${esc(b.ids)}</div>` : ''}`
     : `${r.noForm ? chip('ยังไม่มีฟอร์ม AT', 'bad') : b.webCancel ? '' : b.match === 'cancel' ? chip('รอยกเลิกใน IDS', 'muted') : chip('ใน IDS', 'neutral')}<div class="text-xs text-muted">${esc(b.ids || '')}</div>${idsFixChip(b)}${acts.length ? `<div class="flex flex-wrap gap-1 mt-1 bk-acts" data-act="noop">${acts.join('')}</div>` : ''}`;
   const stateCell = a && a.cancelled ? (a.rec.cancel && a.rec.cancel.refund === 'refund' ? chip(a.rec.refund && a.rec.refund.at ? 'ยกเลิก · ทำใบคืนเงินแล้ว' : 'ยกเลิก · รอทำใบคืนเงิน', a.rec.refund && a.rec.refund.at ? 'muted' : 'warn') : chip('ยกเลิก', 'muted'))
     : `${a && a.change ? `<div>${chip(a.change.type === 'cancel' ? 'รออนุมัติยกเลิก' : a.change.type === 'merge' ? 'รออนุมัติรวมใบ (ลงซ้ำ)' : 'รออนุมัติแก้ไข', 'warn')}</div>` : ''}${a && gformDue(a) && gformCfg() && (a.rec.created_at || '') >= (gformCfg().at || '') ? `<div>${chip('ยังไม่ส่ง Google Form', 'warn')}</div>` : ''}${a && a.flow.history ? chip('ส่งมอบแล้ว (ประวัติ)', 'muted') : statusChip(BOOK_STATE, row.state || 'waiting')}${row.state === 'waiting' && row.pos ? ` <span class="text-xs text-muted">คิวที่ ${row.pos}</span>` : ''}

@@ -488,6 +488,8 @@ async function saveBooking() {
   if (dups.length) rec.multi = { reason: d.multi_reason, note: (d.multi_note || '').trim() || null, with: dups.map(x => x.id), old: d.multi_old || null, ...actor() };
   const saved = await write('bookings', id, rec);
   S.saving = false;
+  // 5/12: keyed again in the web after the Google Form: the form booking is merged into this one (admin / manager confirm)
+  if (saved && rec.multi && d.multi_old && d.multi_reason === MULTI_REKEY && typeof mergeAsk === 'function') await mergeAsk(d.multi_old, id, 'คีย์ใหม่ในเว็บ แทนใบฟอร์ม');
   if (saved && rec.multi && d.multi_old && d.multi_reason.startsWith('เปลี่ยนรุ่น')) {
     const old = D.at.find(x => x.id === d.multi_old);
     if (old && !old.cancelled && canEditBooking(old)) {

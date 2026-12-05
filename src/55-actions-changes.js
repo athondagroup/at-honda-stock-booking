@@ -121,9 +121,11 @@ Object.assign(ACTIONS, {
     if (r) toast('บันทึกแล้ว ระบบจะไม่เตือนซ้ำคู่นี้อีก');
   },
   async 'dup-at-no'(el) {
-    const a = atById(el.dataset.id); if (!a || !canEditBooking(a)) return;
-    const ks = (a.dupAt || []).map(o => 'at:' + o.id);
+    const a = atById(el.dataset.id); if (!a || !canMergeNow(a)) { toast('ยืนยันได้เฉพาะแอดมินสาขา ผู้จัดการ หรือผู้บริหาร', 'bad'); return; }
+    const others = a.dupAt || [], ks = others.map(o => 'at:' + o.id);
     const r = await saveBk(a.id, 'ไม่ซ้ำ ลูกค้าจอง 2 คัน', '', x => { x.dup_no = [...new Set([...(x.dup_no || []), ...ks])]; });
+    // 5/12: the other booking stops warning too
+    for (const o of others) await saveBk(o.id, 'ไม่ซ้ำ ลูกค้าจอง 2 คัน', `กับใบ ${a.cust} จอง ${fmtD(a.date)}`, x => { x.dup_no = [...new Set([...(x.dup_no || []), 'at:' + a.id])]; });
     if (r) toast('บันทึกแล้ว ระบบจะไม่เตือนซ้ำอีก');
   },
   async 'match-no'(el) {

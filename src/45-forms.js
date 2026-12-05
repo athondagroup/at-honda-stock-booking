@@ -55,7 +55,8 @@ function bookingChecks(d, D) {
     const why = d.multi_reason;
     const miss = !why ? 'ลูกค้าชื่อนี้มีใบจองอยู่แล้ว เลือกเหตุผลที่ลงใบจองนี้ก่อนบันทึก'
       : why === 'อื่น ๆ' && !(d.multi_note || '').trim() ? 'เขียนรายละเอียดเมื่อเลือก "อื่น ๆ"'
-      : why.startsWith('เปลี่ยนรุ่น') && !d.multi_old ? 'เลือกใบเดิมที่จะขอยกเลิก' : null;
+      : why.startsWith('เปลี่ยนรุ่น') && !d.multi_old ? 'เลือกใบเดิมที่จะขอยกเลิก'
+      : why === MULTI_REKEY && !d.multi_old ? 'เลือกใบเดิมที่คีย์ในฟอร์ม' : null;
     out.push(miss ? { t: miss, bad: true, block: true } : { t: `ลูกค้าชื่อนี้มีใบจองอยู่แล้ว ${dups.length} ใบ · ${why}`, bad: false });
   }
   return out;

@@ -23,7 +23,9 @@ const SPEC_KEYS = ['model', 'grade', 'color'];
 function editDirect(a, keys) { return canApproveBr(a.br) || (canAdminEdit(a) && !!keys && keys.length > 0 && keys.every(k => SPEC_KEYS.includes(k))); }
 const CANCEL_REASONS = ['ลูกค้ายกเลิก', 'ไฟแนนซ์ไม่ผ่าน', 'เปลี่ยนรุ่น ลงใบจองใหม่แล้ว', 'ลงฟอร์มซ้ำ', 'อื่น ๆ'];
 const REFUND = { refund: 'คืนเงินมัดจำ', forfeit: 'ไม่คืน (ริบมัดจำ)', transfer: 'โอนไปใช้กับใบจองใหม่' };
-const MULTI_REASONS = ['ซื้อเพิ่มอีกคัน (จอง 2 คัน)', 'เปลี่ยนรุ่น (ขอยกเลิกใบเดิม)', 'คนละคน ชื่อซ้ำ', 'อื่น ๆ'];
+// 5/12: a booking first keyed in the Google Form, keyed again here: the form one is merged into this one (คีย์ซ้ำ)
+const MULTI_REKEY = 'ใบเดิมคีย์ใน Google Form แล้ว (ใช้ใบเว็บนี้แทน)';
+const MULTI_REASONS = ['ซื้อเพิ่มอีกคัน (จอง 2 คัน)', 'เปลี่ยนรุ่น (ขอยกเลิกใบเดิม)', MULTI_REKEY, 'คนละคน ชื่อซ้ำ', 'อื่น ๆ'];
 const THAI_BANKS = ['กสิกรไทย (KBANK)', 'ไทยพาณิชย์ (SCB)', 'กรุงเทพ (BBL)', 'กรุงไทย (KTB)', 'กรุงศรีอยุธยา (BAY)', 'ทหารไทยธนชาต (ttb)', 'ออมสิน (GSB)', 'ธ.ก.ส. (BAAC)', 'ยูโอบี (UOB)', 'ซีไอเอ็มบี ไทย (CIMBT)', 'เกียรตินาคินภัทร (KKP)', 'แลนด์ แอนด์ เฮ้าส์ (LH Bank)', 'ทิสโก้ (TISCO)', 'อาคารสงเคราะห์ (GHB)', 'อื่น ๆ'];
 const fieldVal = (k, v) => v === null || v === undefined || v === '' ? '–' : (k === 'discount' || k === 'foc_total' || k === 'deposit') ? money(v) : (k === 'delivery_plan' || k === 'booking_date') ? fmtD(v) : String(v);
 const changeText = ch => ch && ch.type === 'merge' ? `ลงซ้ำ ขอรวมกับใบจอง ${ch.into_label || ''}` : Object.keys(ch.fields || {}).map(k => `${CHANGE_KEYS[k] || INSTANT_KEYS[k] || k}: ${fieldVal(k, (ch.old || {})[k])} → ${fieldVal(k, ch.fields[k])}`).join(' · ');
@@ -156,6 +158,7 @@ function editKeyDiff(e, a) {
 // cancel: sales and admin ask, a manager approves with a reason and decides the deposit
 function cancelPanel(m, a) {
   const c = m.cancel, direct = canApproveBr(a.br);
+  if (c.reason === 'ลงฟอร์มซ้ำ') return cxDupPanel(c, a);
   return box('bad', `<b>${direct ? 'ยกเลิกใบจอง' : 'ขอยกเลิกใบจอง'}</b>${direct ? '' : ' ผู้จัดการเป็นคนอนุมัติ'}
     <div class="grid sm:grid-cols-2 gap-3 mt-2"><div class="field"><label for="cn-r">เหตุผล</label><select id="cn-r" data-modal="cancel.reason">${opt(CANCEL_REASONS, c.reason)}</select></div>
       <div class="field"><label for="cn-n" class="${c.reason === 'อื่น ๆ' || c.reason === 'ไฟแนนซ์ไม่ผ่าน' || direct ? 'req' : ''}">${direct ? 'เหตุผลแบบเต็ม (ตามใบถอนจอง)' : 'รายละเอียด (ตามใบถอนจอง)'}</label><textarea id="cn-n" rows="2" data-modal="cancel.note">${esc(c.note || '')}</textarea></div>
@@ -237,8 +240,8 @@ function multiBlock(d, D) {
     <p class="text-sm">ถ้าเป็นใบเดิม (คีย์ซ้ำ หรือจะแก้ข้อมูล เช่น ส่วนลด) ให้กด <b>ยกเลิก ใช้ใบจองเดิม</b> แล้วแก้ในใบเดิม · ลูกค้าจองอีกคันจริง เลือกเหตุผล "ซื้อเพิ่มอีกคัน" แล้วบันทึก</p>
     ${dups.map(x => `<div class="text-sm">· ${fmtD(x.date)} · ${esc(x.model)} ${esc(gradeShort(x.model, x.grade))} ${esc(x.color)} · สาขา ${esc(x.br)} · ${mine(x) ? `เซลล์ ${esc(x.sales)}` : 'ของเซลล์อื่น'} · ${x.done ? 'ส่งมอบแล้ว' : 'ยังไม่ส่งมอบ'}${x.active && (canEditBooking(x) || !isSales() || isMine(x.sales)) ? ` <button type="button" class="btn btn-ghost btn-sm ml-1" data-act="bkdup-old" data-id="${esc(x.id)}">ยกเลิก ใช้ใบจองเดิม</button>` : ''}</div>`).join('')}
     <div class="grid sm:grid-cols-2 gap-3"><div class="field"><label for="b-multi" class="req">เหตุผลที่ลงใบจองนี้</label><select id="b-multi" data-draft="booking.multi_reason">${opt(MULTI_REASONS, d.multi_reason, 'เลือกเหตุผล')}</select></div>
-      ${d.multi_reason === 'เปลี่ยนรุ่น (ขอยกเลิกใบเดิม)' ? `<div class="field"><label for="b-mold" class="req">ใบเดิมที่จะขอยกเลิก</label><select id="b-mold" data-draft="booking.multi_old"><option value="">เลือกใบเดิม</option>${editable.map(x => `<option value="${esc(x.id)}" ${d.multi_old === x.id ? 'selected' : ''}>${fmtD(x.date)} ${esc(x.model)} ${esc(gradeShort(x.model, x.grade))} ${esc(x.color)}</option>`).join('')}</select>${editable.length ? '' : '<span class="text-xs" style="color:var(--bad)">ไม่มีใบเดิมที่คุณขอยกเลิกได้ ให้เจ้าของใบหรือผู้จัดการทำ</span>'}</div>` : ''}
-      <div class="field ${d.multi_reason === 'เปลี่ยนรุ่น (ขอยกเลิกใบเดิม)' ? 'sm:col-span-2' : ''}"><label for="b-mnote" class="${d.multi_reason === 'อื่น ๆ' ? 'req' : ''}">รายละเอียด</label><input id="b-mnote" data-draft="booking.multi_note" value="${esc(d.multi_note || '')}"></div></div>
+      ${d.multi_reason === 'เปลี่ยนรุ่น (ขอยกเลิกใบเดิม)' || d.multi_reason === MULTI_REKEY ? `<div class="field"><label for="b-mold" class="req">${d.multi_reason === MULTI_REKEY ? 'ใบเดิมที่คีย์ในฟอร์ม (จะเป็นคีย์ซ้ำ)' : 'ใบเดิมที่จะขอยกเลิก'}</label><select id="b-mold" data-draft="booking.multi_old"><option value="">เลือกใบเดิม</option>${editable.map(x => `<option value="${esc(x.id)}" ${d.multi_old === x.id ? 'selected' : ''}>${fmtD(x.date)} ${esc(x.model)} ${esc(gradeShort(x.model, x.grade))} ${esc(x.color)}</option>`).join('')}</select>${editable.length ? '' : '<span class="text-xs" style="color:var(--bad)">ไม่มีใบเดิมที่คุณขอยกเลิกได้ ให้เจ้าของใบหรือผู้จัดการทำ</span>'}</div>` : ''}
+      <div class="field ${d.multi_reason === 'เปลี่ยนรุ่น (ขอยกเลิกใบเดิม)' || d.multi_reason === MULTI_REKEY ? 'sm:col-span-2' : ''}"><label for="b-mnote" class="${d.multi_reason === 'อื่น ๆ' ? 'req' : ''}">รายละเอียด</label><input id="b-mnote" data-draft="booking.multi_note" value="${esc(d.multi_note || '')}"></div></div>
   </fieldset>`;
 }
 
@@ -255,6 +258,39 @@ function dupAskBox(a) {
   }
   if (a.dupAt && a.dupAt.length) out.push(box('warn', `<b>อาจซ้ำกับใบจองอื่นของลูกค้าคนนี้</b> ชื่อ รุ่น เกรด สี ตรงกัน · ตรวจว่าคีย์ซ้ำ (ยกเลิกใบที่เกิน) หรือลูกค้าจอง 2 คัน
     <div class="mt-2">${a.dupAt.map(o => `<div class="flex flex-wrap items-center gap-2 text-sm">· จอง ${fmtD(o.date)} · ${esc(o.sales || '')} · ${esc(o.no || 'ยังไม่มีเลข')}<button class="btn btn-ghost btn-sm" data-act="at-open" data-id="${esc(o.id)}">เปิดใบนั้น</button></div>`).join('')}</div>
-    ${can ? `<div class="flex flex-wrap gap-2 mt-2"><button class="btn btn-ghost btn-sm" data-act="dup-at-no" data-id="${esc(a.id)}">ไม่ซ้ำ ลูกค้าจอง 2 คัน</button></div>` : ''}`));
+    ${dupClaimLine(a)}
+    ${can ? `<div class="flex flex-wrap gap-2 mt-2"><button class="btn btn-dark btn-sm" data-act="merge-open" data-id="${esc(a.id)}" data-into="${esc(a.dupAt[0].id)}">คีย์ซ้ำ → เลือกใบที่เก็บไว้</button>${canMergeNow(a) ? `<button class="btn btn-ghost btn-sm" data-act="dup-at-no" data-id="${esc(a.id)}">ไม่ซ้ำ ลูกค้าจอง 2 คัน</button>` : '<span class="text-xs text-muted self-center">ลูกค้าจอง 2 คันจริง: ให้แอดมินสาขาหรือผู้จัดการกดยืนยัน</span>'}</div>` : ''}`));
   return out.join('');
+}
+
+// what the sales said when keying the second booking ("จองเพิ่ม" + reason), shown in the duplicate box for the person who decides
+function dupClaimLine(a) {
+  const ms = [a, ...(a.dupAt || [])].map(x => x.rec.multi && x.rec.multi.rk === 'sales' ? x.rec.multi : null).filter(Boolean);
+  return ms.map(m => `<div class="text-xs mt-1">เซลล์แจ้งตอนคีย์: <b>${esc(m.reason || 'จองเพิ่ม')}</b>${m.note ? ` · ${esc(m.note)}` : ''} <span class="text-muted">(รอแอดมิน/ผู้จัดการตัดสิน)</span></div>`).join('');
+}
+
+// 5/12: cancel with "ลงฟอร์มซ้ำ" is not a cancellation: pick the booking it repeats; this one is merged into it (คีย์ซ้ำ, not counted
+// as cancelled, no refund / CR call). Sales ask, the branch admin / manager confirms (the merge request); they do it straight away
+function cxDupCands(a, c, D) {
+  const q = normName(String(c.dup_find || '')).replace(/\s+/g, ''), qn = String(c.dup_find || '').trim().toUpperCase();
+  const nm = x => [x.cust, x.rec.customer].some(n => [a.cust, a.rec.customer].some(m => bkDupSame(m, n)));
+  const hit = x => q.length >= 2 && ([x.cust, x.rec.customer].some(n => normName(n || '').replace(/\s+/g, '').includes(q))
+    || [x.no, x.rec.booking_no, x.rec.receipt_no, x.rec.paper_no].some(v => v && String(v).toUpperCase().includes(qn)));
+  return D.at.filter(x => x.id !== a.id && !x.cancelled && !x.rec.hidden && (x.active || (x.date && daysBetween(x.date, D.today) <= 120)) && (nm(x) || hit(x)))
+    .map(x => [x, (x.spec === a.spec ? 4 : 0) + (x.sales === a.sales ? 2 : 0) + (nm(x) ? 8 : 0)])
+    .sort((p, r) => r[1] - p[1] || String(r[0].date || '').localeCompare(String(p[0].date || ''))).slice(0, 8).map(p => p[0]);
+}
+function cxDupPanel(c, a) {
+  const D = derive(), cands = cxDupCands(a, c, D), into = c.dup_into ? D.at.find(x => x.id === c.dup_into) : null;
+  const now = into && canMergeNow(a) && canMergeNow(into);
+  const card = x => `<button class="pick text-left ${c.dup_into === x.id ? 'on' : ''}" data-act="cxdup-pick" data-into="${esc(x.id)}" aria-pressed="${c.dup_into === x.id}"><span class="flex-1 min-w-0">
+      <span class="font-semibold">${esc(x.cust)}</span> · ${esc(x.model)} ${esc(gradeShort(x.model, x.grade) || x.grade || '')} ${esc(x.color || '')}
+      <span class="block text-xs text-muted">จอง ${fmtD(x.date)} · ${esc(x.br || '')} · ${esc(x.sales || '–')} · ${x.id.startsWith('F_') ? 'คีย์ใน Google Form' : 'คีย์ในเว็บ'}${x.rec.receipt_no ? ` · ใบเสร็จ ${esc(x.rec.receipt_no)}` : ''}${x.rec.paper_no ? ` · ${esc(x.rec.paper_no)}` : ''}${x.no ? ` · IDS ${esc(x.no)}` : ''}${x.done ? ' · ส่งมอบแล้ว' : ''}</span></span></button>`;
+  return box('bad', `<b>ยกเลิกใบจอง · ลงฟอร์มซ้ำ</b>
+    <div class="grid sm:grid-cols-2 gap-3 mt-2"><div class="field"><label for="cn-r">เหตุผล</label><select id="cn-r" data-modal="cancel.reason">${opt(CANCEL_REASONS, c.reason)}</select></div></div>
+    <div class="font-medium mt-3 req">ซ้ำกับใบจองไหน (ใบที่เก็บไว้)</div>
+    <div class="flex flex-col gap-2 mt-1">${cands.length ? cands.map(card).join('') : '<div class="text-sm text-muted">ไม่พบใบจองชื่อเดียวกัน · ค้นหาด้านล่าง</div>'}</div>
+    <div class="flex flex-wrap gap-2 items-end mt-2"><div class="field grow"><label for="cn-df">ค้นหาใบจองอื่น (ชื่อ / เลขใบจอง / เลขใบเสร็จ)</label><input id="cn-df" data-modal="cancel.dup_find" value="${esc(c.dup_find || '')}"></div><button class="btn btn-ghost btn-sm" data-act="cxdup-find">ค้นหา</button></div>
+    <div class="text-xs mt-2 p-2 rounded" style="background:var(--surface)">ไม่ต้องกรอกเบอร์ CR · เอกสารถอนจอง · คืนเงิน — ใบนี้จะเป็น <b>"คีย์ซ้ำ"</b> ไม่นับเป็นยกเลิก · เลขใบเสร็จ / ใบจองกระดาษ / รูปเอกสาร / ล็อก ที่ใบที่เก็บไว้ยังไม่มี ย้ายไปให้ · แถวในชีตเขียน "คีย์ซ้ำ"</div>
+    <div class="flex flex-wrap gap-2 mt-3"><button class="btn btn-red btn-sm" data-act="cxdup-go" data-id="${esc(a.id)}" ${into ? '' : 'disabled'}>${now ? 'ยืนยัน คีย์ซ้ำ (รวมใบ)' : 'ส่งให้แอดมิน / ผู้จัดการยืนยัน'}</button><button class="btn btn-ghost btn-sm" data-act="cancel-close">กลับ</button></div>`);
 }

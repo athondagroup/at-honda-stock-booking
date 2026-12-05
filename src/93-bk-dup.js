@@ -102,11 +102,22 @@ async function bkMerge(a, into, how) {
     if (x.change && x.change.type === 'merge' && x.change.status === 'pending') finishChange(x, 'approved', how);
   });
   if (!r) return false;
-  await saveBk(into.id, 'รวมใบจองที่ลงซ้ำเข้ามา', `${a.cust} จอง ${fmtD(a.date)} (${a.sales || ''})${diff ? ' · ' + diff : ' · ข้อมูลตรงกัน'}`, x => {
+  // 5/12: what the kept booking lacks comes over from the one taken out (receipt, paper number, documents), and the earlier
+  // booking date keeps the customer's place in the queue
+  const FILL = ['receipt_no', 'paper_no', 'booking_no', 'deposit', 'phone', 'lead_id', 'doc_url', 'doc_drive', 'doc_imgs', 'slip_imgs'];
+  const empty = v => v == null || v === '' || (Array.isArray(v) && !v.length);
+  const fill = FILL.filter(k => empty(ri[k]) && !empty(ra[k]));
+  const earlier = ra.booking_date && ri.booking_date && String(ra.booking_date) < String(ri.booking_date);
+  await saveBk(into.id, 'รวมใบจองที่ลงซ้ำเข้ามา', `${a.cust} จอง ${fmtD(a.date)} (${a.sales || ''})${diff ? ' · ' + diff : ' · ข้อมูลตรงกัน'}${fill.length ? ' · ย้ายมา: ' + fill.map(k => CHANGE_KEYS[k] || INSTANT_KEYS[k] || k).join(', ') : ''}${earlier ? ` · วันที่จองใช้ ${fmtD(ra.booking_date)} (ใบที่ลงก่อน)` : ''}`, x => {
     x.form_ids = [...new Set([...(x.form_ids || []), a.id])];
+    for (const k of fill) x[k] = ra[k];
+    if (earlier) x.booking_date = ra.booking_date;
   });
-  const closed = [];
-  for (const l of liveLocksOf(a)) { const cur = findLock(l.id); if (!cur) continue; closed.push({ id: l.id, from: cur.status }); cur.status = 'released'; await saveLock(l.id, cur, 'ปล่อยล็อก', 'รวมใบจอง (ลงซ้ำ)'); }
+  const closed = [], keepHas = liveLocksOf(into).length > 0;
+  for (const l of liveLocksOf(a)) { const cur = findLock(l.id); if (!cur) continue;
+    // the kept booking has no lock: the lock moves over (the car stays held for the customer); otherwise it is let go
+    if (!keepHas && cur.type === 'booking') { closed.push({ id: l.id, from: cur.status, bkref: cur.bkref }); cur.bkref = into.key; await saveLock(l.id, cur, 'ย้ายล็อกไปใบจองที่เก็บไว้', `รวมใบจอง (ลงซ้ำ) → ${into.cust} จอง ${fmtD(into.date)}`); continue; }
+    closed.push({ id: l.id, from: cur.status }); cur.status = 'released'; await saveLock(l.id, cur, 'ปล่อยล็อก', 'รวมใบจอง (ลงซ้ำ)'); }
   if (closed.length) await saveBk(a.id, 'ยกเลิกล็อกของใบที่รวม', closed.map(x => x.id).join(', '), x => { x.merge_locks = closed; });
   const drive = ra.sheet_drive_id || (a.id.startsWith('F_') ? a.id.slice(2) : null);
   if (drive) { const st = await gsMarkDupRow(drive); if (st === 'notfound' || st === 'error') toast(`ไม่ได้เขียน "คีย์ซ้ำ" ในชีต (${a.cust})`, 'bad'); }
@@ -154,6 +165,20 @@ function mergedBox(a, D) {
   return `<div class="p-3 rounded-lg text-sm" style="background:var(--surface-2)"><b>รวมใบที่ลงซ้ำเข้ามาแล้ว</b>${ms.map(({ id, r }) => `<div class="flex flex-wrap gap-2 items-center mt-1">${esc(r.customer || '')} · ${esc(r.model || '')} · จอง ${fmtD(r.booking_date)} · ${esc(r.sales || '')} <span class="text-xs text-muted">รวมโดย ${who(r.hidden)} ${fmtDT(r.hidden.at)}</span>
     ${canMergeNow(a) ? `<button class="btn btn-ghost btn-sm" data-act="merge-undo" data-id="${esc(id)}">↶ ย้อนกลับ (แยกเป็น 2 ใบเหมือนเดิม)</button>` : ''}</div>`).join('')}</div>`;
 }
+async function mergeAsk(dropId, keepId, how) {
+  const D = derive(), drop = D.at.find(t => t.id === dropId), keep = D.at.find(t => t.id === keepId);
+  if (!drop || !keep) { toast('ไม่พบใบจอง', 'bad'); return false; }
+  if (canMergeNow(drop) && canMergeNow(keep)) {
+    if (!confirm(`ใช้ใบของ ${keep.cust} (จอง ${fmtD(keep.date)}) เป็นหลัก และเอาใบของ ${drop.cust} (จอง ${fmtD(drop.date)}) ออกเป็นคีย์ซ้ำ?\nไม่นับเป็นยกเลิก`)) return false;
+    if (await bkMerge(drop, keep, how + ' · ผู้จัดการ/แอดมินรวมเอง')) { toast('รวมใบจองแล้ว ใบนี้เป็นคีย์ซ้ำ ไม่นับเป็นยกเลิก'); return true; }
+    return false;
+  }
+  const r = await saveBk(drop.id, 'ขอรวมใบจอง (ลงซ้ำ)', `${how} · ใช้ใบ ${keep.cust} จอง ${fmtD(keep.date)} เป็นหลัก`, t => {
+    t.change = { id: rid(), type: 'merge', into: keep.id, into_label: `${keep.cust} ${keep.model} จอง ${fmtD(keep.date)} (${keep.sales || ''})`, reason: 'ลงซ้ำ', status: 'pending', ...actor() };
+  }, t => t.status !== 'cancelled' && pendingFree(t));
+  if (r) toast('ส่งให้แอดมินสาขา / ผู้จัดการยืนยันแล้ว');
+  return !!r;
+}
 Object.assign(ACTIONS, {
   async 'merge-undo'(el) {
     const id = el.dataset.id, r0 = S.bookings.get(id); if (!r0 || !r0.merged_into) return;
@@ -162,12 +187,18 @@ Object.assign(ACTIONS, {
     if (!confirm(`ย้อนกลับการรวม: นำใบของ ${r0.customer} (จอง ${fmtD(r0.booking_date)}) กลับมาเป็นใบจองแยก?`)) return;
     const back = await saveBk(id, 'ย้อนกลับการรวมใบจอง', 'แยกเป็นใบจองเดิม', x => { x.hidden = null; x.merged_into = null; }, x => !!x.hidden);
     if (!back) return;
-    for (const l of back.merge_locks || []) { const cur = findLock(l.id); if (cur && cur.status === 'released') { cur.status = l.from; await saveLock(l.id, cur, 'ย้อนกลับ: ปล่อยล็อก', 'ย้อนกลับการรวมใบจอง'); } }
+    for (const l of back.merge_locks || []) { const cur = findLock(l.id); if (!cur) continue; if (l.bkref) { cur.bkref = l.bkref; await saveLock(l.id, cur, 'ย้อนกลับ: ย้ายล็อกกลับ', 'ย้อนกลับการรวมใบจอง'); } else if (cur.status === 'released') { cur.status = l.from; await saveLock(l.id, cur, 'ย้อนกลับ: ปล่อยล็อก', 'ย้อนกลับการรวมใบจอง'); } }
     await saveBk(id, 'คืนล็อกเดิม', '', x => { delete x.merge_locks; });
     await saveBk(keepId, 'ย้อนกลับการรวมใบจอง', `${r0.customer} จอง ${fmtD(r0.booking_date)} แยกออกไปแล้ว`, x => { x.form_ids = (x.form_ids || []).filter(f => f !== id); });
     const drive = back.sheet_drive_id || (id.startsWith('F_') ? id.slice(2) : null);
     if (drive && window.__WEB && window.__WEB.sheetUpdate) { const c = gsCfg(); await window.__WEB.sheetUpdate({ sheetId: c.id, tab: (c.range || 'Booking!A2:U').split('!')[0], webId: '', driveId: drive, set: { 2: '' } }); }
     toast('ย้อนกลับแล้ว ใบจองแยกเป็น 2 ใบเหมือนเดิม'); render();
+  },
+  'cxdup-pick'(el) { if (S.modal && S.modal.cancel) { S.modal.cancel.dup_into = el.dataset.into; render(); } },
+  'cxdup-find'() { if (S.modal && S.modal.cancel) { const i = document.getElementById('cn-df'); if (i) S.modal.cancel.dup_find = i.value; render(); } },
+  async 'cxdup-go'(el) {
+    const m = S.modal, c = m && m.cancel; if (!c || !c.dup_into) { toast('เลือกใบจองที่ซ้ำก่อน', 'bad'); return; }
+    if (await mergeAsk(el.dataset.id, c.dup_into, 'ยกเลิก · ลงฟอร์มซ้ำ')) { if (S.modal) S.modal.cancel = null; render(); }
   },
   'merge-open'(el) { S.modal = { kind: 'merge', a: el.dataset.id, b: el.dataset.into, keep: null }; render(); },
   'merge-keep'(el) { if (S.modal && S.modal.kind === 'merge') { S.modal.keep = el.dataset.id; render(); } },
