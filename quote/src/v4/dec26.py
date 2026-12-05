@@ -491,3 +491,10 @@ rep("""            const seenIns = new Set((AT_SNAPSHOT.ins || []).map(r => r[2]
 rep("""                        ...(cash ? {} : { down: Math.round(downAmount) || 0, rate: inst.rate !== undefined && inst.rate !== '-' ? Number(inst.rate) : '', term, adv_inst: paymentType === 'beginning' }),""",
     """                        ...(cash ? {} : { down: Math.round(downAmount) || 0, rate: inst.rate !== undefined && inst.rate !== '-' ? Number(inst.rate) : '', term, adv_inst: paymentType === 'beginning',
                             disc: priceAdjustment < 0 ? -priceAdjustment : 0, down_disc: getExpenseValue(expenses.cashDiscount) || 0 }),""")
+
+# ---------- 5/12: HR-V e:HEV E ขาว ปี 2025 (รถพิเศษ 1 คัน) — ใช้ราคา 949,000 (ราคาเก่า QD-3-004/25) · ขาวแพลทินัม +12,000 · ขึ้นเฉพาะตอนมีในสต็อก
+rep('        GRADES_DATA["CR-V eHEV"].push({ name: "HRC TRAILSPORT", price: 1799000 });',
+    '        GRADES_DATA["HR-V eHEV"].push({ name: "e:HEV E (รถปี 2025)", price: 949000 });\n        GRADES_DATA["CR-V eHEV"].push({ name: "HRC TRAILSPORT", price: 1799000 });')
+rep('            MODEL_COLORS["HR-V eHEV"].push({ name: "Urban Gray Pearl"',
+    '            add("HR-V eHEV", "Platinum White Pearl", ["e:HEV E (รถปี 2025)"], { "e:HEV E (รถปี 2025)": 12000 });\n            MODEL_COLORS["HR-V eHEV"].push({ name: "Urban Gray Pearl"')
+rep('        Object.assign(AT_PRICE_MAP["HR-V eHEV"], {', '        Object.assign(AT_PRICE_MAP["HR-V eHEV"], { "e:HEV E (รถปี 2025)": [\'HR-V e:HEV\', \'e:HEV E\', 2025, \'cur\'] });\n        Object.assign(AT_PRICE_MAP["HR-V eHEV"], {')
