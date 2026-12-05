@@ -59,14 +59,31 @@ function bookRows(D) {
   }
   return (D._bookRows = rows);
 }
-const BOOK_FILTERS = [['active', 'ยังไม่ส่งมอบ'], ['noids', 'ฟอร์ม AT ยังไม่อยู่ใน IDS'], ['noat', 'มีใน IDS แต่ไม่มีฟอร์ม AT'], ['waiting', 'รอรถ'], ['locked', 'ล็อก / รออนุมัติล็อก'], ['idscar', 'IDS จัดสรรรถแล้ว'],
-  ['assign', 'รอจัดสรรรถ'], ['confirm', 'รอยืนยันเจ้าของ / การจับคู่'], ['req', 'รออนุมัติแก้ไข / รอยกเลิก'], ['refund', 'ยกเลิกแล้ว รอทำใบคืนเงิน'], ['demo', 'ซื้อรถ Demo'], ['dtoday', 'ส่งมอบวันนี้'], ['d7', 'นัดส่งมอบภายใน 7 วัน'], ['stuck', 'ต้องเร่งตาม'], ['done', 'ส่งมอบแล้ว'], ['cancel', 'ยกเลิก'], ['cxids', 'ยกเลิกแล้ว รอยกเลิกใน IDS'], ['demohist', 'ประวัติรถทดลองขับ'], ['all', 'ทั้งหมด']];
+// 5/12: the "แสดง" list in groups, 19 → 13 choices. The old keys (noids, noat, confirm, req, dtoday, refund, cxids) still work for the
+// links from the dashboard / inbox and keep their names (BOOK_FILTERS_ALL); "ซื้อรถ Demo" shows only when there are such bookings
+const BOOK_GROUPS = [
+  ['สถานะรถ', [['active', 'ยังไม่ส่งมอบ'], ['waiting', 'รอรถ'], ['locked', 'ล็อก / รออนุมัติล็อก'], ['idscar', 'IDS จัดสรรรถแล้ว'], ['demo', 'ซื้อรถ Demo']]],
+  ['ต้องทำ / ต้องตรวจ', [['assign', 'รอจัดสรรรถ'], ['check', 'ต้องตรวจ / รออนุมัติ'], ['stuck', 'ต้องเร่งตาม']]],
+  ['ส่งมอบ', [['d7', 'นัดส่งมอบ 7 วัน (รวมวันนี้)'], ['done', 'ส่งมอบแล้ว']]],
+  ['ยกเลิก', [['cancel', 'ยกเลิก'], ['cxwork', 'ยกเลิก · ยังมีงานค้าง']]],
+  ['อื่น ๆ', [['demohist', 'ประวัติรถทดลองขับ'], ['all', 'ทั้งหมด']]]];
+const BOOK_FILTERS = BOOK_GROUPS.flatMap(g => g[1]);
+const BOOK_FILTERS_ALL = [...BOOK_FILTERS, ['noids', 'ฟอร์ม AT ยังไม่อยู่ใน IDS'], ['noat', 'มีใน IDS แต่ไม่มีฟอร์ม AT'], ['confirm', 'รอยืนยันเจ้าของ / การจับคู่'], ['req', 'รออนุมัติแก้ไข / รอยกเลิก'],
+  ['dtoday', 'ส่งมอบวันนี้'], ['refund', 'ยกเลิกแล้ว รอทำใบคืนเงิน'], ['cxids', 'ยกเลิกแล้ว รอยกเลิกใน IDS']];
+function bookStateOpts(st, D) {
+  const demoN = st === 'demo' ? 1 : bookRows(D).filter(r => rowState(r, D, 'demo')).length;
+  const opt = ([k, t]) => `<option value="${k}" ${st === k ? 'selected' : ''}>${t}</option>`;
+  const extra = BOOK_FILTERS.some(x => x[0] === st) ? '' : opt(BOOK_FILTERS_ALL.find(x => x[0] === st) || [st, st]);
+  return extra + BOOK_GROUPS.map(([g, xs]) => `<optgroup label="${g}">${xs.filter(x => x[0] !== 'demo' || demoN).map(opt).join('')}</optgroup>`).join('');
+}
 function rowState(r, D, st) {
   const a = r.a, state = r.row ? r.row.state : null;
   // 5/12: a test-drive form ("รถ Demon", 12/11) is not a sale — kept as history only, out of the working lists
   if (r.demoRow) return st === 'demohist';
   if (st === 'all') return true;
   if (st === 'demohist') return false;
+  if (st === 'check') return ['noids', 'noat', 'confirm', 'req'].some(k => rowState(r, D, k));
+  if (st === 'cxwork') return rowState(r, D, 'refund') || rowState(r, D, 'cxids');
   if (st === 'demo') return !!(r.row && r.row.state === 'democar');
   if (st === 'active') return a ? a.active : r.b.match !== 'cancel';
   if (st === 'noids') return !!(a && a.active && !a.match);
@@ -131,15 +148,15 @@ function bookList(D) {
     <div class="field f-row2"><label for="f-bdt">ช่วงวันที่</label><select id="f-bdt" data-filter="bDType"><option value="" ${f.bDType !== 'sale' ? 'selected' : ''}>วันที่จอง</option><option value="sale" ${f.bDType === 'sale' ? 'selected' : ''}>วันที่ขาย (ส่งมอบ)</option></select></div>
     <div class="field"><label for="f-bdf">ตั้งแต่</label><input id="f-bdf" type="date" data-filter="bDFrom" value="${esc(f.bDFrom || '')}"></div>
     <div class="field"><label for="f-bdto">ถึง</label><input id="f-bdto" type="date" data-filter="bDTo" value="${esc(f.bDTo || '')}"></div>
-    <div class="field"><label for="f-as">แสดง</label><select id="f-as" data-filter="aState">${BOOK_FILTERS.map(([k, t]) => `<option value="${k}" ${st === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+    <div class="field"><label for="f-as">แสดง</label><select id="f-as" data-filter="aState">${bookStateOpts(st, D)}</select></div>
     ${dRange || f.qModel || f.bGrade || f.bColor || f.bSales || (f.aState && f.aState !== 'active') ? '<button class="btn btn-ghost btn-sm" data-act="bd-clear">ล้างตัวกรอง</button>' : ''}
   </div>${bkFilterBar(f, st, q)}`;
   const all = bookRows(D).filter(r => inBrRow(r) && rowVisible(r) && (!dRange || bookDateOk(r, D)));
   const cnt = k => all.filter(r => rowState(r, D, k)).length;
-  const quick = [['dtoday', 'neutral'], ['d7', 'neutral'], ['stuck', 'bad'], ['noids', 'bad'], ['noat', 'bad'], ['confirm', 'warn'], ['req', 'warn'], ['assign', 'neutral']].map(([k, t]) => { const n = cnt(k); return n ? `<button class="chip" data-act="book-filter" data-st="${k}" style="cursor:pointer;${t === 'bad' ? 'background:var(--bad-soft);color:var(--bad)' : t === 'warn' ? 'background:var(--warn-soft);color:var(--warn)' : 'background:var(--surface-2);color:var(--fg)'}">${BOOK_FILTERS.find(x => x[0] === k)[1]} ${n}</button>` : ''; }).join(' ');
+  const quick = [['d7', 'neutral'], ['stuck', 'bad'], ['check', 'warn'], ['assign', 'neutral'], ['cxwork', 'warn']].map(([k, t]) => { const n = cnt(k); return n ? `<button class="chip" data-act="book-filter" data-st="${k}" style="cursor:pointer;${t === 'bad' ? 'background:var(--bad-soft);color:var(--bad)' : t === 'warn' ? 'background:var(--warn-soft);color:var(--warn)' : 'background:var(--surface-2);color:var(--fg)'}">${BOOK_FILTERS_ALL.find(x => x[0] === k)[1]} ${n}</button>` : ''; }).join(' ');
   if (!list.length) return `${filt}${quick && !q ? `<div class="flex flex-wrap gap-2 mb-3">${quick}</div>` : ''}<div class="bg-surface border border-line rounded-lg">${q ? emptyBox(`ไม่พบ "${esc(f.aq.trim())}"`, `ค้นหาแล้วทุกสถานะและทุกสาขา${isSales() ? ' (เซลล์ค้นหาได้เฉพาะใบจองของตัวเอง)' : S.role.role === 'admin' ? ' ของสาขาตัวเอง' : ''} ลองพิมพ์แค่ชื่อหรือนามสกุล`) : emptyBox('ไม่มีใบจองตามตัวกรองนี้', st === 'dtoday' || st === 'd7' ? 'ยังไม่มีใบจองที่ใส่วันนัดรับรถในช่วงนี้ (ใส่ได้ในขั้น "นัดรับรถ" ของใบจอง)' : p.book && st === 'active' ? 'กด "+ ใบจอง AT Honda" แล้วแนบรูปใบจองและสลิป' : 'ลองเปลี่ยนตัวกรองหรือสาขา')}</div>`;
   const PG = 50, pages = Math.max(1, Math.ceil(list.length / PG)), pg = Math.min(Math.max(1, Number(f.bPage) || 1), pages), from = (pg - 1) * PG;
-  return `${filt}<div class="flex flex-wrap gap-2 items-center mb-2"><span class="text-sm">แสดง ${list.length ? from + 1 : 0}–${Math.min(from + PG, list.length)} จาก ${list.length} ใบ${q ? ` · ค้นหาทุกสาขา${st === 'active' ? ' ทุกสถานะ' : ` เฉพาะ "${BOOK_FILTERS.find(x => x[0] === st)[1]}"`}` : ` · ${S.br ? 'สาขา ' + S.br : 'ทุกสาขา'}`}</span>${q ? '' : quick}</div>
+  return `${filt}<div class="flex flex-wrap gap-2 items-center mb-2"><span class="text-sm">แสดง ${list.length ? from + 1 : 0}–${Math.min(from + PG, list.length)} จาก ${list.length} ใบ${q ? ` · ค้นหาทุกสาขา${st === 'active' ? ' ทุกสถานะ' : ` เฉพาะ "${BOOK_FILTERS_ALL.find(x => x[0] === st)[1]}"`}` : ` · ${S.br ? 'สาขา ' + S.br : 'ทุกสาขา'}`}</span>${q ? '' : quick}</div>
   <div class="bg-surface border border-line rounded-lg scroll-x"><table class="tbl tbl-xl bk-tbl">
     <thead><tr><th>วันที่ / เลขที่</th><th>ลูกค้า</th><th>เซลล์ / สาขา</th><th>รุ่น / เกรด / สี</th><th>ล็อก (เลขเฟรม / Quota)</th><th>IDS</th><th>สถานะ / ขั้นถัดไป</th></tr></thead>
     <tbody>${list.slice(from, from + PG).map(r => bookRow(r, D, p)).join('')}</tbody></table></div>${pager(pg, pages)}`;
