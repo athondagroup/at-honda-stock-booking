@@ -472,3 +472,8 @@ rep("""            { label: 'City Hatchback', members: ['City Hatchback รา�
         ];""", """            { label: 'City Hatchback', members: ['City Hatchback ราคาปกติ – แคมเปญ ต.ค.', 'City Hatchback ราคาแนะนำ – แคมเปญเดิม ก.ย.'] },
             { label: 'Civic e:HEV', members: ['Civic eHEV EL (New)', 'Civic eHEV (EL+/RS)'] }
         ];""")
+
+# ---------- 5/12: รุ่นจากหลังบ้านต้องยังอยู่ในรายการรุ่น (catalog.rows) — ราคาเก่าที่ค้างใน catalog.prices (เช่น e:N1) ไม่สร้างรุ่น
+rep("""            prices.filter(p => !known.has(p.model) && Number(p.price) > 0 && (p.tier || 'cur') === 'cur')""",
+    """            const liveModels = new Set((Array.isArray(catalog.rows) ? catalog.rows : []).map(r => String(r.model || '')));
+            prices.filter(p => !known.has(p.model) && (!liveModels.size || liveModels.has(String(p.model))) && Number(p.price) > 0 && (p.tier || 'cur') === 'cur')""")
