@@ -477,3 +477,12 @@ rep("""            { label: 'City Hatchback', members: ['City Hatchback รา�
 rep("""            prices.filter(p => !known.has(p.model) && Number(p.price) > 0 && (p.tier || 'cur') === 'cur')""",
     """            const liveModels = new Set((Array.isArray(catalog.rows) ? catalog.rows : []).map(r => String(r.model || '')));
             prices.filter(p => !known.has(p.model) && (!liveModels.size || liveModels.has(String(p.model))) && Number(p.price) > 0 && (p.tier || 'cur') === 'cur')""")
+
+# ---------- 5/12: ค่าจด AVANCIER มีแถวของตัวเองในหลังบ้าน (avancier = เท่า CR-V) → รุ่นที่มีกลุ่มประกันของตัวเอง ใช้ค่าจดกลุ่มนั้นถ้ามี ไม่มีก็ใช้กลุ่มเดิม
+rep("""            const grp = AT_FEE_GROUP[modelKey] && AT_FEE_GROUP[modelKey].reg;""",
+    """            const fg = AT_FEE_GROUP[modelKey] || {}, grp = (fg.ins && fg.ins !== fg.reg && AT_FEES.reg && AT_FEES.reg[fg.ins] && !/^civic/.test(fg.ins)) ? fg.ins : fg.reg;""")
+rep("en2: 'e:N2', step: 'STEP WGN' };", "en2: 'e:N2', step: 'STEP WGN', avancier: 'AVANCIER' };")
+rep("""            const seenIns = new Set((AT_SNAPSHOT.ins || []).map(r => r[2]));""",
+    """            const seenReg = new Set((AT_SNAPSHOT.reg || []).map(r => r[1]));
+            Object.entries(fees.reg || {}).filter(([g, v]) => !seenReg.has(g) && Array.isArray(v)).forEach(([g, v]) => reg.push(['ค่าจดทะเบียน · ' + g, g, fmt(v[0]), fmt(v[1]), 'ลูกค้าชำระ', 'Y', '']));
+            const seenIns = new Set((AT_SNAPSHOT.ins || []).map(r => r[2]));""")
