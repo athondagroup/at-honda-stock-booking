@@ -101,7 +101,7 @@ function bkFilterBar(f, st, q) {
   const on = [];
   if (S.br && !(S.view === 'book' && typeof bookOwnBr === 'function' && bookOwnBr())) on.push([`สาขา ${S.br}`, 'br']);
   if (f.aq) on.push([`ค้นหา "${f.aq}"`, 'aq']);
-  if (st && st !== 'active') on.push([(BOOK_FILTERS.find(x => x[0] === st) || [, st])[1], 'aState']);
+  if (st && st !== 'active') on.push([(BOOK_FILTERS_ALL.find(x => x[0] === st) || [, st])[1], 'aState']);
   if (f.qModel) on.push([f.qModel, 'qModel']);
   if (f.bGrade) on.push([f.bGrade, 'bGrade']);
   if (f.bColor) on.push([f.bColor, 'bColor']);
