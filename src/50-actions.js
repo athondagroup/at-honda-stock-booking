@@ -869,6 +869,12 @@ const ACTIONS = {
     else m.po.items.push({ name: x.name, part: x.part || '', vendor: x.vendor || '', cat: x.cat || '', cost: Number(x.cost) || 0, sale: Number(x.sale) || 0, qty: 1 });
     render();
   },
+  'po-part'(el) {
+    const m = S.modal, it = m && m.po && m.po.items[Number(el.dataset.i)]; if (!it) return;
+    const c = focCatalog().find(i => i.name === el.dataset.name && (i.part || '') === el.dataset.part); if (!c) return;
+    Object.assign(it, { part: c.part || '', vendor: c.vendor || '', cat: c.cat || it.cat, auto: c.name }); delete it.nofoc;
+    render();
+  },
   'po-del'(el) { const it = S.modal.po.items, x = it[Number(el.dataset.i)]; if (x && x.grp) S.modal.po.items = it.filter(i => i.grp !== x.grp); else it.splice(Number(el.dataset.i), 1); render(); },
   'po-quick'(el) {
     const f = poFreq()[Number(el.dataset.i)]; if (!f || !S.modal.po) return;

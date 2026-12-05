@@ -101,7 +101,7 @@ function carModal(m, D) {
       ${carOutRows(c, D, row)}
       ${inv ? row('ใบกำกับ (DL)', `${esc(inv.inv || '')} · ${fmtD(inv.idate)}${inv.ddate ? ` · ส่งมอบ ${fmtD(inv.ddate)}` : ' · ยังไม่ส่งมอบ'}${inv.other ? ` · ขายให้${inv.to && BRS.includes(inv.to) ? 'สาขา ' + esc(inv.to) : 'ดีลเลอร์ ' + esc(inv.to || '')}` : inv.company ? ' · รถบริษัท' : ''}${inv.sales && !isSales() ? ` · ${esc(inv.sales)}` : ''}`) : ''}
     </tbody></table>
-    ${bk && (!isSales() || isMine(bk.sales)) ? `<div class="mt-3 p-3 rounded-lg text-sm" style="background:var(--surface-2)">ใบจอง AT Honda ที่ได้รถคันนี้: <b>${esc(bk.cust || '')}</b>${bk.custForm ? ` <span class="text-muted">(ในฟอร์ม: ${esc(bk.custForm)})</span>` : ''} · ${esc(bk.sales || '')} · ${bk.flow && bk.flow.next ? `ขั้นถัดไป ${FLOW_LABEL[bk.flow.next]}` : 'ส่งมอบแล้ว'} <button class="btn btn-ghost btn-sm" data-act="at-open" data-id="${esc(bk.id)}">เปิดใบจอง</button></div>` : ''}</div>
+    ${bk && (!isSales() || isMine(bk.sales)) ? `<div class="mt-3 p-3 rounded-lg text-sm" style="background:var(--surface-2)">ใบจอง AT Honda ที่ได้รถคันนี้: <b>${esc(bk.cust || '')}</b>${bk.custForm ? ` <span class="text-muted">(ในฟอร์ม: ${esc(bk.custForm)})</span>` : ''} · ${esc(bk.sales || '')} · ${bk.flow && bk.flow.next ? `ขั้นถัดไป ${FLOW_LABEL[bk.flow.next]}` : 'ส่งมอบแล้ว'} <button class="btn btn-ghost btn-sm" data-act="at-open" data-id="${esc(bk.id)}">เปิดใบจอง</button></div>` : ''}${carAdvBox(c, D)}</div>
     <div class="flex flex-col gap-3 min-w-0">
       <section><h3 class="font-head font-semibold mb-2">ล็อก / คำขอ</h3>
         <div class="border border-line rounded-lg divide-y divide-line">${ls.map(l => lockRow(l, D)).join('') || `<div class="p-3 text-sm text-muted">ยังไม่มีคำขอล็อก</div>`}</div></section>
