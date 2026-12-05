@@ -433,3 +433,15 @@ rep("(viewMode === 'report' || viewMode === 'admin')) setViewMode('quotation');"
 rep("['quotation', 'table', 'compare_saved', 'report'].includes(d.viewMode)", "['quotation', 'table', 'compare_saved', 'report', 'salessum'].includes(d.viewMode)")
 rep("                        {viewMode === 'report' && !atCfg.isAdmin && ",
     "                        {viewMode === 'salessum' && atCfg.isAdmin && <QSalesSummary entries={quoteLog.entries} roster={(atCfg.cfg && atCfg.cfg.roster) || []} fmtMonth={fmtMonth} />}\n                        {viewMode === 'report' && !atCfg.isAdmin && ")
+
+# 5/12 HLTC2026/49–51: AVANCIER / CR-V HRC TRAILSPORT / HR-V e:HEV ใหม่ ใช้ร่วม Honda Loyalty ไม่ได้ (เหมือน Honda Pro)
+rep("        const campaignOptionsFor = (mKey, gradeName) => {\n            const list = OPTION_DATA[mKey] || [], want",
+    """        const qLoyaltyNo = (mKey, gradeName) => /avancier/i.test(String(mKey || '')) || ['hrv27', 'hrv27E', 'crvHrc'].includes(campaignGroupFor(mKey, gradeName));
+        const campaignOptionsFor = (mKey, gradeName) => {
+            const list = OPTION_DATA[mKey] || [], want""")
+rep("            if (baseRate === null || baseRate === undefined || !Number.isFinite(Number(baseRate))) return null;\n",
+    "            if (baseRate === null || baseRate === undefined || !Number.isFinite(Number(baseRate))) return null;\n            if (isHondaLoyalty && qLoyaltyNo(mKey, gradeName)) isHondaLoyalty = false;\n")
+rep("""            const currentInterestDiscountEligibility = getInterestDiscountEligibility(selectedModelKey, activeInterestMode, selectedBank);""",
+    """            const loyaltyNo = qLoyaltyNo(selectedModelKey, grade?.name || '');
+            const currentInterestDiscountEligibility = (e => loyaltyNo ? { ...e, hondaLoyalty: false } : e)(getInterestDiscountEligibility(selectedModelKey, activeInterestMode, selectedBank));
+            useEffect(() => { if (loyaltyNo && isHondaLoyalty) setIsHondaLoyalty(false); }, [loyaltyNo, isHondaLoyalty]);""")
