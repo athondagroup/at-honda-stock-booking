@@ -466,3 +466,9 @@ rep("""{isDSP && <div className="text-right text-[10px] text-gray-500 italic">{i
                                                         if (!low.length) return null;
                                                         return <div data-html2canvas-ignore="true" className="no-print text-right text-[11px] text-red-600 font-bold"><i className="fa-solid fa-triangle-exclamation mr-1"></i>HLTC ดอกเบี้ยรับขั้นต่ำ {min.toLocaleString()} บาท{pro ? ` (ใช้ Honda Pro −0.30% จากเดิม ${base.toLocaleString()})` : ''} · ต่ำกว่าขั้นต่ำ: {low.map(([t, r]) => `${t} งวด ${Math.round(r.totalInterest).toLocaleString()}`).join(' · ')}{pro && base === 40000 && low.some(([, r]) => Number(r.totalInterest) < 15000) ? ' · ต่ำกว่า 15,000 HLTC ไม่รับพิจารณาสินเชื่อ' : ` · ตรวจสอบดอกเบี้ยรับขั้นต่ำ ห้ามต่ำกว่า ${min.toLocaleString()} บาท`}</div>;
                                                     })()}""")
+
+# ---------- 5/12: Civic e:HEV = one model in the picker (EL / EL+ / RS as grades)
+rep("""            { label: 'City Hatchback', members: ['City Hatchback ราคาปกติ – แคมเปญ ต.ค.', 'City Hatchback ราคาแนะนำ – แคมเปญเดิม ก.ย.'] }
+        ];""", """            { label: 'City Hatchback', members: ['City Hatchback ราคาปกติ – แคมเปญ ต.ค.', 'City Hatchback ราคาแนะนำ – แคมเปญเดิม ก.ย.'] },
+            { label: 'Civic e:HEV', members: ['Civic eHEV EL (New)', 'Civic eHEV (EL+/RS)'] }
+        ];""")
