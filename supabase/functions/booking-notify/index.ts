@@ -83,6 +83,19 @@ async function appendRow(sheetId: string, tab: string, fields: [string, string][
   const r = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}/values:batchUpdate`, {
     method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify({ valueInputOption: "USER_ENTERED", data }) });
   if (!r.ok) throw new Error(`sheet write ${r.status} ${(await r.text()).slice(0, 200)}`);
+  const li = head.findIndex((h) => /^lead id/i.test(h));
+  return { row: rn, leadId: li >= 0 ? String(row[li] || "").trim() : "" };
+}
+
+// 6/12: a row written here fires no Google Form submit, so the Lead Bot (Telegram) is told the row number, and asks the
+// Lead owner to confirm the match exactly as for a form booking. Secrets LEADBOT_URL (the bot's web app) + LEADBOT_SECRET.
+async function tellLeadBot(row: number, webId: string) {
+  const url = env("LEADBOT_URL"), secret = env("LEADBOT_SECRET");
+  if (!url || !secret) return "off";
+  const r = await fetch(url, { method: "POST", redirect: "follow", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bls_web_row: { row, webId, secret } }) });
+  const t = (await r.text()).slice(0, 300);
+  if (!r.ok || /denied|bad_row|row_moved|error/.test(t)) throw new Error(`leadbot ${r.status} ${t}`);
+  return "ok";
 }
 
 // a booking changed or cancelled in the web: the same row in the form's response sheet is changed too (ตกลง 19/10)
@@ -183,7 +196,10 @@ Deno.serve(async (req) => {
     } catch (e) { console.error(e); res.drive = "error"; driveUrls = []; }
   } else if (want("drive") && !res.drive) res.drive = "off";
   if (!want("sheet")) {} else if (sheetReady() && body.sheetId) {
-    try { await appendRow(body.sheetId, body.sheetTab || "Booking", fields, webId, driveUrls.length ? driveUrls.join(", ") : String(body.photoNote || "")); res.sheet = "ok"; }
+    try {
+      const w = await appendRow(body.sheetId, body.sheetTab || "Booking", fields, webId, driveUrls.length ? driveUrls.join(", ") : String(body.photoNote || "")); res.sheet = "ok";
+      if (w && w.leadId) { try { res.lead = await tellLeadBot(w.row, webId); } catch (e) { console.error("leadbot", e); res.lead = "error"; } }
+    }
     catch (e) { console.error(e); res.sheet = "error"; }
   } else res.sheet = "off";
   // write the outcome onto the booking (fresh copy, so nothing keyed meanwhile is lost)
