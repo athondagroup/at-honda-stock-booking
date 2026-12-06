@@ -92,6 +92,21 @@ async function gseRun() {
       if (gseN(st.x.bknote)) continue;   // both sheets already hold it
       edits.push({ src: 'match', docId: idsDocId('stock', st.br), br: st.br, key: q.vin, ref: q.ref, text: q.text, ch: [{ f: 'bknote', from: null, to: q.text }], on: true, dup: [] });
     }
+    // 6/12: compared with what the web holds NOW (its locks, IDS allocations), by the same rule as the stock page (shWebSame), not with
+    // the web's old copy of the sheet. A cell that already says what the web says is only a copy update (hidden, kept in the save, never
+    // lets go of a lock); a cell emptied in the sheet while the web still has the lock is shown but not ticked (an IDS paste wipes it)
+    { const DD = derive(), lockAt = new Map(); for (const l of DD.locks) if (l.live) { if (l.vin && !lockAt.has(l.vin)) lockAt.set(l.vin, l); if (l.ref && !lockAt.has('Q:' + l.ref)) lockAt.set('Q:' + l.ref, l); }
+      for (const e of edits) {
+        if (!['stock', 'quota'].includes(e.src) || e.recv) continue;
+        const c = e.ch.find(x => x.f === 'bknote' || x.f === 'vnote'); if (!c) continue;
+        const vin = e.src === 'stock' ? e.key : ((e.ch.find(x => x.f === 'vin') || {}).to || qVin.get(e.key) || null);
+        const car = vin ? DD.cars.get(vin) : null, l = (vin && lockAt.get(vin)) || (e.src === 'quota' ? lockAt.get('Q:' + e.key) : null) || null;
+        const no = car && (car.bkno || car.bk || car.advBk), cu = car && (car.cust || car.advCust);
+        c.webNow = l ? ltTextOf(l) : no ? `IDS ${no}${cu ? ' · ' + cu : ''}` : '';
+        c.webNowWhat = l ? `${l.type === 'temp' ? 'ล็อกชั่วคราว' : l.type === 'dealer' ? 'ล็อกดีลเลอร์' : 'ล็อก'}${l.status === 'pending' ? ' (รออนุมัติ)' : ''} ในเว็บ` : no ? 'IDS จัดสรร' : 'เว็บไม่มีล็อก';
+        if (shWebSame(c.to, l, car)) { c.quiet = true; if (e.ch.every(x => x.quiet || (x.f !== 'bknote' && x.f !== 'vnote' && !gseN(x.to)))) { e.quiet = true; e.on = true; } }
+        else if (!gseN(c.to) && l) { e.on = false; c.blank = true; }
+      } }
     S.idsGs = { ...S.idsGs, busy: null, edits, newCars, done: edits.length ? null : `ไม่มีช่องที่แก้ในชีต (การจัดสรร / ล็อกคิว ตรงกับเว็บแล้ว)${newCars ? ` · มีรถในชีตที่ยังไม่อยู่ในเว็บ ${newCars} คัน (ใช้ "ดึงจาก Google Sheet" แบบเต็ม)` : ''}` };
     render();
   } catch (e) { S.idsGs = { ...S.idsGs, busy: null, err: `อ่านชีตไม่ได้${e && e.status ? ` (Google ตอบ ${e.status})` : ''}` }; render(); }
@@ -99,11 +114,11 @@ async function gseRun() {
 function gseBox() {
   const G = S.idsGs || {}, E = G.edits; if (!E || !E.length) return '';
   const v = x => x === null || x === '' ? '<span class="text-muted">(ว่าง)</span>' : esc(String(x));
-  return `<div class="mt-3 p-3 rounded-lg" style="background:var(--surface-2)"><b>ช่องที่แก้ในชีต ${E.length} รายการ</b> <span class="text-sm text-muted">บันทึกแล้วเปลี่ยนเฉพาะช่องเหล่านี้ · ข้อความที่พิมพ์กลายเป็นล็อกตามกติกาเดิม · ช่องที่ถูกลบ ปล่อยล็อกที่มาจากข้อความนั้น</span>
+  return `<div class="mt-3 p-3 rounded-lg" style="background:var(--surface-2)"><b>ช่องในชีตที่ไม่ตรงกับเว็บ ${E.filter(e => !e.quiet).length} รายการ</b>${E.some(e => e.quiet) ? ` <span class="text-xs text-muted">· อีก ${E.filter(e => e.quiet).length} ช่องตรงกับเว็บแล้ว (อัปเดตสำเนาชีตตอนนำเข้า ไม่แตะล็อก)</span>` : ''} <span class="text-sm text-muted">เทียบกับล็อก / การจัดสรร IDS ในเว็บตอนนี้ (กติกาเดียวกับหน้ารถ) · ข้อความที่พิมพ์กลายเป็นล็อกตามกติกาเดิม · ช่องที่ถูกลบ ปล่อยล็อกที่มาจากข้อความนั้น</span>
     <div class="scroll-x mt-2 max-h-80 overflow-auto"><table class="tbl text-sm"><thead><tr><th><input type="checkbox" data-gseall="1" ${E.every(e => e.on) ? 'checked' : ''} aria-label="เลือกทั้งหมด"></th><th>สาขา</th><th>รถ / Quota</th><th>ช่อง</th><th>ในเว็บ</th><th>ในชีตตอนนี้</th></tr></thead><tbody>
-    ${E.flatMap((e, ei) => e.ch.map((c, ci) => `<tr${e.on ? '' : ' style="opacity:.5"'}><td>${ci || e.src === 'warn' ? '' : `<input type="checkbox" data-gse="${ei}" ${e.on ? 'checked' : ''} aria-label="นำเข้า">`}</td><td>${esc(e.br)}</td><td class="code nowrap">${esc(e.src === 'quota' ? 'Quota ' + e.key : e.key)}${e.recv ? `<div class="text-xs" style="color:var(--good);font-family:inherit">รถที่รับเข้าในเว็บ · ชีตมีแถวนี้แล้ว นำเข้า = เพิ่มแถวรถคันนี้จากชีต</div>` : ''}${e.src === 'match' ? `<div class="text-xs" style="color:var(--good);font-family:inherit">match จาก Quota ${esc(e.ref)} → Stock · ล็อกที่รถทันที</div>` : e.src === 'warn' ? `<div class="text-xs" style="color:var(--bad);font-family:inherit">${esc(e.note)}</div>` : ''}</td><td class="nowrap">${GSE_T[c.f] || c.f}</td><td>${c.ids && !gseN(c.from) ? '' : v(c.webTxt || c.from)}${c.web ? `<div class="text-xs" style="color:var(--accent,#2563eb)">เว็บ: ${esc(c.web)}</div>` : ''}${c.ids ? `<div class="text-xs" style="color:var(--warn)">${esc(c.ids)} · ชื่อในชีตไม่ตรง ตรวจก่อนนำเข้า</div>` : ''}</td><td><b>${v(c.to)}</b>${(c.f === 'bknote' || c.f === 'vnote') && e.dup && e.dup.length ? `<div class="text-xs" style="color:var(--bad)">ชื่อซ้ำกับ ${e.dup.map(u => esc(u.br + ' ' + u.unit)).join(', ')}</div>` : ''}</td></tr>`)).join('')}</tbody></table></div>
+    ${E.flatMap((e, ei) => e.quiet ? [] : e.ch.map((c, ci) => `<tr${e.on ? '' : ' style="opacity:.5"'}><td>${ci || e.src === 'warn' ? '' : `<input type="checkbox" data-gse="${ei}" ${e.on ? 'checked' : ''} aria-label="นำเข้า">`}</td><td>${esc(e.br)}</td><td class="code nowrap">${esc(e.src === 'quota' ? 'Quota ' + e.key : e.key)}${e.recv ? `<div class="text-xs" style="color:var(--good);font-family:inherit">รถที่รับเข้าในเว็บ · ชีตมีแถวนี้แล้ว นำเข้า = เพิ่มแถวรถคันนี้จากชีต</div>` : ''}${e.src === 'match' ? `<div class="text-xs" style="color:var(--good);font-family:inherit">match จาก Quota ${esc(e.ref)} → Stock · ล็อกที่รถทันที</div>` : e.src === 'warn' ? `<div class="text-xs" style="color:var(--bad);font-family:inherit">${esc(e.note)}</div>` : ''}</td><td class="nowrap">${GSE_T[c.f] || c.f}</td><td>${c.webNowWhat != null ? `${v(c.webNow)}<div class="text-xs text-muted">${esc(c.webNowWhat)}</div>${c.blank ? '<div class="text-xs" style="color:var(--warn)">ชีตว่าง แต่ล็อกในเว็บยังอยู่ · ไม่ได้เลือกไว้ (ถ้านำเข้าจะปล่อยล็อก) · กด "เขียนล็อกลงชีต" ที่หน้ารถแทน</div>' : ''}` : `${c.ids && !gseN(c.from) ? '' : v(c.webTxt || c.from)}${c.web ? `<div class="text-xs" style="color:var(--accent,#2563eb)">เว็บ: ${esc(c.web)}</div>` : ''}`}${c.ids ? `<div class="text-xs" style="color:var(--warn)">${esc(c.ids)} · ชื่อในชีตไม่ตรง ตรวจก่อนนำเข้า</div>` : ''}</td><td><b>${v(c.to)}</b>${(c.f === 'bknote' || c.f === 'vnote') && e.dup && e.dup.length ? `<div class="text-xs" style="color:var(--bad)">ชื่อซ้ำกับ ${e.dup.map(u => esc(u.br + ' ' + u.unit)).join(', ')}</div>` : ''}</td></tr>`)).join('')}</tbody></table></div>
     ${G.newCars ? `<p class="text-xs text-muted mt-1">มีรถในชีตที่ยังไม่อยู่ในเว็บ ${G.newCars} คัน ไม่ได้เพิ่ม (ใช้ "ดึงจาก Google Sheet" แบบเต็ม)</p>` : ''}
-    <div class="flex gap-2 mt-2"><button class="btn btn-red btn-sm" data-act="gse-save" ${G.saving ? 'disabled' : ''}>${G.saving ? '<span class="spin"></span> กำลังบันทึก…' : `นำเข้า ${E.filter(e => e.on && e.src !== 'warn').length} รายการที่เลือก`}</button><button class="btn btn-ghost btn-sm" data-act="gse-cancel">ยกเลิก</button></div></div>`;
+    <div class="flex gap-2 mt-2"><button class="btn btn-red btn-sm" data-act="gse-save" ${G.saving ? 'disabled' : ''}>${G.saving ? '<span class="spin"></span> กำลังบันทึก…' : `นำเข้า ${E.filter(e => e.on && e.src !== 'warn' && !e.quiet).length} รายการที่เลือก${E.some(e => e.quiet) ? ' + อัปเดตสำเนา' : ''}`}</button><button class="btn btn-ghost btn-sm" data-act="gse-cancel">ยกเลิก</button></div></div>`;
 }
 async function gseSave() {
   const G = S.idsGs || {}, all = (G.edits || []).filter(e => e.on && e.src !== 'warn'), E = all.filter(e => e.src !== 'match'), M = all.filter(e => e.src === 'match'); if (!all.length || !perms().write) return;
@@ -113,7 +128,7 @@ async function gseSave() {
   for (const [docId, es] of byDoc) {
     const doc = S.ids.get(docId); if (!doc) continue;
     const src = es[0].src === 'match' ? 'stock' : es[0].src, key = src === 'stock' ? 'vin' : 'ref', rows = unpack(doc), m = new Map(es.map(e => [e.key, e]));
-    const out = rows.map(x => { const e = m.get(x[key]); if (!e || e.add) return x; const y = { ...x }; e.ch.forEach(c => { y[c.f] = c.to; if ((c.f === 'bknote' || c.f === 'vnote') && gseN(c.from)) cleared.push({ vin: src === 'stock' ? x.vin : null, ref: src === 'quota' ? x.ref : null, text: c.from }); }); return y; });
+    const out = rows.map(x => { const e = m.get(x[key]); if (!e || e.add) return x; const y = { ...x }; e.ch.forEach(c => { y[c.f] = c.to; if ((c.f === 'bknote' || c.f === 'vnote') && gseN(c.from) && !c.quiet) cleared.push({ vin: src === 'stock' ? x.vin : null, ref: src === 'quota' ? x.ref : null, text: c.from }); }); return y; });
     es.filter(e => e.add && !rows.some(x => x[key] === e.key)).forEach(e => out.push({ ...e.add }));
     if (!await write('ids', docId, { ...doc, ...pack(src, out), n: out.length, edited: { ...actor(), n: es.length, from: 'Google Sheet' } })) { S.idsGs = { ...S.idsGs, saving: false }; render(); return; }
   }
@@ -150,7 +165,7 @@ Object.assign(ACTIONS, {
 document.addEventListener('change', ev => {
   const t = ev.target, G = S.idsGs; if (!t || !t.dataset || !G || !G.edits) return;
   if (t.dataset.gse !== undefined) { const e = G.edits[Number(t.dataset.gse)]; if (e) e.on = t.checked; render(); }
-  if (t.dataset.gseall) { G.edits.forEach(e => { e.on = t.checked; }); render(); }
+  if (t.dataset.gseall) { G.edits.forEach(e => { e.on = e.quiet ? true : t.checked; }); render(); }
 });
 
 // the same name on two cells: spaces and upper / lower case do not count ("off / x" = "OFF/x")

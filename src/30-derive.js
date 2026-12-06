@@ -134,7 +134,7 @@ function deriveNow(key) {
     const inv0 = invByVin.get(car.vin), adv = ['invoiced', 'sold'].includes(car.st) && !(inv0 && (inv0.company || inv0.ddate)) ? advOf(car.vin, inv0) : null;
     if (adv) {
       car.advance = { ...adv, cust: (inv0 && inv0.cust) || car.cust || null };
-      if (adv.kind === 'fake') { car.advFake = true; car.st = 'free'; car.advCust = car.advance.cust; car.cust = null; car.bkno = null; car.bk = null; }
+      if (adv.kind === 'fake') { car.advFake = true; car.st = 'free'; car.advCust = car.advance.cust; car.advBk = car.bkno || car.bk || null; car.cust = null; car.bkno = null; car.bk = null; }
     }
     let b = car.advFake ? null : bkByVin.get(car.vin) || ((car.bkno || car.bk) ? bkByNo.get(car.bkno || car.bk) : null);
     if (b && car.fromBr && b.br && b.br !== car.br) b = null;

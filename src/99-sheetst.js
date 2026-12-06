@@ -7,6 +7,17 @@ function shN(v) { return String(v == null ? '' : v).replace(/\s+/g, '').toLowerC
 // 4/12: names typed by hand are compared the same way the web matches a form with IDS (nameKey + keyScore ≥ 2), on the customer part
 // of the text ("nick / customer" → customer)
 const shCust = v => String(v || '').split('/').pop().trim();
+// 6/12: the cell holds only the seller's nickname of the lock ("เอ็ม" for "เอ็ม / ณัฐริกา รวมธรรม"): the customer's name is still to be written
+function shNickOnly(t, w) { const a = String(t || '').trim(), b = String(w || ''); return !!a && !a.includes('/') && b.includes('/') && shN(a) === shN(b.split('/')[0]); }
+// 6/12: one rule for "the sheet says what the web says", used by the stock page and by "ดึงเฉพาะที่แก้ในชีต"
+function shWebSame(t, l, c) {
+  const s = String(t || '').trim();
+  if (l) { const w = ltTextOf(l), cu = (l.booking && l.booking.cust) || l.prospect || l.dealer_name || '';
+    return !!s && (shN(s) === shN(w) || shNameOk(s, cu) || shNameOk(s, w) || shNickOnly(s, w)); }
+  const no = c && (c.bkno || c.bk || c.advBk), cu = c && (c.cust || c.advCust);
+  if (no) return !s || shN(s).includes(shN(no)) || (!!cu && shNameOk(s, cu));
+  return !s;
+}
 function shNameOk(a, b) { const x = shCust(a), y = shCust(b); return !!(x && y && keyScore(nameKey(x), nameKey(y)) >= 2); }
 // 20/11: a car not in the stock tab yet (received here, or the stock tab has no row) whose Ref is still a quota row in the sheet
 // (Vin Number cell holding a name, no frame number): that row is the sheet's side. The quota lock follows the car.
@@ -23,9 +34,10 @@ function allocSt(c, sheet, where, readAt) {
 // the stock tabs get replaced by a new IDS paste and the typed text is gone
 function shLiveSt(c, l, lv) {
   const lat = SH_LIVE && SH_LIVE.at, where2 = `ชีต ${lv.tab} แถว ${lv.row}`, k2 = lv.k;
-  if (lv.dup) return { k: 'bad', web: l ? ltTextOf(l) : '', sheet: k2, where: where2 + ' (เลขตัวถังซ้ำในชีต ตรวจชีต)', l, readAt: lat };
+  if (lv.dup) return { k: 'dup', web: l ? ltTextOf(l) : '', sheet: k2, where: where2 + ' · เลขตัวถังนี้มีมากกว่า 1 แถวในชีต ลบแถวที่เกิน', l, readAt: lat };
   if (!l) return k2 ? { k: 'bad', web: '', sheet: k2, where: where2, readAt: lat } : { k: 'ok', why: `อยู่ใน${where2} · ช่องใบจองว่าง (อ่านชีตจริง ${fmtDT(lat)})`, readAt: lat };
   const w2 = ltTextOf(l), cu2 = (l.booking && l.booking.cust) || l.prospect || l.dealer_name || '';
+  if (shNickOnly(k2, w2)) return { k: 'wait', web: w2, why: `ชีตมีแค่ "${k2}" (${where2}) · ชื่อลูกค้ายังไม่ครบ`, l, readAt: lat, live: true, cur: k2 };
   if (k2 && (shN(k2) === shN(w2) || shNameOk(k2, cu2) || shNameOk(k2, w2))) return { k: 'ok', why: `${k2} (${where2})`, l, readAt: lat };
   // 3/12: the cell holds IDS's booking number and the customer column the same name as the lock: IDS gave the car to this customer
   const lcu = String(cu2).split('/').pop().trim();
@@ -40,9 +52,12 @@ function carSheetSt(c, D) {
   const qdoc = useQ ? S.ids.get(`quota_${qrow.br}_${qrow.m}`) : null, doc = useQ ? qdoc : S.ids.get('stock_' + c.br), readAt = doc && doc.at ? String(doc.at) : '';
   const sheet = String((useQ ? qrow.vnote : c.bknote) || '').trim(), where = useQ ? 'Quota ' + qrow.ref : '';
   if (!useQ && SH_LIVE && SH_LIVE.vins && !(SH_LIVE.bad || []).length) { const lv0 = shLiveGet(c.vin); if (lv0) {
+    if (c.advFake && !l && !lv0.dup && c.advBk && lv0.k && (shN(lv0.k).includes(shN(c.advBk)) || shNameOk(lv0.k, c.advCust) || (lv0.cu && c.advCust && shNameOk(lv0.cu, c.advCust))))
+      return { k: 'ok', why: `Advance (ออกใบกำกับแล้ว รอส่งมอบ) · IDS ${c.advBk}${c.advCust ? ' · ' + c.advCust : ''} (ชีต ${lv0.tab} แถว ${lv0.row})`, readAt: SH_LIVE.at };
     if (!(c.bkno || c.bk)) return shLiveSt(c, l, lv0);
     // 3/12: an IDS allocation in the web is checked against the real sheet too: the web's IDS copy can be older than the sheet
     const no = String(c.bkno || c.bk), k3 = lv0.k, w3 = `ชีต ${lv0.tab} แถว ${lv0.row}`;
+    if (lv0.dup) return shLiveSt(c, l, lv0);
     if (!lv0.dup && k3 && (shN(k3).includes(shN(no)) || shNameOk(k3, c.cust) || (lv0.cu && c.cust && keyScore(nameKey(lv0.cu), nameKey(c.cust)) >= 2))) return { k: 'ok', why: `IDS จัดสรร ${no} · ${c.cust || ''} (${w3})`, l, readAt: SH_LIVE.at };
     return { k: 'bad', web: `IDS ในเว็บ: ${no} ${c.cust || ''}`, sheet: k3 + (lv0.cu ? ' · ' + lv0.cu : ''), where: `${w3} · ข้อมูล IDS ในเว็บอาจเก่ากว่าชีต อัปเดต IDS สาขานี้`, l, readAt: SH_LIVE.at, ids: true };
   } }
@@ -76,6 +91,7 @@ function carSheetSt(c, D) {
   const now = sy && sy.conflict && sy.current != null && (!readAt || String(sy.at) > readAt || !sheet) ? String(sy.current) : sheet;
   // 19/11: the same customer (first name in the cell) or the same text counts as the same, nickname spelt any way
   const same = !!now && (shN(now) === shN(web) || (first.length >= 3 && shN(now).includes(first)));
+  if (!same && now && shNickOnly(now, web)) return { k: 'wait', web, why: `ชีตมีแค่ "${now}" · ชื่อลูกค้ายังไม่ครบ`, l, readAt, cur: now };
   if (same) return { k: 'ok', why: now, l, readAt };
   if (sy && sy.conflict) return { k: 'bad', web, sheet: now, where, l, readAt };
   if (sy && sy.at && String(sy.at) > readAt && sy.value && !sy.error && !sy.conflict && shN(sy.value) !== shN(web)) return { k: 'wait', web, why: `ชีตมี "${sy.value}" ยังไม่ครบ · กำลังเขียนใหม่`, l, readAt };
@@ -86,7 +102,7 @@ function carSheetSt(c, D) {
   if (!sheet || (sy && sy.error)) return { k: 'wait', web, why: sy && sy.error ? ltSheetWhy(sy) : 'ยังไม่ได้เขียนลงชีต', l, readAt };
   return { k: 'bad', web, sheet, where, l, readAt };
 }
-var SHEET_ST = { ok: ['✓ ตรงกับชีต', 'good'], wait: ['⏳ รอเขียนลงชีต', 'neutral'], bad: ['⚠ ไม่ตรง', 'bad'], na: ['ยังไม่มีในชีต', 'muted'] };
+var SHEET_ST = { ok: ['✓ ตรงกับชีต', 'good'], wait: ['⏳ รอเขียนลงชีต', 'neutral'], bad: ['⚠ ไม่ตรง', 'bad'], dup: ['⚠ แถวซ้ำในชีต', 'warn'], na: ['ยังไม่มีในชีต', 'muted'] };
 function sheetStCell(c, D) {
   const s = carSheetSt(c, D); if (!s) return '<span class="text-xs text-muted">–</span>';
   const can = typeof ltCan === 'function' && ltCan(), q = x => `"${esc(x || '')}"`;
@@ -132,7 +148,7 @@ function sheetStBar(cars, D) {
 }
 function sheetStBarNow(cars, D) {
   if (typeof ltCan !== 'function' || !(ltCan() || S.role.role === 'admin')) return '';
-  const n = { ok: 0, wait: 0, bad: 0 }; let read = '', na = 0;
+  const n = { ok: 0, wait: 0, bad: 0, dup: 0 }; let read = '', na = 0;
   for (const c of cars) { const s = carSheetSt(c, D); if (!s) continue; if (s.live) na++; if (!(s.k in n)) continue; n[s.k]++; if (s.readAt > read) read = s.readAt; }
   if (!(SH_LIVE && (SH_LIVE.busy || SH_LIVE.t))) setTimeout(() => shLiveRead(), 0);
   shDiag('bar:loop ' + cars.length);
@@ -141,7 +157,7 @@ function sheetStBarNow(cars, D) {
   const todo = shBulkTargets(D), can = typeof ltCan === 'function' && ltCan();
   const f = S.filters.shst || '', pill = (k) => `<button class="chip ${f === k ? 'ring-2' : ''}" style="cursor:pointer" data-act="sheet-filter" data-v="${k}" aria-pressed="${f === k}">${SHEET_ST[k][0]} ${n[k]}</button>`;
   return `<div class="bg-surface border border-line rounded-lg p-3 mb-3 flex flex-wrap gap-2 items-center text-sm"><b>เทียบกับชีต Stock</b>${read ? `<span class="text-xs text-muted">อ่านชีตล่าสุด ${fmtDT(read)}</span>` : ''}
-    ${pill('ok')}${pill('wait')}${pill('bad')}${f ? '<button class="text-xs underline" data-act="sheet-filter" data-v="">ดูทั้งหมด</button>' : '<span class="text-xs text-muted">กดเพื่อกรอง</span>'}
+    ${pill('ok')}${pill('wait')}${pill('bad')}${n.dup || f === 'dup' ? pill('dup') : ''}${f ? '<button class="text-xs underline" data-act="sheet-filter" data-v="">ดูทั้งหมด</button>' : '<span class="text-xs text-muted">กดเพื่อกรอง</span>'}
     ${can && todo.length && SH_LIVE && SH_LIVE.at ? `<button class="btn btn-red btn-sm" data-act="sheet-bulk" ${S.shBulk ? 'disabled' : ''} title="เขียนเฉพาะช่องที่ว่างในชีต (Stock และแถวโควต้าของคันนั้น) ไม่ทับช่องที่มีข้อมูล">${S.shBulk ? `กำลังเขียน ${S.shBulk.i}/${S.shBulk.n}…` : `เขียนล็อกลงชีต (${todo.length} ใบ)`}</button>` : ''}
     <button class="text-xs underline ml-auto" data-act="sheet-live" ${SH_LIVE && SH_LIVE.busy ? 'disabled' : ''}>${SH_LIVE && SH_LIVE.busy ? 'กำลังอ่านชีตจริง…' : 'อ่านชีตจริงอีกครั้ง'}</button>${SH_LIVE && SH_LIVE.at ? `<span class="text-xs text-muted">ชีตจริง ${fmtDT(SH_LIVE.at)}${(SH_LIVE.bad || []).length ? ' · อ่านไม่ได้: ' + esc(SH_LIVE.bad.join(', ')) : ''}</span>` : ''}</div>`;
 }
@@ -159,7 +175,8 @@ Object.assign(ACTIONS, {
     S.shBulk = { i: 0, n: list.length }; render();
     for (const l of list) {
       S.shBulk.i++; render();
-      const res = await ltSheet(l.id, ltTextOf(l), '', false, true, { silent: true }).catch(() => null);
+      const cs = l.vin ? carSheetSt(derive().cars.get(l.vin), derive()) : null;
+      const res = await ltSheet(l.id, ltTextOf(l), (cs && cs.cur) || '', false, true, { silent: true }).catch(() => null);
       if (res && res.ok) r.ok++; else if (res && res.code === 'conflict') r.conflict++; else if (res && res.code === 'not_found') r.nf++; else r.err++;
     }
     S.shBulk = null;
