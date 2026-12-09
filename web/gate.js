@@ -92,32 +92,142 @@
   const hex = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => b.toString(16).padStart(2, '0')).join('');
   const subs = {}; // col -> [{ map, emit }]
   let channel = null;
-  const err = (e, code) => Object.assign(new Error(e && e.message || code), { code: code || (e && /row-level security|permission/i.test(e.message || '') ? 'not_granted' : /too large|payload/i.test(e && e.message || '') ? 'invalid_argument' : 'unavailable') });
-  async function loadCol(col) {
-    const out = new Map(); let from = 0;
+  const SYNC_KEY = 'w', SYNC_SELECT = () => 'id,data,updated_at', SYNC_FILTER = (col, q) => q, SYNC_SHAPE = (col, r) => r.data;
+  const SYNC_RESET = (col, m) => (subs[col] || []).forEach(s => { s.map.clear(); m.forEach((v, k) => s.map.set(k, v)); s.emit(); });
+  // ---- 08/12: ประหยัด egress ของ Supabase (Free plan 5 GB/เดือน เกินเพราะทุกครั้งที่กลับมาที่แท็บ หรือ Realtime หลุด
+  // หน้าเว็บโหลดทุก collection ใหม่ทั้งก้อน เช่น quotes 3 MB+ ~1,700 ครั้ง/วัน)
+  // ตอนนี้: เก็บสำเนาไว้ในเครื่อง (IndexedDB แยกตามผู้ใช้) แล้วถามเฉพาะแถวที่ updated_at ใหม่กว่าที่เคยเห็น + แถวที่ถูกลบ (docs_gone)
+  // โหลดเต็มครั้งแรก ทุก 7 วัน หรือเมื่อถามแบบเฉพาะที่เปลี่ยนไม่ได้ · ผลที่แอปเห็นเหมือนเดิม (ส่งให้แอปหลังได้ข้อมูลล่าสุดแล้วเท่านั้น)
+  const SYNC_OVERLAP = 5 * 60e3, FULL_EVERY = 7 * 864e5;
+  let UID = '', chanBroken = false;
+  const idb = (() => {
+    let p = null;
+    const open = () => p || (p = new Promise((ok, bad) => {
+      if (typeof indexedDB === 'undefined') { bad(new Error('no idb')); return; }
+      const r = indexedDB.open('ath-docs', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('c');
+      r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); r.onblocked = () => bad(new Error('blocked'));
+    }));
+    const tx = async (mode, fn) => { const d = await open(); return new Promise((ok, bad) => { const t = d.transaction('c', mode), r = fn(t.objectStore('c')); t.oncomplete = () => ok(r && r.result); t.onerror = t.onabort = () => bad(t.error); }); };
+    return {
+      get: k => tx('readonly', s => s.get(k)).catch(() => null),
+      put: (k, v) => tx('readwrite', s => s.put(v, k)).catch(() => null),
+      clear: () => tx('readwrite', s => s.clear()).catch(() => null)
+    };
+  })();
+  const msOf = t => { const n = Date.parse(t || ''); return isNaN(n) ? 0 : n; };
+  const store = {}; // col -> { map: id → data, at: id → updated_at (ms), wm, full, run }
+  const stOf = col => store[col] || (store[col] = { map: null, at: new Map(), wm: 0, full: 0, last: 0, run: null, saveT: null });
+  async function fetchRows(col, since) {
+    const out = []; let from = 0;
     for (;;) {
-      const { data, error } = await sb.from('docs').select('id,data').eq('col', col).range(from, from + 999);
+      let q = sb.from('docs').select(SYNC_SELECT(col)).eq('col', col);
+      q = SYNC_FILTER(col, q);
+      if (since) q = q.gte('updated_at', since);
+      const { data, error } = await q.order('id').range(from, from + 999);
       if (error) throw err(error);
-      data.forEach(r => out.set(r.id, r.data));
+      out.push(...data);
       if (data.length < 1000) return out;
       from += 1000;
     }
   }
+  async function fetchGone(col, since) {
+    const { data, error } = await sb.from('docs_gone').select('id').eq('col', col).gte('at', since);
+    if (error) throw err(error);
+    return data;
+  }
+  function saveSoon(col) {
+    const st = stOf(col); if (!UID || st.saveT) return;
+    st.saveT = setTimeout(() => {
+      st.saveT = null; if (!st.map) return;
+      idb.put(SYNC_KEY + '|' + UID + '|' + col, { v: 1, wm: st.wm, full: st.full, rows: [...st.map].map(([id, d]) => [id, d, st.at.get(id) || 0]) });
+    }, 4000);
+  }
+  // a row from Realtime / one-row refresh: keep the shared copy up to date (never older than what we have)
+  function keepRow(col, id, data, t) {
+    const st = stOf(col); if (!st.map) return;
+    const ms = msOf(t);
+    if (data === undefined) { st.map.delete(id); st.at.delete(id); }
+    else { if (ms && ms < (st.at.get(id) || 0)) return; st.map.set(id, data); if (ms) st.at.set(id, ms); }
+    saveSoon(col);
+  }
+  async function fullLoad(st, col) {
+    const rows = await fetchRows(col, '');
+    const m = new Map(), at = new Map(); let wm = 0;
+    rows.forEach(r => { const ms = msOf(r.updated_at); m.set(r.id, SYNC_SHAPE(col, r)); at.set(r.id, ms); if (ms > wm) wm = ms; });
+    st.map = m; st.at = at; st.wm = wm; st.full = Date.now();
+  }
+  // brings store[col] up to date; { map, changed } — changed = something differs from what the page already had
+  function syncCol(col) {
+    const st = stOf(col);
+    if (st.run) return st.run;
+    if (st.map && !chanBroken && Date.now() - st.last < 10e3) return Promise.resolve({ map: st.map, changed: false });
+    st.run = (async () => {
+      let changed = false;
+      if (!st.map && UID) {
+        const c = await idb.get(SYNC_KEY + '|' + UID + '|' + col);
+        if (c && c.v === 1 && Array.isArray(c.rows) && Date.now() - c.full < FULL_EVERY) {
+          st.map = new Map(c.rows.map(r => [r[0], r[1]])); st.at = new Map(c.rows.map(r => [r[0], r[2]])); st.wm = c.wm || 0; st.full = c.full; changed = true;
+        }
+      }
+      if (!st.map || !st.wm || Date.now() - st.full >= FULL_EVERY) { await fullLoad(st, col); changed = true; }
+      else {
+        const since = new Date(st.wm - SYNC_OVERLAP).toISOString();
+        let rows, gone;
+        try { [rows, gone] = await Promise.all([fetchRows(col, since), fetchGone(col, since)]); }
+        catch (e) { await fullLoad(st, col); st.last = Date.now(); saveSoon(col); return { map: st.map, changed: true }; }
+        const live = new Set(rows.map(r => r.id));
+        gone.forEach(g => { if (!live.has(g.id) && st.map.has(g.id)) { st.map.delete(g.id); st.at.delete(g.id); changed = true; } });
+        rows.forEach(r => {
+          const ms = msOf(r.updated_at);
+          if (ms > st.wm) st.wm = ms;
+          if (st.map.has(r.id) && ms <= (st.at.get(r.id) || 0)) return;
+          st.map.set(r.id, SYNC_SHAPE(col, r)); st.at.set(r.id, ms); changed = true;
+        });
+      }
+      st.last = Date.now();
+      if (changed) saveSoon(col);
+      return { map: st.map, changed };
+    })();
+    st.run.then(() => { st.run = null; }, () => { st.run = null; });
+    return st.run;
+  }
+  async function loadCol(col) { const r = await syncCol(col); return new Map(r.map); }
+  // all open collections, only what changed; several calls close together share one round
+  let syncing = null, lastSync = 0, retryT = null;
+  function syncAll(minGap) {
+    if (syncing) return syncing;
+    if (minGap && Date.now() - lastSync < minGap) return Promise.resolve();
+    lastSync = Date.now();
+    syncing = Promise.all(Object.keys(subs).filter(c => (subs[c] || []).length).map(async col => {
+      try { const r = await syncCol(col); if (r.changed) SYNC_RESET(col, r.map); } catch (e) { /* next time */ }
+    })).then(() => { syncing = null; }, () => { syncing = null; });
+    return syncing;
+  }
+  function onChanStatus(stt) {
+    if (stt === 'CHANNEL_ERROR' || stt === 'TIMED_OUT' || stt === 'CLOSED') {
+      chanBroken = true;
+      if (!retryT) retryT = setTimeout(() => { retryT = null; syncAll(30e3); }, 3000);
+    } else if (stt === 'SUBSCRIBED' && chanBroken) { chanBroken = false; syncAll(0); } // back online: pick up what was missed
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncAll(3000); });
+  window.addEventListener('online', () => syncAll(3000));
   async function refreshOne(col, id) {
-    const { data, error } = await sb.from('docs').select('data').eq('col', col).eq('id', id).maybeSingle();
+    const { data, error } = await sb.from('docs').select('data,updated_at').eq('col', col).eq('id', id).maybeSingle();
     if (error) return;
+    keepRow(col, id, data ? data.data : undefined, data && data.updated_at);
     (subs[col] || []).forEach(s => { if (data) s.map.set(id, data.data); else s.map.delete(id); s.emit(); });
   }
   function ensureChannel() {
     if (channel) return;
     channel = sb.channel('docs-all').on('postgres_changes', { event: '*', schema: 'public', table: 'docs' }, p => {
-      const row = p.new && p.new.col ? p.new : p.old; if (!row || !row.col || !subs[row.col]) return;
-      if (p.eventType !== 'DELETE' && p.new && p.new.data) (subs[row.col] || []).forEach(s => { s.map.set(row.id, p.new.data); s.emit(); });
+      const row = p.new && p.new.col ? p.new : p.old; if (!row || !row.col) return;
+      if (p.eventType === 'DELETE') { keepRow(row.col, row.id, undefined); (subs[row.col] || []).forEach(s => { s.map.delete(row.id); s.emit(); }); return; }
+      if (!subs[row.col]) return;
+      if (p.new && p.new.data) { keepRow(row.col, row.id, p.new.data, p.new.updated_at); (subs[row.col] || []).forEach(s => { s.map.set(row.id, p.new.data); s.emit(); }); }
       else refreshOne(row.col, row.id);
-    }).subscribe(st => { if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') setTimeout(reloadAll, 3000); });
+    }).subscribe(onChanStatus);
   }
-  async function reloadAll() { for (const col of Object.keys(subs)) { try { const m = await loadCol(col); subs[col].forEach(s => { s.map.clear(); m.forEach((v, k) => s.map.set(k, v)); s.emit(); }); } catch (e) { /* next time */ } } }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reloadAll(); });
   const db = {
     collection(col) {
       return {
@@ -223,13 +333,14 @@
 
   async function start(session, m) {
     gate.hidden = true; gate.innerHTML = '';
+    UID = session.user.id;
     const email = session.user.email.toLowerCase();
     const canSwitch = m.role === 'exec';
     // the role always comes from the members table; the executive may still try other roles on screen
     let role = { role: m.role, branch: m.branch || 'PSC', sales: m.sales_name || '' };
     if (canSwitch) { try { const prev = JSON.parse(localStorage.getItem('ath-role') || 'null'); if (prev && prev.role) role = prev; } catch (e) { /* first visit */ } }
     localStorage.setItem('ath-role', JSON.stringify(role));
-    window.__WEB = { email, name: m.name || email, role: m.role, canSwitch, logout: async () => { await sb.auth.signOut(); localStorage.removeItem('ath-role'); location.reload(); },
+    window.__WEB = { email, name: m.name || email, role: m.role, canSwitch, logout: async () => { await idb.clear(); await sb.auth.signOut(); localStorage.removeItem('ath-role'); location.reload(); },
       setPassword: () => showSetPass(email, () => { gate.hidden = true; gate.innerHTML = ''; }),
       // the executive manages who may sign in (RLS lets only the executive change this table)
       members: {
@@ -294,7 +405,7 @@
   }
   // reload only when someone who was using the app is signed out (a failed link also reports SIGNED_OUT: reloading
   // then would loop forever — 14/10)
-  sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT' && window.__WEB) location.reload(); });
+  sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT' && window.__WEB) idb.clear().then(() => location.reload()); });
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => null);
   boot();
 })();
