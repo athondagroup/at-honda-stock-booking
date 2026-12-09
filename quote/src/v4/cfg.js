@@ -82,6 +82,7 @@
         // รหัสรุ่นในรายการ FOC จากชื่อรุ่นในชีต
         const cfgFocModelCode = (text) => {
             const t = cfgStr(text).toUpperCase();
+            if (/AVANCIER/.test(t)) return 'AV';
             if (/HATCH|HATCB|\bHB\b/.test(t)) return 'CH';
             if (/CITY/.test(t)) return 'CT';
             if (/CIVIC/.test(t)) return 'CV';

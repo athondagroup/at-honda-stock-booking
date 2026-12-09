@@ -1,6 +1,6 @@
 // ---------- one AT Honda booking: documents, IDS match, and the ordered delivery steps
 const FIN_STATUS = ['รอยื่น', 'รอผล', 'ผ่าน', 'ไม่ผ่าน'];
-const MODEL_CODES = { 'CITY': ['CT'], 'CITY e:HEV': ['CT'], 'CITY HATCHBACK': ['CH'], 'CITY HATCHBACK e:HEV': ['CH'], 'CIVIC e:HEV': ['CV'], 'HR-V e:HEV': ['HR'], 'CR-V e:HEV': ['CR'], 'ACCORD e:HEV': ['AC', 'AH'], 'e:N2': ['EN', 'E2'], 'STEP WGN e:HEV': ['SW', 'SP'], 'BR-V': ['BR'] };
+const MODEL_CODES = { 'CITY': ['CT'], 'CITY e:HEV': ['CT'], 'CITY HATCHBACK': ['CH'], 'CITY HATCHBACK e:HEV': ['CH'], 'CIVIC e:HEV': ['CV'], 'HR-V e:HEV': ['HR'], 'CR-V e:HEV': ['CR'], 'ACCORD e:HEV': ['AC', 'AH'], 'e:N2': ['EN', 'E2'], 'STEP WGN e:HEV': ['SW', 'SP'], 'BR-V': ['BR'], 'AVANCIER': ['AV'] };
 // the FOC list and the fee tables: the database copy when there is one, otherwise the file shipped with the site (foc.json / fees.json)
 function refStatic(k) {
   const d = S.ref.get(k); if (d) return d;

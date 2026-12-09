@@ -326,6 +326,7 @@ rep("        const cfgApply = (cfg) => {\n",
                     AT_FEE_GROUP[mk] = { reg: meta.fee === 'civicEL' ? 'civic' : meta.fee, ins: meta.fee };
                     const twin = AT_GROUP_MKEY[meta.fee === 'civicEL' ? 'civicEL' : meta.fee]; if (twin && AT_MODEL_CODES[twin]) AT_MODEL_CODES[mk] = AT_MODEL_CODES[twin];
                 }
+                if (/AVANCIER/i.test(model + ' ' + label) || meta.camp === 'avancier') AT_MODEL_CODES[mk] = ['AV'];   // 9/12 own accessory list (pricelist_avancier 1/12), not CR-V's
                 MODEL_MAPPING[label] = mk; UI_MODELS.push(label);
                 AT_DYN.keys.push(mk); AT_DYN.labels.push(label);
             });

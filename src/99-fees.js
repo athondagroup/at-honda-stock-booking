@@ -102,7 +102,7 @@ async function feImport(file) {
 }
 // ---------- ดึงจาก Google Sheet (ชีต AT Honda · ฐานข้อมูลของแถม และเงื่อนไขค่าคอม): loads the open tab into the working copy; nothing is saved until "บันทึก"
 const FE_SRC_TAB = { reg: 'ค่าจดทะเบียน', ins: 'ประกันภัย' };
-function feModelCode(text) { const t = String(text || '').toUpperCase(); return /HATCH|HATCB|\bHB\b/.test(t) ? 'CH' : /CITY/.test(t) ? 'CT' : /CIVIC/.test(t) ? 'CV' : /ACCORD/.test(t) ? 'AC' : /CR-?V/.test(t) ? 'CR' : /HR-?V/.test(t) ? 'HR' : /BR-?V/.test(t) ? 'BR' : /E:?N2/.test(t) ? 'EN' : /STEP/.test(t) ? 'SW' : /JAZZ/.test(t) ? 'JZ' : 'OT'; }
+function feModelCode(text) { const t = String(text || '').toUpperCase(); return /AVANCIER/.test(t) ? 'AV' : /HATCH|HATCB|\bHB\b/.test(t) ? 'CH' : /CITY/.test(t) ? 'CT' : /CIVIC/.test(t) ? 'CV' : /ACCORD/.test(t) ? 'AC' : /CR-?V/.test(t) ? 'CR' : /HR-?V/.test(t) ? 'HR' : /BR-?V/.test(t) ? 'BR' : /E:?N2/.test(t) ? 'EN' : /STEP/.test(t) ? 'SW' : /JAZZ/.test(t) ? 'JZ' : 'OT'; }
 const feOn = v => !/^(n|no|false|0|ไม่|ปิด|off)$/i.test(String(v ?? '').trim());
 async function feSheetRows(tab, last, max) {
   // 1) ask column A alone (open-ended, so it never runs past the grid) to learn how many rows hold data; 2) read only those rows in pages of 150
