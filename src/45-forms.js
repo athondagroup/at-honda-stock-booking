@@ -1,7 +1,7 @@
 // ---------- AT Honda booking: photos of the booking form and slip, AI reading, review, save
 function newBookingDraft() {
   return {
-    booking_no: '', booking_date: todayISO(), br: '', sales: '', customer: '', source: 'Walk-in', model: '', grade: '', color: '', model_text: '',
+    booking_no: '', booking_date: todayISO(), br: '', sales: '', customer: '', phone: '', source: 'Walk-in', model: '', grade: '', color: '', model_text: '',
     purchase: 'ไฟแนนซ์', finance: 'HLTC', deposit: '', insurance: 'Honda แถม', insurance_kind: '', price: '', discount: '', foc_items: '', down: '', fin_amount: '',
     rate: '', term: '', campaign: '', trade_in: '', trade: '', t_brand: '', t_model: '', t_year: '', t_price: '', lead_id: '', note: '', foc_total: '', delivery_plan: '', ids_claim: '', receipt_no: '', paper_no: '', multi_reason: '', multi_note: '', multi_old: '', ai: null, aiFields: [], slip_ai: null, unreadable: []
   };
@@ -108,6 +108,7 @@ function bookingForm(D) {
         ${F('br', 'สาขา', `<select id="b-br" data-draft="booking.br" ${myBranch() ? 'disabled' : ''}>${BRS.map(b => `<option value="${b}" ${d.br === b ? 'selected' : ''}>${BR[b].name} (${b})</option>`).join('')}</select>`, true)}
         ${F('sales', 'ชื่อเซลล์', sel('sales', salesNames(), 'เลือกชื่อเซลล์', S.role.role === 'sales' ? 'disabled' : ''), true)}
         ${F('customer', 'ชื่อ-นามสกุลลูกค้า', inp('customer', 'text', 'autocomplete="off" placeholder="ชื่อ นามสกุล"'), true)}
+        ${F('phone', 'เบอร์โทรลูกค้า', inp('phone', 'tel', 'inputmode="tel" autocomplete="off" maxlength="20" placeholder="เช่น 081-234-5678"'))}
         ${d.model_text ? `<div class="sm:col-span-2 lg:col-span-3 text-sm">รุ่นตามใบจอง: <b>${esc(d.model_text)}</b></div>` : ''}
         ${F('model', 'รุ่นรถที่จอง', `<select id="b-model" data-draft="booking.model" class="${isAi('model')}">${modelOpts}</select>`, true, 'แสดงเฉพาะรุ่นปีล่าสุดที่มีในสต็อก Quota หรือใบราคา')}
         ${F('grade', 'เกรด', `<select id="b-grade" data-draft="booking.grade" class="${isAi('grade')}" ${d.model ? '' : 'disabled'}>${opt(grades, d.grade, 'เลือกเกรด')}</select>`, true)}

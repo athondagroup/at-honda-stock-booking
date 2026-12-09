@@ -29,7 +29,7 @@ async function qbkOpen(id) {
   resetBooking();
   const d = S.draft.booking, filled = [];
   const set = (k, v) => { if (v !== undefined && v !== null && v !== '') { d[k] = typeof v === 'number' ? String(v) : v; filled.push(k); } };
-  set('customer', g.customer); set('model', g.model); set('grade', g.grade); set('color', g.color);
+  set('customer', g.customer); set('phone', g.phone); set('model', g.model); set('grade', g.grade); set('color', g.color);
   set('purchase', g.purchase); set('finance', g.finance); set('deposit', g.deposit); set('discount', g.discount);
   set('insurance', g.insurance); set('insurance_kind', g.insurance_kind); set('foc_total', g.foc_total); set('note', g.note);
   // แหล่งที่มา / Lead ID / รถเก่าเทิร์น (29/11) · a source this web doesn't list goes to อื่น ๆ

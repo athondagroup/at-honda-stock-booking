@@ -54,6 +54,8 @@ const daysBetween = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.pa
 const fmtD = iso => { if (!iso) return '–'; const [y, m, d] = String(iso).slice(0, 10).split('-'); return d ? `${d}/${m}/${y.slice(2)}` : esc(iso); };
 const fmtDT = iso => { if (!iso) return '–'; const t = new Date(Date.parse(iso) + 7 * 3600e3).toISOString(); return `${fmtD(t)} ${t.slice(11, 16)}`; };
 const fmtM = m => { if (!m) return '–'; const [y, mo] = m.split('-'); return `${mo}/${y}`; };
+// a customer phone as typed, spaces tidied (9/12: the booking keeps the customer's phone)
+const bkPhone = v => { const s = String(v ?? '').replace(/\s+/g, ' ').trim(); return s || null; };
 const money = n => (n === null || n === undefined || n === '' || isNaN(Number(n))) ? '–' : Number(n).toLocaleString('th-TH');
 const specKey = (m, g, c) => `${m || '?'}|${g || '?'}|${(c || '?').toUpperCase()}`;
 const gradeShort = (m, g) => { const t = String(m || '').split(' ').pop(); return t && t !== m && String(g || '').startsWith(t + ' ') ? g.slice(t.length + 1) : g; };
