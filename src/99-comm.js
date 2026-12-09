@@ -173,7 +173,7 @@ function termsFill(x, v, paint) {
   const insOff = !x.cash && o.ins_credit_by === 'down' ? num(o.ins_credit) : 0;
   o.down_net = x.cash || termEmpty(o.down) ? null : num(o.down) - insOff;
   o.fin_amount = x.cash ? null : commFinAmount({ price: o.price, discount: o.disc, down: num(o.down) - insOff });
-  const base = x.mbase ? x.mbase : num(o.price) ? num(o.price) - num(o.price_add) - num(paint) : 0;
+  const base = x.mold && num(o.price) && num(o.price) - num(o.price_add) === x.mold.price ? x.mold.base : x.mbase ? x.mbase : num(o.price) ? num(o.price) - num(o.price_add) - num(paint) : 0;
   const pv = privDefault(x, o, camp);
   const def = { margin_car: st.amt ? st.amt : base ? Math.round(base * st.pct) : 0, margin_at: o.at_step === '1' ? st.step1 : o.at_step === '2' ? st.step2 : 0, margin_honda: camp && camp.ok ? camp.sup : 0, margin_priv: pv.amt };
   ['margin_car', 'margin_at', 'margin_honda', 'margin_priv'].forEach(k => { if (termEmpty(o[k])) o[k] = def[k]; });
@@ -284,7 +284,10 @@ function termsCtxAt(a, D) {
   const vin = atVin(a), adv = vin ? advRec(vin) : null, inv = adv ? adv.idate : (vin && D.invByVin.get(vin) && D.invByVin.get(vin).idate) || (a.rec.inv_man && a.rec.inv_man.idate) || null;
   // the margin on the car is worked out on the real car price (web price list, no paint): never on a price added to or cut (10/11)
   const web = typeof dealWeb === 'function' ? dealWeb(a, D) : null;
-  const fl = a.rec.flow || {}, car = vin && D && typeof carAny === 'function' ? carAny(vin, D) : null; return { year: (car && car.year) || a.rec.list_price_year || a.rec.price_year || null, finCo: (fl.fin && fl.fin.company) || a.rec.finance || '', dsp: S.modal && S.modal.fin_dsp !== undefined && S.modal.fin_dsp !== null ? !!S.modal.fin_dsp : !!a.rec.dsp, model: a.model, grade: a.grade, color: a.color, cash: isCash(a.rec), bookDate: a.date || a.rec.booking_date || null, inv: inv || null, adv: !!adv, mbase: web && web.base > 0 ? web.base : null };
+  const fl = a.rec.flow || {}, car = vin && D && typeof carAny === 'function' ? carAny(vin, D) : null;
+  // 9/12: a price typed at the old tier (ราคาช่วงแนะนำ / ราคาเดิม) of this car: the margin is worked out on that tier, not on the current list
+  const op = a.model && a.grade ? priceOf(a.model, a.grade, a.color, (car && car.year) || a.rec.list_price_year || null, true) : null, mold = op && op.isOld && op.price ? { price: op.price, base: op.price - (op.exact && op.extra > 0 && op.extra < op.price ? op.extra : 0) } : null;
+  return { year: (car && car.year) || a.rec.list_price_year || a.rec.price_year || null, finCo: (fl.fin && fl.fin.company) || a.rec.finance || '', dsp: S.modal && S.modal.fin_dsp !== undefined && S.modal.fin_dsp !== null ? !!S.modal.fin_dsp : !!a.rec.dsp, model: a.model, grade: a.grade, color: a.color, cash: isCash(a.rec), bookDate: a.date || a.rec.booking_date || null, inv: inv || null, adv: !!adv, mbase: web && web.base > 0 ? web.base : null, mold };
 }
 // ---- the booking form: the same fields, price from the price list and the discount from the booking's own field
 function bookTermsCtx(d) { return { year: d.price_year || null, finCo: d.finance || '', dsp: !!d.dsp, model: d.model, grade: d.grade, color: d.color, cash: d.purchase === 'ซื้อสด', bookDate: d.booking_date || todayISO(), inv: null, adv: false }; }
