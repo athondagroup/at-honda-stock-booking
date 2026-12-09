@@ -129,6 +129,25 @@ Object.assign(ACTIONS, {
     for (const o of others) await saveBk(o.id, 'ไม่ซ้ำ ลูกค้าจอง 2 คัน', `กับใบ ${a.cust} จอง ${fmtD(a.date)}`, x => { x.dup_no = [...new Set([...(x.dup_no || []), 'at:' + a.id])]; });
     if (r) toast('บันทึกแล้ว ระบบจะไม่เตือนซ้ำอีก');
   },
+  // 9/12: the same booking, but IDS was keyed wrong: the IDS booking number, the form's model / grade / colour, a note until IDS is fixed
+  async 'ids-wrong'(el) {
+    const a = atById(el.dataset.id); if (!a || !canEditBooking(a) || !a.match) return;
+    const mm = a.match, key = el.dataset.key || (mm.recs[0] && mm.recs[0].key), r = mm.recs.find(x => x.key === key) || mm.recs[0];
+    const form = a.atSpec || { model: a.model, grade: a.grade, color: a.color };
+    const ids = { model: mm.idsModel, grade: mm.idsGrade, color: String(mm.idsColor || '').toUpperCase() };
+    const ch = [['model', 'รุ่น'], ['grade', 'เกรด'], ['color', 'สี']].filter(([k]) => String(ids[k] || '').toUpperCase() !== String(form[k] || '').toUpperCase()).map(([k, t]) => `${t} IDS ${ids[k]} → ฟอร์ม ${form[k]}`);
+    const saved = await saveBk(a.id, 'IDS คีย์ผิด ใช้ตามฟอร์ม', ch.join(' · '), x => {
+      x.model = form.model; x.grade = form.grade; x.color = form.color; if (r && r.no && !x.booking_no) x.booking_no = r.no;
+      if (r) { x.match_pick = { key: r.key, ...actor() }; x.match_skip = (x.match_skip || []).filter(k => k !== r.key); }
+      x.ids_wrong = { ids, ...actor() };
+    });
+    if (saved) toast('บันทึกแล้ว ใบจองใช้ตามฟอร์ม · เตือนให้แก้ IDS จนกว่าจะตรง');
+  },
+  async 'ids-wrong-off'(el) {
+    const a = atById(el.dataset.id); if (!a || !canEditBooking(a)) return;
+    const saved = await saveBk(a.id, 'ยกเลิกแจ้ง IDS คีย์ผิด', '', x => { x.ids_wrong = null; });
+    if (saved) toast('ยกเลิกแล้ว ใบจองกลับไปใช้ตาม IDS');
+  },
   async 'match-no'(el) {
     const a = atById(el.dataset.id), key = el.dataset.key; if (!a || !canEditBooking(a)) return;
     // "not this customer" drops every IDS record of that other deal (booking, stock, DL)

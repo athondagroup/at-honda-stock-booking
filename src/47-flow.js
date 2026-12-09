@@ -92,6 +92,8 @@ function atModal(m, D) {
       ${(mm.alt || []).map(x => `<div class="text-xs text-muted">${mm.moveAlt ? `ใบจอง IDS อีกสาขา (ลูกค้าย้ายสาขา · ระบบรวมให้เอง · ยกเลิกใบนี้ใน IDS) ${esc(x.br || '')}` : `เลขเดิมที่ IDS ออกใหม่แทน${mm.autoAlt ? ' (ระบบจับให้เอง)' : ''}`}: <span class="code">${esc(x.no || '')}</span> ${fmtD(x.date)}${x.row && x.row.ids ? ' · ' + esc(x.row.ids) : ''}</div>`).join('')}
       ${mm.manual ? `<div class="text-xs text-muted">จับคู่โดยคนยืนยัน · ${who(r.match_pick || {})} ${fmtDT(r.match_pick?.at)}</div>` : ''}
       ${a.specFromIds ? `<div class="text-xs text-muted">ใช้รุ่น เกรด สี ตาม IDS (ฟอร์ม AT ลงไว้ ${esc(a.atSpec.model)} ${esc(gradeShort(a.atSpec.model, a.atSpec.grade) || '')} ${esc(a.atSpec.color || '')}) คิวเดิม · ลูกค้าเปลี่ยนรุ่นให้แก้ใน IDS</div>` : ''}</div>
+      ${a.specFromIds && a.active && canEditBooking(a) && perms().write ? `<div class="mt-1"><button class="btn btn-ghost btn-sm" data-act="ids-wrong" data-id="${esc(a.id)}" data-key="${esc((r.match_pick && r.match_pick.key) || '')}" data-form="1">IDS คีย์ผิด → กลับไปใช้ตามฟอร์ม (${esc(a.atSpec.model)} ${esc(gradeShort(a.atSpec.model, a.atSpec.grade) || '')} ${esc(a.atSpec.color || '')})</button></div>` : ''}
+      ${a.idsWrong ? idsWrongBox(a) : ''}
       ${a.matchAsk ? matchAskBox(a) : ''}`
     : (a.cancelled || a.demo ? '' : `<div class="p-3 rounded-lg text-sm" style="background:var(--bad-soft);color:var(--bad)">ยังไม่พบใบจองนี้ใน IDS ทั้ง Booking, Stock และ DL ของทั้ง 4 สาขา${a.ageDays !== null ? ` (จองมา ${a.ageDays} วัน)` : ''} เซลล์ต้องคีย์ลง IDS และแอดมินอัปโหลดไฟล์ล่าสุด</div>
       ${a.near ? nearBox(a) : ''}`);
