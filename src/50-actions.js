@@ -473,7 +473,7 @@ async function saveBooking() {
   const id = newId('bookings');
   const fin = d.purchase === 'ไฟแนนซ์';
   const rec = {
-    booking_no: d.booking_no.trim() || null, booking_date: d.booking_date, br: myBranch() || d.br || salesBranch(d.sales), sales: d.sales, customer: d.customer.trim(), source: d.source === 'อื่น ๆ' ? `อื่น ๆ: ${String(d.source_other || '').trim()}` : d.source,
+    booking_no: d.booking_no.trim() || null, booking_date: d.booking_date, br: myBranch() || d.br || salesBranch(d.sales), sales: d.sales, customer: d.customer.trim(), phone: bkPhone(d.phone), source: d.source === 'อื่น ๆ' ? `อื่น ๆ: ${String(d.source_other || '').trim()}` : d.source,
     model: d.model, grade: d.grade, color: d.color, model_text: d.model_text || null, purchase: d.purchase, finance: fin ? d.finance : null,
     fin_status: fin ? 'รอผล' : null, dsp: fin && /HLTC/i.test(d.finance || '') ? !!d.dsp : false, deposit: num(d.deposit) || 0, receipt_no: (d.receipt_no || '').trim() || null, paper_no: (d.paper_no || '').trim() || null, discount: num(d.discount), foc_total: num(d.foc_total), insurance: d.insurance,
     insurance_kind: d.insurance_kind || null, ...bookPriceSnap(d), deal: bookTermsRec(d),

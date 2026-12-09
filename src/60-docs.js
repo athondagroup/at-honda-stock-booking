@@ -27,7 +27,8 @@ async function docCanvas(spec) {
   const imgs = await Promise.all(spec.blocks.map(b => b.img && !spec.noImg ? docLoadImg(b.img) : null));
   const logo = spec.letter && spec.letter.logo ? await docLoadImg(spec.letter.logo) : null;
   // two passes: measure, then draw on a canvas of the right height
-  const run = (ctx, draw) => {
+  // spec.paint (9/12): a sheet that draws itself (ใบอนุมัติการขาย), measured and drawn the same two passes
+  const run = spec.paint ? (ctx, draw) => spec.paint(ctx, draw, FF) : (ctx, draw) => {
     const W = DOC_W - DOC_M * 2, LH = spec.compact ? 18 : 20, PAD = spec.compact ? 4 : 6;
     let y = DOC_M;
     const font = (sz, wt = 400) => { ctx.font = `${wt} ${sz + (spec.font ? 2 : 0)}px ${FF}`; };
