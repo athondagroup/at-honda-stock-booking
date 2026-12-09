@@ -498,3 +498,19 @@ rep('        GRADES_DATA["CR-V eHEV"].push({ name: "HRC TRAILSPORT", price: 1799
 rep('            MODEL_COLORS["HR-V eHEV"].push({ name: "Urban Gray Pearl"',
     '            add("HR-V eHEV", "Platinum White Pearl", ["e:HEV E (รถปี 2025)"], { "e:HEV E (รถปี 2025)": 12000 });\n            MODEL_COLORS["HR-V eHEV"].push({ name: "Urban Gray Pearl"')
 rep('        Object.assign(AT_PRICE_MAP["HR-V eHEV"], {', '        Object.assign(AT_PRICE_MAP["HR-V eHEV"], { "e:HEV E (รถปี 2025)": [\'HR-V e:HEV\', \'e:HEV E\', 2025, \'cur\'] });\n        Object.assign(AT_PRICE_MAP["HR-V eHEV"], {')
+
+# ---------- 9/12: แท็บ "สรุปยอด" (เดิม สรุปเซลล์) — กดชื่อเซลล์ดูรายรุ่น · กดรุ่นดูเกรด + สี · ลิงก์ไปหน้ารายงานที่กรองไว้ · หน้ารายงานเหลือรายการใบ (ตัดส่วนแยกตามรุ่น/วัน)
+_a = s.index('        const QSalesSummary = ('); _b = s.index('        const QUOTE_KIND_LABEL = {', _a)
+s = s[:_a] + rd('salessum.jsx') + s[_b:]
+rep("[{ key: 'salessum', label: 'สรุปเซลล์', icon: 'fa-users' },", "[{ key: 'salessum', label: 'สรุปยอด', icon: 'fa-users' },")
+rep("<QSalesSummary entries={quoteLog.entries} roster={(atCfg.cfg && atCfg.cfg.roster) || []} fmtMonth={fmtMonth} />",
+    "<QSalesSummary entries={quoteLog.entries} roster={(atCfg.cfg && atCfg.cfg.roster) || []} fmtMonth={fmtMonth} onJump={(o) => { setReportMonth(o.ym || 'all'); setReportSales(o.sales || 'all'); setReportModel(o.fam ? 'fam:' + o.fam : 'all'); setReportKind('all'); setReportQuery(''); setViewMode('report'); window.scrollTo(0, 0); }} />")
+rep("                    if (reportModel !== 'all' && e.uiModel !== reportModel) return false;",
+    "                    if (reportModel !== 'all' && (String(reportModel).startsWith('fam:') ? qFam(e.uiModel || e.modelKey) !== reportModel.slice(4) : e.uiModel !== reportModel)) return false;")
+rep("""                                        <option value="all">ทุกรุ่น</option>
+""", """                                        <option value="all">ทุกรุ่น</option>
+                                        {String(reportModel).startsWith('fam:') && <option value={reportModel}>{reportModel.slice(4)} (ทุกเกรด)</option>}
+""")
+_a = s.index('                                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">\n                                    <div className="lg:col-span-2 bg-white rounded-2xl border border-gray-100 shadow-sm p-4">\n                                        <h3 className="font-bold text-gray-800 text-sm mb-3">แยกตามรุ่น</h3>')
+_b = s.index('                                <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">', _a)
+s = s[:_a] + s[_b:]
