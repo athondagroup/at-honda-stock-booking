@@ -17,7 +17,7 @@ function queuePick(path, q, a) {
     ${q.queue === 'keep' ? `<div class="grid sm:grid-cols-2 gap-3 mt-2"><div class="field"><label for="${path}-kr" class="req">ทำไมให้คิวเดิม</label><select id="${path}-kr" data-modal="${path}.keep_reason">${opt(QUEUE_KEEP_REASONS, q.keep_reason, 'เลือกเหตุผล')}</select></div>
       <div class="field"><label for="${path}-kn" class="${q.keep_reason === 'อื่น ๆ' ? 'req' : ''}">รายละเอียด</label><input id="${path}-kn" data-modal="${path}.keep_note" value="${esc(q.keep_note || '')}"></div></div>` : ''}</div>`;
 }
-const INSTANT_KEYS = { booking_no: 'เลขที่ใบจอง IDS', insurance: 'ประกันภัย', source: 'แหล่งที่มา', lead_id: 'Lead ID', delivery_plan: 'วันนัดรับรถ', note: 'หมายเหตุ' };
+const INSTANT_KEYS = { booking_no: 'เลขที่ใบจอง IDS', phone: 'เบอร์โทรลูกค้า', insurance: 'ประกันภัย', source: 'แหล่งที่มา', lead_id: 'Lead ID', delivery_plan: 'วันนัดรับรถ', note: 'หมายเหตุ' };
 const SPEC_KEYS = ['model', 'grade', 'color'];
 // 19/11: the branch admin changes the model / grade / colour without the manager (other main fields still need the manager)
 function editDirect(a, keys) { return canApproveBr(a.br) || (canAdminEdit(a) && !!keys && keys.length > 0 && keys.every(k => SPEC_KEYS.includes(k))); }
@@ -142,6 +142,7 @@ function editPanel(m, a) {
       ${F('insurance', 'ประกันภัย', sel('insurance', INSURANCE))}
       ${F('source', 'แหล่งที่มาของการจอง', sel('source', [...(e.source && !SOURCES.includes(e.source) && e.source !== 'อื่น ๆ' ? [e.source] : []), ...SOURCES, 'อื่น ๆ'], 'เลือกแหล่งที่มา'))}
       ${e.source === 'อื่น ๆ' ? F('source_x', 'แหล่งที่มาอื่น (พิมพ์)', `<input id="ed-source_x" data-modal="edit.source_x" value="${esc(e.source_x || '')}" maxlength="60" placeholder="เช่น TikTok, งานบูธ">`) : ''}
+      ${F('phone', 'เบอร์โทรลูกค้า', inp('phone', 'tel', 'inputmode="tel" autocomplete="off" maxlength="20" placeholder="เช่น 081-234-5678"'))}
       ${F('lead_id', 'Lead ID', inp('lead_id'))}
       ${F('delivery_plan', 'วันนัดรับรถ', inp('delivery_plan', 'date'))}
       ${F('note', 'หมายเหตุ', inp('note'))}

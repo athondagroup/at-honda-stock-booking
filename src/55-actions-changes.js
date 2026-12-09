@@ -61,6 +61,7 @@ async function afterApply(a, fields, specChanged) {
 const EDIT_FIELDS = [...Object.keys(CHANGE_KEYS), ...Object.keys(INSTANT_KEYS)];
 const cleanVal = (k, v) => {
   if (k === 'discount' || k === 'foc_total' || k === 'deposit') return num(v);
+  if (k === 'phone') return bkPhone(v);
   const s = String(v ?? '').trim();
   return s === '' ? null : s;
 };

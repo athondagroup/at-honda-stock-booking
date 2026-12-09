@@ -75,7 +75,7 @@ r"""            const [stockBkId, setStockBkId] = useState(null);
                 ];
                 const remark = [b.remark, b.dspExtensionDetails, b.deliveryMonth && b.deliveryYear ? `รับรถ ${b.deliveryMonth}/${b.deliveryYear}` : ''].filter(Boolean).join(' · ');
                 return {
-                    customer: (b.customerName || customerName || '').trim(), sales: consultantName || '', br: (window.__QWEB && window.__QWEB.branch) || '',
+                    customer: (b.customerName || customerName || '').trim(), phone: (b.customerPhone || '').trim(), sales: consultantName || '', br: (window.__QWEB && window.__QWEB.branch) || '',
                     model: sp.model || '', grade: sp.grade || '', color: sp.color || '', booking_date: b.bookingDate || '',
                     ...(() => { const m = (AT_PRICE_MAP[MODEL_MAPPING[uiModel]] || {})[grade?.name]; return m ? { price_tier: m[3], price_year: m[2] } : {}; })(),
                     purchase: cash ? 'ซื้อสด' : 'ไฟแนนซ์', finance: cash ? '' : (STOCK_FIN[finName] || 'อื่น ๆ'),
