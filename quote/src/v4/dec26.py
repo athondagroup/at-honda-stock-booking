@@ -514,3 +514,23 @@ rep("""                                        <option value="all">ทุกร�
 _a = s.index('                                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">\n                                    <div className="lg:col-span-2 bg-white rounded-2xl border border-gray-100 shadow-sm p-4">\n                                        <h3 className="font-bold text-gray-800 text-sm mb-3">แยกตามรุ่น</h3>')
 _b = s.index('                                <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">', _a)
 s = s[:_a] + s[_b:]
+
+# ---------- 9/12: หน้ารายงาน → เปิดใบ → ปุ่ม "ใบจอง" / "ใบสรุป" ออกรูปได้เลย (แชร์ / บันทึก ในหน้าพรีวิว) · ออกซ้ำไม่บันทึกประวัติ ไม่ส่งเข้า AT stock ซ้ำ
+rep("const QuoteViewModal = ({ e, onClose, onLoad }) => {", "const QuoteViewModal = ({ e, onClose, onLoad, onMake }) => {")
+rep("""                        <div className="px-4 py-3 border-t flex justify-end gap-2"><button type="button" onClick={onLoad}""",
+    """                        <div className="px-4 py-3 border-t flex justify-end gap-2 flex-wrap">
+                            {onMake && (bd ? <div className="mr-auto flex gap-2">
+                                <button type="button" id="qv-make-booking" onClick={() => onMake('booking')} className="px-3 py-2 rounded-lg bg-red-600 text-white text-xs font-bold"><i className="fa-solid fa-file-signature mr-1"></i>ใบจอง</button>
+                                <button type="button" id="qv-make-sum" onClick={() => onMake('sum')} className="px-3 py-2 rounded-lg bg-amber-500 text-white text-xs font-bold"><i className="fa-solid fa-clipboard-list mr-1"></i>ใบสรุป</button>
+                            </div> : <span className="mr-auto self-center text-[11px] text-gray-400">ยังไม่มีใบจอง จึงออกใบจอง / ใบสรุปไม่ได้</span>)}
+                            <button type="button" onClick={onLoad}""")
+rep("""{viewLog && <QuoteViewModal e={viewLog} onClose={() => setViewLog(null)} onLoad={() => { const x = viewLog; setViewLog(null); if (x && x.data) { handleLoad({ data: x.data }); setViewMode('quotation'); } }} />}""",
+    """{viewLog && <QuoteViewModal e={viewLog} onClose={() => setViewLog(null)} onLoad={() => { const x = viewLog; setViewLog(null); if (x && x.data) { handleLoad({ data: x.data }); setViewMode('quotation'); } }}
+                        onMake={(which) => { const x = viewLog; if (!x || !x.data || !x.data.bookingData) return; setViewLog(null); setQReprint(true); handleLoad({ data: x.data });
+                            const nm = x.data.bookingData.customerName || x.customerName || x.name || 'ลูกค้า';
+                            setPendingFileName(nm);
+                            setTimeout(() => captureElement(which === 'sum' ? 'sales-summary-card' : 'booking-card', (which === 'sum' ? 'SaleSummary_' : 'Booking_') + nm, 2), 700); }} />}""")
+rep("""canCreateSalesSummary={!!bookingData} onSendStock={sendToStock}""", """canCreateSalesSummary={!!bookingData} onSendStock={qReprint ? null : sendToStock}""")
+rep("""onClose={() => setShowImagePreview(false)} />}""", """onClose={() => { setShowImagePreview(false); setQReprint(false); }} />}""")
+rep("""            const [stockBkId, setStockBkId] = useState(null);""", """            const [stockBkId, setStockBkId] = useState(null);
+            const [qReprint, setQReprint] = useState(false);""")
