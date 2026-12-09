@@ -62,7 +62,7 @@ async function docCanvas(spec) {
       if (L.right) { let ry = top; L.right.forEach((t, i) => { font(i ? 12 : 14, i ? 400 : 700); text(t, DOC_W - DOC_M, ry, { align: 'right' }); ry += i ? 18 : 22; }); }
       y += 6; if (draw) { ctx.save(); ctx.lineWidth = 1.5; line(DOC_M, y, DOC_W - DOC_M, y); ctx.restore(); } y += 18;
     }
-    if (!spec.noTitle) { font(22, 600); text(spec.title, DOC_W / 2, y, { align: 'center' }); y += 34; }
+    font(22, 600); text(spec.title, DOC_W / 2, y, { align: 'center' }); y += 34;
     if (spec.sub) { font(13); docWrap(ctx, spec.sub, W).forEach(ln => { text(ln, DOC_W / 2, y, { align: 'center' }); y += LH; }); y += 10; }
     if (spec.meta) { font(12); if (draw) ctx.fillStyle = '#000'; text(spec.meta[0] || '', DOC_M, y); text(spec.meta[1] || '', DOC_W - DOC_M, y, { align: 'right' }); y += LH + 4; }
     const dots = (x1, x2, yy) => { if (draw) { ctx.save(); ctx.setLineDash([1, 2]); line(x1, yy, x2, yy); ctx.restore(); } };
@@ -71,49 +71,6 @@ async function docCanvas(spec) {
     const signAt = (x, w, yy, label, name) => { line(x, yy, x + w, yy); font(12); text(label, x + w / 2, yy + 6, { align: 'center' }); text(`( ${name || '................................................'} )`, x + w / 2, yy + 24, { align: 'center' }); text('วันที่ ........../........../..........', x + w / 2, yy + 42, { align: 'center' }); };
     spec.blocks.forEach((b, bi) => {
       if (b.h && !b.sec) { y += 8; font(15, 600); text(b.h, DOC_M, y); y += 26; }
-      // 9/12 the sales-summary look (ใบสรุปการขาย in the quote page): company + title on the left, a boxed stamp on the right
-      if (b.head2) {
-        const H = b.head2, sw = 200, top = y;
-        let fs = 17; font(fs, 700); while (H.stamp && fs > 12 && ctx.measureText(H.co || '').width > W - sw - 14) { fs--; font(fs, 700); }
-        text(H.co || '', DOC_M, y); y += 26;
-        font(15, 700); text(H.title || '', DOC_M, y); if (H.sub) { const tw = ctx.measureText(H.title || '').width; font(11); text(H.sub, DOC_M + tw + 8, y + 3); } y += 22;
-        if (H.stamp) {
-          const sx = DOC_M + W - sw, sh = 50;
-          if (draw) { ctx.save(); ctx.lineWidth = 2; ctx.strokeRect(sx, top, sw, sh); ctx.restore(); }
-          font(16, 700); text(H.stamp[0] || '', sx + sw / 2, top + 7, { align: 'center' }); font(11, 600); text(H.stamp[1] || '', sx + sw / 2, top + 30, { align: 'center' });
-          y = Math.max(y, top + sh);
-        }
-        y += 8; if (draw) { ctx.save(); ctx.lineWidth = 2; line(DOC_M, y, DOC_M + W, y); ctx.restore(); } y += 12;
-      }
-      // label : value pairs, three to a row, no grid lines
-      if (b.info) {
-        const cw = W / 3, lws = [0, 1, 2].map(i => { font(12); return Math.max(cw * 0.3, ...b.info.map(rw => rw.length > 1 && rw[i] ? ctx.measureText(rw[i][0]).width + 10 : 0)); });
-        b.info.forEach(rw => {
-          let h = 1;
-          rw.forEach((pr, i) => { if (!pr) return; const one = rw.length === 1, x = DOC_M + i * cw, lw = one ? lws[0] : lws[i], cw0 = one ? W : cw; font(12); const cw1 = cw0; font(12); text(pr[0], x, y); font(12, 700); const ls = docWrap(ctx, String(pr[1] ?? ''), cw1 - lw - 8); ls.forEach((ln, j) => text(ln, x + lw, y + j * 17)); h = Math.max(h, ls.length); });
-          y += h * 17 + 4;
-        });
-        y += 4;
-      }
-      // a section heading with a rule under it and an optional note on the right
-      if (b.sech) {
-        y += 6; font(14, 700); text(b.sech, DOC_M, y); if (b.right) { font(11); text(b.right, DOC_M + W, y + 3, { align: 'right' }); }
-        y += 21; line(DOC_M, y, DOC_M + W, y); y += 8;
-      }
-      // three boxed columns of label / amount rows with a bold total line (ราคา · Margin · FOC)
-      if (b.cols3) {
-        const cw = W / 3, top = y, P = 8, rh = 18;
-        const hs = b.cols3.map(c => (c.rows.length + 1) * rh + (c.tot ? c.tot.length * (rh + 4) + 8 : 0) + P * 2);
-        const hh = Math.max(...hs);
-        b.cols3.forEach((c, i) => {
-          const x = DOC_M + i * cw; let yy = top + P;
-          font(12, 700); text(c.title, x + P, yy); yy += rh;
-          c.rows.forEach(r => { font(12, r[2] ? 700 : 400); text(r[0], x + P, yy); text(r[1], x + cw - P, yy, { align: 'right' }); yy += rh; });
-          if (c.tot) { yy = top + hh - P - c.tot.length * (rh + 4); line(x + P, yy - 4, x + cw - P, yy - 4); c.tot.forEach(r => { font(r[2] ? 14 : 12, 700); text(r[0], x + P, yy); text(r[1], x + cw - P, yy, { align: 'right' }); yy += rh + 4; }); }
-          if (draw) ctx.strokeRect(x, top, cw, hh);
-        });
-        y = top + hh + 10;
-      }
       // a numbered section heading, with who / when on the right
       if (b.sec) {
         y += 6;

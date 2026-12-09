@@ -48,56 +48,40 @@ function saleSumBox(a, D) {
       ${sold ? `<button class="btn btn-ghost btn-sm" data-act="sale-app" data-id="${esc(a.id)}">ใบอนุมัติการขาย (เบิกค่าคอม)</button>` : '<span class="text-xs text-muted self-center">ใบอนุมัติการขายพิมพ์ได้หลังออกใบกำกับ</span>'}
     </div></div>`;
 }
-// 9/12 laid out like the quote page's ใบสรุปการขาย (ฝ่ายขาย): header with a stamp, document info, ราคา · Margin · FOC in three
-// boxes, purchase terms, the accessories order, the customer's pay-on-delivery, signatures
 function printSaleApp(a, D) {
   const s = saleSum(a, D), d = s.d, r = a.rec, vin = atVin(a) || '', c = vin ? (carAny(vin, D) || {}) : {}, cash = isCash(r);
-  const M = v => v === null || v === undefined || v === '' || !Number(v) ? '-' : money(v);
-  const N = v => (Number(v) ? `(${money(Math.abs(Number(v)))})` : '-');
+  const M = v => v === null || v === undefined || v === '' ? '–' : money(v);
   const fin = (r.flow && r.flow.fin && r.flow.fin.company) || r.finance || '';
-  const ok = !!(a.flow && a.flow.done && a.flow.done.confirmed);
-  const po = (r.flow && r.flow.po) || {}, pit = po.items || [], qn = x => Number(x.qty) || 1;
-  const isHonda = x => /honda/i.test(x.vendor || '') || x.part === 'HONDA';
-  const focH = pit.filter(isHonda).reduce((n, x) => n + poFocCost(x), 0), focAll = poAutoCost(a, po) + pit.reduce((n, x) => n + poFocCost(x), 0);
-  const inv = num(d.price) + num(d.paint) - num(d.disc) - num(d.down_disc);
-  const xp = xpArr(d.extra_pay), xpSum = xp.reduce((n, y) => n + num(y.v), 0);
-  const ct = (r.flow && r.flow.cost) || null;
-  const blocks = [
-    { head2: { co: (brLetter(a.br) || [])[0] || 'บริษัท เอที ฮอนด้า ออโตโมบิล จำกัด', title: 'ใบอนุมัติการขาย (เบิกค่าคอม)', sub: '· SALES APPROVAL · เอกสารภายใน ห้ามส่งให้ลูกค้า',
-      stamp: ok ? ['ใบอนุมัติการขาย', 'ผู้จัดการยืนยันในระบบแล้ว'] : ['ใบอนุมัติการขาย', 'ยังไม่ได้ยืนยันในระบบ'] } },
-    { info: [[['เลขที่ใบจอง', a.no || '-'], ['วันที่จอง', fmtD(a.date)], ['พิมพ์', fmtD(todayISO())]],
-      [['ชื่อลูกค้า', a.cust || '-'], ['ออกใบกำกับ', `${fmtD(s.idate)}${s.adv ? ' (Advance)' : ''}`], ['ส่งมอบ', fmtD(s.ddate)]],
-      [['ที่ปรึกษาการขาย', `${a.sales || '-'} (${a.br || '-'})`], ['เลขตัวถัง', vin || '-'], ['เลขเครื่อง', c.engine || '-']]] },
-    { sech: 'รายละเอียดรถยนต์', right: d.camp_month ? `แคมเปญเดือน ${d.camp_month.split('-').reverse().join('/')}` : '' },
-    { info: [[['แบบ (รุ่น)', `${a.model || ''} ${gradeShort(a.model, a.grade) || a.grade || ''}`.trim()], ['สี', a.color || '-'], ['เงินจอง', r.deposit ? `${money(r.deposit)} บาท` : '-']]] },
-    { sech: 'ราคา · Margin · FOC', right: 'หน่วย: บาท' },
-    { cols3: [
-      { title: 'ราคารถ', rows: [['ราคารถ (ตามใบราคา)', M(d.price)], ['ค่าสี', M(d.paint)], ['ส่วนลดราคารถ', N(d.disc)], ['ส่วนลดดาวน์', N(d.down_disc)], ...(num(d.price_add) ? [['บวกราคา', M(d.price_add)]] : [])],
-        tot: [['ราคารถขาย (Inv.)', M(inv)]] },
-      { title: 'Margin', rows: [['Margin รถ', M(d.margin_car)], [`AT แคมเปญ${d.at_step ? ` (Step ช่อง ${d.at_step})` : ''}`, M(d.margin_at)], ['Honda แคมเปญ', M(d.margin_honda)], ['สิทธิพิเศษ Honda', M(d.margin_priv)], ...xp.map(y => [`ลูกค้าชำระเพิ่ม · ${y.l || ''}`, M(y.v)])],
-        tot: [['รวม Margin', s.margin === null ? '-' : money(s.margin)]] },
-      { title: 'FOC', rows: [['รวม Margin', s.margin === null ? '-' : money(s.margin)], ['หัก ส่วนลดรวม', N(s.disc)], ['FOC (Honda)', N(focH)], ['FOC (Sub)', N(focAll - focH)], ['FOC ใช้ไป', N(s.foc.v), true]],
-        tot: [[s.bal !== null && s.bal < 0 ? 'เกิน Margin' : 'Margin คงเหลือ', s.needPo ? 'ทำใบสั่งแต่งก่อน' : s.bal === null ? '-' : money(Math.abs(s.bal)), true]] }
-    ] },
-    { sech: 'เงื่อนไขการซื้อ' },
-    { info: cash ? [[['เงื่อนไข', 'ซื้อสด'], ['แคมเปญ', d.campaign || '-'], null], [['สิทธิพิเศษ', d.privileges || '-'], null, null]]
-      : [[['เงื่อนไข', 'ไฟแนนซ์'], ['สถาบันการเงิน', finFull(fin) || fin || '-'], ['ดอกเบี้ย / งวด', `${d.rate ?? '-'}% · ${d.term || '-'} งวด`]],
-        [['เงินดาวน์', M(d.down)], ['ยอดจัด', M(d.fin_amount)], ['สิทธิพิเศษ', d.privileges || '-']]] },
-    ...(cash ? [] : [{ info: [[['แคมเปญ', d.campaign || '-']]] }]),
-    { sech: 'รายการอุปกรณ์และของแถม', right: po.at ? `ตามใบสั่งแต่งรถ ${fmtD(po.date)}` : 'ยังไม่มีใบสั่งแต่งรถ' },
-    pit.length ? { items: { cols: ['ลำดับ', 'รหัส', 'คำอธิบาย', 'Qty', 'ราคาขาย', 'FOC'], widths: [0.07, 0.17, 0.42, 0.06, 0.14, 0.14],
-        rows: [...pit.map((x, i) => [String(i + 1), x.part || '', x.name || '', String(qn(x)), M((Number(x.sale) || 0) * qn(x)), M(poFocCost(x))]),
-          ...poAuto(a, po).filter(x => x.fee && Number((po.ac || {})[x.key])).map((x, i) => [String(pit.length + i + 1), '', x.name, '1', '', M(Number(po.ac[x.key]))]),
-          ['', '', 'รวมมูลค่า FOC ทั้งหมด', '', '', M(focAll)]] } }
-      : { note: r.foc_total ? `FOC ตามใบจอง ${money(r.foc_total)} บาท` : 'ไม่มีของแถม' },
-    ...(ct ? [{ sech: 'ค่าใช้จ่ายลูกค้าวันรับรถ', right: `รวมชำระ ${money(ct.total || 0)} บาท` },
-      { info: [[[cash ? 'ราคารถ' : 'เงินดาวน์', M(cash ? inv : d.down_net ?? d.down)], ['ค่าจดทะเบียน', M(ct.reg)], ['มัดจำป้ายแดง', M(ct.plate)]],
-        [['ประกันภัย', ct.ins ? M(ct.ins) : (r.insurance || '-')], ['หัก เงินจอง', N(ct.dep)], ['ยอดชำระวันรับรถ', M(ct.net)]]] }] : []),
-    ...(s.has ? [] : [{ note: 'หมายเหตุ: ใบจองนี้ยังไม่ได้ใส่เงื่อนไขการขาย ตัวเลขยังไม่ครบ' }]),
-    { sign3: [{ t: 'พนักงานขาย', name: a.sales || '' }, { t: 'ผู้จัดการฝ่ายขาย (อนุมัติ)', name: '' }, { t: 'ฝ่ายบัญชี', name: '' }] },
-    { small: `พิมพ์จากเว็บ AT stock ${fmtD(todayISO())} · ${ok ? 'ผู้จัดการยืนยันในระบบแล้ว' : 'ยังไม่ได้ยืนยันในระบบ'} · ตัวเลขตามเงื่อนไขการขายและใบสั่งแต่งรถของใบจองนี้` }
+  const kv = [
+    ['ลูกค้า', a.cust || '', 'เซลล์', `${a.sales || ''} (${a.br || ''})`],
+    ['รุ่น / เกรด', `${a.model || ''} ${gradeShort(a.model, a.grade) || a.grade || ''}`, 'สี', a.color || ''],
+    ['เลขตัวถัง', vin || '–', 'เลขเครื่อง', c.engine || '–'],
+    ['เลขที่ใบจอง', a.no || '–', 'วันที่จอง', fmtD(a.date)],
+    ['ออกใบกำกับ', fmtD(s.idate), 'ส่งมอบ', fmtD(s.ddate)],
+    ['การซื้อ', cash ? 'ซื้อสด' : `ไฟแนนซ์ ${finFull(fin)}`, 'แคมเปญ', d.campaign || '–']
   ];
-  const spec = { title: 'ใบอนุมัติการขาย (เบิกค่าคอม)', noTitle: true, fs: 14, onePage: true, compact: true, blocks };
+  const terms = [['ราคารถ (ราคาเต็ม)', M(d.price)], ['ส่วนลดราคารถ', M(d.disc)]];
+  if (!cash) terms.push(['เงินดาวน์', M(d.down)], ['ส่วนลดดาวน์', M(d.down_disc)], ['ยอดจัด', M(d.fin_amount)], ['ดอกเบี้ย / งวด', `${d.rate ?? '–'} % · ${d.term || '–'} งวด`]);
+  const mg = [['1. Margin รถ', M(d.margin_car)], ['2. AT แคมเปญ', M(d.margin_at)], ['3. Honda แคมเปญ', M(d.margin_honda)], [`4. สิทธิพิเศษ Honda${d.privileges ? ` (${d.privileges})` : ''}`, M(d.margin_priv)], ...xpArr(d.extra_pay).map(y => [`5. ลูกค้าชำระเพิ่ม · ${y.l || ''}`, M(y.v)]), ['Margin รวม', M(s.margin)],
+    ['หัก ส่วนลดรวม', M(s.disc)], [`หัก FOC รวม (${s.foc.src || '–'})`, M(s.foc.v)], [s.bal !== null && s.bal < 0 ? 'เกิน Margin' : 'เหลือ', s.needPo ? 'ต้องทำใบสั่งแต่งก่อน' : s.bal === null ? '–' : money(Math.abs(s.bal))]];
+  // gifts (accessories PO): each item with its sale value and its FOC cost, then the totals (26/10)
+  const po = (r.flow && r.flow.po) || {}, pit = po.items || [];
+  const qn = x => Number(x.qty) || 1, gv = pit.reduce((n, x) => n + (Number(x.sale) || 0) * qn(x), 0), gc = poAutoCost(a, po) + pit.reduce((n, x) => n + poFocCost(x), 0);
+  const gifts = pit.map((x, i) => [`${i + 1}. ${x.name || ''}`, String(qn(x)), M((Number(x.sale) || 0) * qn(x)), M((Number(x.cost) || 0) * qn(x))]);
+  poAuto(a, po).filter(x => x.fee && Number((po.ac || {})[x.key])).forEach(x => gifts.push([`${gifts.length + 1}. ${x.name}`, '1', '', M(Number(po.ac[x.key]))]));
+  if (pit.length) gifts.push(['รวม', '', M(gv), M(gc)]);
+  const blocks = [
+    { h: 'ข้อมูลรถและลูกค้า' }, { kv },
+    { h: 'เงื่อนไขการขาย' }, { items: { cols: ['รายการ', 'บาท'], widths: [0.7, 0.3], rows: terms } },
+    { h: 'ของแถม (ตามใบสั่งแต่ง PO)' },
+    pit.length ? { items: { cols: ['รายการของแถม', 'จำนวน', 'มูลค่า (ราคาขาย)', 'ทุน FOC'], widths: [0.5, 0.1, 0.2, 0.2], rows: gifts } }
+      : { note: r.foc_total ? `ยังไม่มีใบสั่งแต่งรถ · FOC ตามใบจอง ${money(r.foc_total)} บาท` : 'ไม่มีของแถม / ยังไม่มีใบสั่งแต่งรถ' },
+    { h: 'Margin และยอดคงเหลือ' }, { items: { cols: ['รายการ', 'บาท'], widths: [0.7, 0.3], rows: mg } },
+    ...(s.has ? [] : [{ note: 'หมายเหตุ: ใบจองนี้ยังไม่ได้ใส่เงื่อนไขการขาย ตัวเลขยังไม่ครบ' }]),
+    { sign: ['พนักงานขาย', 'ผู้จัดการฝ่ายขาย', 'ฝ่ายบัญชี'] }
+  ];
+  const spec = { title: 'ใบอนุมัติการขาย (เบิกค่าคอม)', font: '"Sarabun"', fs: 14, onePage: true, letter: { lines: brLetter(a.br), logo: hondaLogo(), logoH: 26 },
+    meta: [`พิมพ์ ${fmtD(todayISO())}`, a.flow && a.flow.done && a.flow.done.confirmed ? 'ผู้จัดการยืนยันในระบบแล้ว' : 'ยังไม่ได้ยืนยันในระบบ'], blocks };
   openDoc(spec, docName('ใบอนุมัติการขาย', a.cust, todayISO()), { kind: 'at', id: a.id });
 }
 Object.assign(ACTIONS, {
