@@ -52,8 +52,16 @@ open(os.path.join(DIST, '.nojekyll'), 'w').write('')
 # ใบเสนอราคา (Sale Calculator): หน้าที่สร้างไว้แล้วใน quote/ ใช้ล็อกอินเดียวกัน (quote/src/README.md)
 if os.path.exists(os.path.join(ROOT, 'quote', 'index.html')):
     os.makedirs(os.path.join(DIST, 'quote'), exist_ok=True)
-    for f in ['index.html', 'gate.js']:
-        shutil.copy(os.path.join(ROOT, 'quote', f), os.path.join(DIST, 'quote', f))
+    # 10/12: เลขเวอร์ชันของหน้าใบเสนอราคา: gate.js เช็ก quote/version.json แล้วขึ้นแถบ "มีเว็บเวอร์ชันใหม่" เหมือนเว็บ AT stock
+    # (แท็บที่เปิดค้างไว้หลายวันยังรันโค้ดเก่า) · gate.js?v= กันเบราว์เซอร์ใช้ไฟล์เก่าในแคช
+    q_html, q_gate = rd(os.path.join(ROOT, 'quote', 'index.html')), rd(os.path.join(ROOT, 'quote', 'gate.js'))
+    QBUILD = hashlib.sha1((q_html + q_gate).encode('utf8')).hexdigest()[:10]
+    tag = '<script src="gate.js"></script>'
+    if q_html.count(tag) != 1: print('quote/index.html: expected one', tag); sys.exit(1)
+    q_html = q_html.replace(tag, f'<script>window.__QBUILD = \'{QBUILD}\';</script><script src="gate.js?v={QBUILD}"></script>')
+    open(os.path.join(DIST, 'quote', 'index.html'), 'w', encoding='utf8').write(q_html)
+    shutil.copy(os.path.join(ROOT, 'quote', 'gate.js'), os.path.join(DIST, 'quote', 'gate.js'))
+    open(os.path.join(DIST, 'quote', 'version.json'), 'w').write(json.dumps({'v': QBUILD}))
 open(os.path.join(DIST, 'version.json'), 'w').write(json.dumps({'v': BUILD}))
 open(os.path.join(DIST, 'check.js'), 'w', encoding='utf8').write("(() => {\n'use strict';\n" + js + '})();\n')
 r = subprocess.run(['node', '--check', os.path.join(DIST, 'check.js')], capture_output=True, text=True)

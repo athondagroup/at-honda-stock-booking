@@ -329,6 +329,26 @@
     window.__startApp();
   }
 
+  // ---- 10/12: แท็บที่เปิดค้างไว้ไม่รู้ว่ามีโค้ดใหม่ (โค้ดเก่าโหลดข้อมูลทั้งก้อนซ้ำจน egress เกิน) — เช็ก version.json
+  // ทุก 5 นาที / ตอนกลับมาที่แท็บ / 15 วินาทีหลังเปิด ถ้าไม่ตรงขึ้นแถบ "มีเว็บเวอร์ชันใหม่" + ปุ่มอัปเดตเลย (เหมือนเว็บ AT stock)
+  // ไม่รีเฟรชเองโดยไม่ถาม เพราะใบเสนอราคาที่กรอกค้างอยู่จะหาย
+  function updCheck() {
+    if (!window.__QBUILD || typeof fetch !== 'function' || document.getElementById('upd-bar')) return;
+    fetch('version.json?ts=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
+      if (!j || !j.v || j.v === window.__QBUILD || document.getElementById('upd-bar')) return;
+      const d = document.createElement('div'); d.id = 'upd-bar';
+      d.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:9999;background:#17181c;color:#fff;border-radius:12px;padding:12px 14px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.25);max-width:520px;margin:0 auto;font-size:15px';
+      d.innerHTML = '<span style="flex:1">มีเว็บเวอร์ชันใหม่</span><button type="button" style="background:#c8102e;color:#fff;border:0;border-radius:8px;padding:10px 14px;font:inherit;font-weight:600;cursor:pointer">อัปเดตเลย</button>';
+      d.querySelector('button').onclick = () => { try { location.reload(); } catch (e) { /* ignore */ } };
+      document.body.appendChild(d);
+    }).catch(() => null);
+  }
+  if (window.__QBUILD) {
+    setInterval(updCheck, 5 * 60 * 1000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') updCheck(); });
+    setTimeout(updCheck, 15000);
+  }
+
   async function boot() {
     const { data: { session } } = await sb.auth.getSession();
     if (!session) {
