@@ -90,7 +90,7 @@
             if (/CR-?V/.test(t)) return 'CR';
             if (/HR-?V/.test(t)) return 'HR';
             if (/BR-?V/.test(t)) return 'BR';
-            if (/E:?N2/.test(t)) return 'EN';
+            if (/E\s*:?\s*N\s*2/.test(t)) return 'EN';
             if (/STEP/.test(t)) return 'SW';
             if (/JAZZ/.test(t)) return 'JZ';
             return 'OT';
