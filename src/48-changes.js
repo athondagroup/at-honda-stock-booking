@@ -49,8 +49,17 @@ function matchAskBox(a) {
       ${row('สาขา', a.br, r.br)}${row('วันที่', fmtD(a.date), fmtD(r.date))}${row('เซลล์', a.sales, r.sales || '')}${row('เลขที่ใบจอง', a.rec.booking_no || '', r.no || '')}</tbody></table>
     ${can ? `<div class="flex flex-wrap gap-2 mt-2">
       <button class="btn btn-dark btn-sm" data-act="match-edit" data-id="${esc(a.id)}" data-key="${esc(r.key)}" title="แก้รุ่น เกรด สี และเลขที่ใบจองในเว็บและในชีตให้ตรงกับ IDS คิวเดิม">ใช่ ใบเดียวกัน → แก้ไขการจองตาม IDS</button>
+      <button class="btn btn-ghost btn-sm" style="border-color:var(--good);color:var(--good)" data-act="ids-wrong" data-id="${esc(a.id)}" data-key="${esc(r.key)}" title="เลขที่ใบจองตาม IDS แต่รุ่น เกรด สี ใช้ตามฟอร์มและรถที่ล็อก · เตือนจนกว่าจะแก้ IDS">ใบเดียวกัน แต่ IDS คีย์ผิด → ใช้ตามฟอร์ม (${esc([a.model !== r.model ? a.model : '', a.grade !== r.grade ? gradeShort(a.model, a.grade) : '', String(a.color || '').toUpperCase() !== String(r.color || '').toUpperCase() ? a.color : ''].filter(Boolean).join(' ') || 'ฟอร์ม')})</button>
       ${r.kind === 'booking' ? `<button class="btn btn-ghost btn-sm" data-act="match-more" data-id="${esc(a.id)}" data-key="${esc(r.key)}" data-no="${esc(r.no || '')}">ไม่ใช่ ลูกค้าจองเพิ่มอีกคัน → ลงใบจองคันที่ 2</button>` : ''}
       <button class="btn btn-ghost btn-sm" data-act="match-no" data-id="${esc(a.id)}" data-key="${esc(r.key)}">ไม่ใช่ คนละคน ชื่อซ้ำ</button></div>` : '<div class="text-xs mt-2">เซลล์เจ้าของ แอดมินสาขา หรือผู้จัดการเป็นคนยืนยัน</div>'}`);
+}
+// 9/12: IDS keyed wrong: what IDS shows and what it must be changed to, until an IDS upload matches the booking
+function idsWrongBox(a) {
+  const w = a.idsWrong, i = w.ids || {}, can = canEditBooking(a) && perms().write;
+  const diff = [i.model !== a.model ? `รุ่น ${i.model} ต้องแก้เป็น ${a.model}` : '', i.grade !== a.grade ? `เกรด ${gradeShort(i.model, i.grade) || i.grade} ต้องแก้เป็น ${gradeShort(a.model, a.grade) || a.grade}` : '', String(i.color || '').toUpperCase() !== String(a.color || '').toUpperCase() ? `สี ${i.color} ต้องแก้เป็น ${a.color}` : ''].filter(Boolean).join(' · ');
+  return box('bad', `<b>IDS คีย์ผิด รอเซลล์แก้ใน IDS</b> · ใบจอง ${esc(a.no || '')} ใน IDS ${esc(diff)}
+    <div class="text-xs mt-1">แจ้งโดย ${esc(w.role || '')} ${fmtDT(w.at)} · ใบจองใช้ตามฟอร์มและรถที่ล็อก · อัปโหลด IDS รอบที่ตรงกันแล้ว กล่องนี้หายเอง</div>
+    ${can ? `<div class="mt-2"><button class="btn btn-ghost btn-sm" data-act="ids-wrong-off" data-id="${esc(a.id)}">ยกเลิกการแจ้ง (ใช้ตาม IDS)</button></div>` : ''}`);
 }
 // unmatched booking with the same name elsewhere in IDS (other dates, branches or models)
 function nearBox(a) {

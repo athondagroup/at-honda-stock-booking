@@ -94,7 +94,7 @@ function rowState(r, D, st) {
   if (st === 'locked') return ['locked', 'pending', 'allocated'].includes(state);
   if (st === 'idscar') return state === 'idscar' && (a ? a.active : true);
   if (st === 'assign') return !!(a && a.active && !a.rec.cancel_wait && a.flow.next === 'assign');
-  if (st === 'confirm') return !!(a && (a.matchAsk || a.ownerCheck === 'pending' || a.ownerCheck === 'disputed'));
+  if (st === 'confirm') return !!(a && (a.matchAsk || a.idsWrong || a.ownerCheck === 'pending' || a.ownerCheck === 'disputed'));
   if (st === 'req') return !!(a && (a.change || (a.active && a.rec.cancel_wait)));
   if (st === 'refund') return !!(a && a.cancelled && a.rec.cancel && a.rec.cancel.refund === 'refund' && !(a.rec.refund && a.rec.refund.at));
   if (st === 'dtoday') return !!(a && a.active && a.rec.delivery_plan === D.today);

@@ -268,8 +268,12 @@ function deriveNow(key) {
     const mm = a.match;
     const ic = mm && mm.idsColor ? String(mm.idsColor).toUpperCase() : (a.color || '');
     a.specDiff = !!(mm && mm.idsModel && mm.idsGrade && (mm.idsModel !== a.model || mm.idsGrade !== a.grade || ic !== String(a.color || '').toUpperCase()));
+    // 9/12: the sales keyed IDS wrong: the booking keeps the form's model / grade / colour (the car locked for it) and asks for IDS to be
+    // fixed, while IDS still shows the values reported wrong; once IDS matches (or shows something else) the note no longer applies
+    const iw = a.rec && a.rec.ids_wrong;
+    a.idsWrong = iw && iw.ids && mm && a.specDiff && iw.ids.model === mm.idsModel && iw.ids.grade === mm.idsGrade && String(iw.ids.color || '').toUpperCase() === ic ? iw : null;
     const stillOpen = !a.cancelled && !a.demo && !(a.flow0 = flowOf(a, today)).history && !(a.flow0.done.delivered || a.flow0.lateUpdate);
-    if (mm && a.specDiff && (mm.manual || (!stillOpen && mm.status === 'matched'))) {
+    if (mm && a.specDiff && !a.idsWrong && (mm.manual || (!stillOpen && mm.status === 'matched'))) {
       a.atSpec = { model: a.model, grade: a.grade, color: a.color };
       a.model = mm.idsModel; a.grade = mm.idsGrade; a.color = ic;
       a.spec = specKey(a.model, a.grade, a.color);
@@ -280,7 +284,7 @@ function deriveNow(key) {
     a.active = !a.cancelled && !a.demo && !a.done;
     a.ageDays = a.date ? daysBetween(a.date, today) : null;
     // same customer name but a different model in IDS: a person confirms it is the same deal, or a second car
-    a.matchAsk = !!(a.match && !a.match.manual && a.active && (a.match.status === 'possible' || a.specDiff));
+    a.matchAsk = !!(a.match && !a.match.manual && a.active && !a.idsWrong && (a.match.status === 'possible' || a.specDiff));
     a.ownerCheck = ownerCheckOf(a);
     a.change = r0(a).change && r0(a).change.status === 'pending' ? r0(a).change : null;
     a.multi = r0(a).multi || null;
