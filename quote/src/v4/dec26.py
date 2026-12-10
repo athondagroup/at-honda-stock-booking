@@ -534,3 +534,24 @@ rep("""canCreateSalesSummary={!!bookingData} onSendStock={sendToStock}""", """ca
 rep("""onClose={() => setShowImagePreview(false)} />}""", """onClose={() => { setShowImagePreview(false); setQReprint(false); }} />}""")
 rep("""            const [stockBkId, setStockBkId] = useState(null);""", """            const [stockBkId, setStockBkId] = useState(null);
             const [qReprint, setQReprint] = useState(false);""")
+
+# ---------- 10/12: ใบรายละเอียดการจอง — ชุด DVP แยกเป็นรายการละชิ้น (เช่น "ชุด DVP-03 (...): คิ้วกันสาด + คิ้วบันได + ถาดท้าย" → 3 ข้อ)
+rep("        const QuoteViewModal = (", """        const qDvpSplit = (gs) => {
+            const out = [];
+            (gs || []).forEach(g => {
+                const t = String(g || '').trim(); if (!t) return;
+                const m = t.match(/^ชุด\\s*DVP[-\\s]?\\d+[^:]*:\\s*(.+)$/i);
+                if (m) m[1].split(/\\s*\\+\\s*/).map(x => x.trim()).filter(Boolean).forEach(x => out.push(x)); else out.push(t);
+            });
+            const n = Math.max(26, out.length + (out.length % 2));
+            while (out.length < n) out.push('');
+            return out;
+        };
+        const QuoteViewModal = (""")
+_h = s.index('รายการอุปกรณ์ของแถม (FOC Accessory Items)</h3>')
+_e = s.index('</h3>', _h); _t = s[_h:_h + 3000]
+assert _t.count('{gifts.slice(0, 13).map((g, i) => (') == 1 and _t.count('{gifts.slice(13, 26).map((g, i) => (') == 1 and _t.count('{i+14}.') == 1
+_t = _t.replace('{gifts.slice(0, 13).map((g, i) => (', '{(qDvpSplit(gifts)).slice(0, qDvpSplit(gifts).length / 2).map((g, i) => (', 1)
+_t = _t.replace('{gifts.slice(13, 26).map((g, i) => (', '{(qDvpSplit(gifts)).slice(qDvpSplit(gifts).length / 2).map((g, i) => (', 1)
+_t = _t.replace('<div key={i+13}', '<div key={i+qDvpSplit(gifts).length / 2}', 1).replace('{i+14}.', '{i + 1 + qDvpSplit(gifts).length / 2}.', 1)
+s = s[:_h] + _t + s[_h + 3000:]
