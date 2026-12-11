@@ -138,6 +138,8 @@ Object.assign(ACTIONS, {
       const sum = privCustom(cpk).reduce((n, y) => n + num(y.v), 0) + num(cpk.priv_hk);
       if (!num(d.margin_priv) || num(d.margin_priv) === sum) dd.margin_priv = '';
     }
+    // the seller edits from their own commission set's privileges (not the accounting's)
+    if (d.at && !dealState(a).admin && d.com && d.com.at) { COM_PRIV.forEach(k => { dd[k] = d.com[k] ?? ''; }); dd.priv_custom = privCustom(d.com).map(y => ({ ...y })); dd.margin_priv = ''; }
     S.modal.campMatch = null;
     // a margin on the car saved by the old rule (on the price with the add-on / cut) is worked out again on the real car price (10/11)
     if (d.at && !termEmpty(dd.margin_car)) { const xx = termsCtxAt(a, derive()), stp = marginStdFor(xx, dd.campaign_id), oldAuto = Math.round((num(d.price) - num(d.paint)) * stp.pct);
