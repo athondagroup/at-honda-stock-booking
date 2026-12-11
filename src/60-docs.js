@@ -2,7 +2,8 @@
 // The page runs inside claude.ai, where the browser's print dialog is not available. Each form is drawn onto a canvas
 // (A4, with the page's Thai font) and handed to the viewer as a PDF or a PNG through the downloads capability.
 // No outside library: the PDF holds one JPEG per A4 page.
-const DOC_W = 794, DOC_PAGE_H = 1123, DOC_SCALE = 2, DOC_M = 46;   // A4 at 96 dpi, drawn at 2× for sharp text
+const DOC_W = 794, DOC_PAGE_H = 1123, DOC_SCALE = 2, DOC_M = 28;   // 11/12: 0.75 cm side margins on every form (was 46)
+//   // A4 at 96 dpi, drawn at 2× for sharp text
 const DOC_FONT = '"IBM Plex Sans Thai", "Noto Sans Thai", Loma, Tahoma, sans-serif';
 const docSeg = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('th', { granularity: 'word' }) : null;
 function docWrap(ctx, text, w) {
@@ -24,7 +25,7 @@ async function docCanvas(spec) {
   const PW = spec.landscape ? 1123 : 794, DOC_PAGE_H = spec.landscape ? 794 : 1123;   // landscape A4 (1/12: commission sheet)
   // 11/12: DOC_W / DOC_M = the layout width and side margin (spec.margin, px at 96 dpi); a one-page form shrunk to fit is laid out wider
   // so it still fills the sheet's width, with the margin it asked for
-  let DOC_W = PW, DOC_M = spec.margin ?? 46;
+  let DOC_W = PW, DOC_M = spec.margin ?? 28;
   const FF = spec.font ? `${spec.font}, ${DOC_FONT}` : DOC_FONT;   // an official form can ask for Sarabun (23/10)
   try { await document.fonts.load(`16px ${FF}`); await document.fonts.load(`600 16px ${FF}`); await document.fonts.load(`700 16px ${FF}`); } catch (e) { /* use what is there */ }
   const imgs = await Promise.all(spec.blocks.map(b => b.img && !spec.noImg ? docLoadImg(b.img) : null));

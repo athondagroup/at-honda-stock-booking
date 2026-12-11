@@ -130,7 +130,7 @@ const thMonth = ym => { const [y, m] = String(ym).split('-').map(Number); return
 // draws the sheet on the document canvas (60-docs.js calls spec.paint for the measure pass and the draw pass)
 function saleAppPaint(D0) {
   return (ctx, draw, FF) => {
-    const PW = 794, M = 40, W = PW - M * 2; let y = 30;
+    const PW = 794, M = 28, W = PW - M * 2; let y = 30;   // 11/12: 0.75 cm sides like every form
     const font = (sz, wt = 400) => { ctx.font = `${wt} ${sz}px ${FF}`; };
     const tx = (t, x, yy, o = {}) => { if (!draw) return; ctx.fillStyle = o.c || '#111'; ctx.textAlign = o.a || 'left'; ctx.textBaseline = 'top'; ctx.fillText(String(t ?? ''), x, yy); };
     const hl = (x1, x2, yy, w = 1, c = '#111') => { if (!draw) return; ctx.save(); ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, yy); ctx.lineTo(x2, yy); ctx.stroke(); ctx.restore(); };
