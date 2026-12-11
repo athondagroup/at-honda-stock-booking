@@ -40,7 +40,7 @@
                             const fnTotal = isCash ? 0 : Math.round(finAmt * fnRate / 100 * fnYears * fnPct / 100 * 100 / 107);   // 11/12: ถอด VAT × 100/107
                             const fnStep1 = atStep === 'step1';
                             // 11/12: บัญชี สูงสุด 6 ปี (fnTotal) · เซลล์ สูงสุด 5 ปี (fnSalesAmt) แบ่ง 20%
-                            const fnSalesAmt = isCash ? 0 : Math.round(finAmt * fnRate / 100 * Math.min(5, (salesSummaryTerm || 0) / 12) * fnPct / 100 * 100 / 107);
+                            const fnSalesAmt = isCash ? 0 : Math.round(financeAmount * fnRate   /* 12/12: seller's share without the credit-protection insurance */ / 100 * Math.min(5, (salesSummaryTerm || 0) / 12) * fnPct / 100 * 100 / 107);
                             const fnAt = fnStep1 ? Math.round(fnSalesAmt * 0.2) : 0;
                             const docNo = `SS-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${String((bookingData?.customerPhone || '').replace(/\D/g, '').slice(-4) || '0000')}`;
                             const KV = ({ k, v, b }) => <div className="ss-kv"><span>{k}</span><span className={`num${b ? ' b' : ''}`}>{v}</span></div>;

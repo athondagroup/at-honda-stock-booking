@@ -142,8 +142,8 @@ function claimMgrRows(D, R) {
 function claimFn(a) {
   const d = (a.rec && a.rec.deal) || {}; if (!d.at || isCash(a.rec)) return null;
   const r = Number(d.rate), t = parseInt(d.term, 10), p = d.fn_pct === undefined || d.fn_pct === null || d.fn_pct === '' ? 8 : Number(d.fn_pct);
-  if (!(d.fin_amount && r > 0 && t > 0 && p > 0)) return 0;
-  return d.at_step === '1' ? Math.round(d.fin_amount * r / 100 * Math.min(t / 12, 5) * p / 100 * 100 / 107 * 0.2 * 100) / 100 : 0;
+  const fa = fnSalesBase(d); if (!(fa > 0 && r > 0 && t > 0 && p > 0)) return 0;
+  return d.at_step === '1' ? Math.round(fa * r / 100 * Math.min(t / 12, 5) * p / 100 * 100 / 107 * 0.2 * 100) / 100 : 0;
 }
 const claimFnTxt = a => { const v = claimFn(a); return v === null ? '<span class="text-muted">ซื้อสด</span>' : (a.rec.deal || {}).at_step === '1' ? money2(v) : '<span class="text-muted" title="ไม่ใช่ Step ช่อง 1">0</span>'; };
 const money2 = v => Number(v || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });

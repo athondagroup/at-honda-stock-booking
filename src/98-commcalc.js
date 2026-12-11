@@ -160,7 +160,8 @@ function crRow(a, D, run) {
   const d = a.rec.deal || {}, s = saleSum(a, D), cash = isCash(a.rec), set = (run.cars || {})[a.id] || {};
   const chK = set.mg ? 'MG' : cash ? 'S1' : set.ch === 'ST' ? 'ST' : CR_CH[d.at_step] || '', ch = chK ? CommCalc.CH[chK] : '';
   const r = { name: a.cust || '', channel: ch, margin: s.margin === null ? '' : s.margin, foc: num(s.disc) + num(s.foc.v), acc: crAcc(a), ins: crIns(d).map(t => ({ type: t })), ontop: num(set.ontop), fnShare: chK === 'ST' ? num(set.fs) / 100 : 0 };
-  if (!cash && d.fin_amount && d.rate !== null && d.term) { r.fnAmount = d.fin_amount; r.fnRate = d.rate; r.fnYears = num(d.term) / 12; r.fnPct = d.fn_pct ?? 8; }
+  if (!cash && d.fin_amount && d.rate !== null && d.term) { r.fnAmount = fnSalesBase(d);   // 12/12: without the credit-protection insurance taken out of the down payment
+ r.fnRate = d.rate; r.fnYears = num(d.term) / 12; r.fnPct = d.fn_pct ?? 8; }
   const warn = [];
   if (!chK) warn.push('ยังไม่ระบุช่อง STEP');
   if (chK === 'ST' && !num(set.fs)) warn.push('STOCK: ยังไม่ใส่ Fn %');

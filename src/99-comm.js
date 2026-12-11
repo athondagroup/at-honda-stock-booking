@@ -171,7 +171,10 @@ function campIns(camp, id) {
 function fnDefault(x, o) { return /HLTC/i.test(o.fin_co || x.finCo || '') && x.dsp && /CR-?V|ACCORD|STEP|AVANCIER/i.test(x.model || '') ? 6 : 8; }
 // คอม FN (11/12): ยอดจัด × ดอกเบี้ย × ปี (สูงสุด 6) × % แล้วถอด VAT × 100/107
 // คอม FN (11/12): บัญชี counts up to 6 years; the sales' figure up to 5 years, of which the sales get 20% (the quote: Step ช่อง 1)
-const fnSales = o => fnAmount(o, 5);
+// 12/12 (user): the seller's finance commission is on the amount financed WITHOUT the credit-protection insurance taken out of the down
+// payment (it raises ยอดจัด for the finance company); e.g. เสาร์วภา 578,674 − 9,424 = 569,250 → share 575
+const fnSalesBase = o => num(o && o.fin_amount) - (o && o.ins_credit_by === 'down' ? num(o.ins_credit) : 0);
+const fnSales = o => fnAmount({ ...o, fin_amount: fnSalesBase(o) }, 5);
 const fnShareText = (o) => { const v = fnSales(o); return `เซลล์ (สูงสุด 5 ปี) ${money(v)} บาท · แบ่ง 20% = ${money(Math.round(v * 0.2))} บาท${o && o.at_step === '1' ? '' : ' (ไม่ใช่ Step ช่อง 1)'}`; };
 function fnAmount(o, maxY = 6) { const r = Number(o.rate), t = parseInt(o.term, 10), p = Number(o.fn_pct); return o.fin_amount && r > 0 && t > 0 && p > 0 ? Math.round(o.fin_amount * r / 100 * Math.min(t / 12, maxY) * p / 100 * 100 / 107) : 0; }
 function commFinAmount(c) { const n = num(c.price) - num(c.discount) - num(c.down); return num(c.price) && n > 0 ? n : null; }
