@@ -128,7 +128,7 @@ function claimMgrView(D) {
   return `<div class="flex flex-wrap items-center gap-3 mb-3"><h1 class="font-head text-2xl font-semibold flex-1">อนุมัติค่าคอม</h1>${['sheet', 'exec', 'sum'].includes(tab) ? claimRoundSel(D, st) : ''}</div>
     <div class="flex flex-wrap gap-2 mb-3">${tb('wait', 'รอยืนยันรายคัน', sets.length)}${tb('sheet', 'ใบสรุปรอตรวจ', crSheetCount(D, st.round, 'sent'))}${tb('exec', 'รอผู้บริหาร', crSheetCount(D, st.round, 'mgr_ok'))}${tb('ready', 'ข้อมูลครบ · เซลล์ยังไม่ส่ง', claimMgrRows(D, st.round).ready.length)}${tb('back', 'ส่งกลับ', back.length)}${tb('sum', 'ภาพรวมรอบ', 0)}</div>${body}`;
 }
-function crSheetCount(D, R, want) { return crSellers(D, R).filter(x => x.ok && crState(D, R, x.s) === want).length;
+function crSheetCount(D, R, want) { return crSellers(D, R).filter(x => (x.ok || x.empty) && crState(D, R, x.s) === want).length;
 }
 // 30/11: managers and the executive see every car of their branches whose data is complete (and the ones still missing data),
 // not only what the sales sent; they can confirm a seller's complete cars at once (a claim made by the manager)
