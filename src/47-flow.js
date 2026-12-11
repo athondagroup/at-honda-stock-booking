@@ -26,7 +26,8 @@ function focFits(i, model) {
   if (/สำหรับรุ่น\s*turbo/i.test(t) && hev) return false;
   if (/สำหรับรุ่น\s*e\s*:?\s*hev/i.test(t) && !hev) return false;
   if (/ไม่สามารถติดตั้ง[^·]*turbo/i.test(t) && !hev && /^CITY/i.test(model || '')) return false;
-  if (i.cat === 'DVP Package' && /^CITY/i.test(model || '') && /ehev|e:hev/i.test(i.name || '') !== hev && /CITY/i.test(i.name || '')) return false;
+  // City sedan only (DVP-01 petrol / DVP-02 e:HEV); City Hatchback has one package (DVP-03) for both (12/12: it vanished for e:HEV)
+  if (i.cat === 'DVP Package' && /^CITY/i.test(model || '') && !/HATC/i.test(model || '') && /ehev|e:hev/i.test(i.name || '') !== hev && /CITY/i.test(i.name || '') && !/HATC/i.test(i.name || '')) return false;
   return true;
 }
 // the owner sales, the branch admin, or the manager of the booking's branch (the executive: every branch)
