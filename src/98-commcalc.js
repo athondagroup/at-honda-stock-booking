@@ -149,12 +149,15 @@ function crIns(d) {
 // accessories the customer paid for (ใบสั่งแต่งรถ): Honda genuine 5% · Ultimate Care 10% (200 if discounted) · other brands 20% of what is left over FOC
 function crAcc(a) {
   const po = (a.rec.flow && a.rec.flow.po) || {};
-  return (po.items || []).filter(x => x.cpay && poCharge(x) > 0).map(x => {
-    const price = poCharge(x);
+  // 12/12: what the customer pays for the item: the typed price, else its sale price (a price saved as null counted 0 before)
+  const chg = x => x.cprice !== undefined && x.cprice !== null && x.cprice !== '' ? num(x.cprice) : (/^ATG-/.test(x.part || '') || x.custom ? 0 : num(x.sale));
+  return (po.items || []).filter(x => x.cpay && chg(x) > 0).map(x => {
+    const price = chg(x);
     if (/ultimate/i.test(x.cat || '') || x.ucare) return { kind: 'ult', price, discounted: num(x.sale) > 0 && price < num(x.sale) };
-    if (/honda แท้/i.test(x.vendor || '')) return { kind: 'genuine', price };
+    // 12/12 (user): Honda genuine parts the customer pays IN FULL: 5% of the price before VAT (a part-paid one earns nothing)
+    if (/honda แท้/i.test(x.vendor || '')) return num(x.sale) > 0 && price < num(x.sale) ? null : { kind: 'genuine', price };
     return { kind: 'alt', price, foc: num(x.cost) * (num(x.qty) || 1) };
-  });
+  }).filter(Boolean);
 }
 function crRow(a, D, run) {
   const d = a.rec.deal || {}, s = saleSum(a, D), cash = isCash(a.rec), set = (run.cars || {})[a.id] || {};
