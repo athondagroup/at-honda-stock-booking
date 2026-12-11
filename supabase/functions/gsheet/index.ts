@@ -71,6 +71,12 @@ Deno.serve(async (req) => {
       const vin = String(body.vin || "").toUpperCase().trim(), ref = String(body.ref || "").toUpperCase().trim();
       if (vin && !/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)) return out({ code: "bad_request" }, 400);
       if (!vin && !/^[A-Z0-9]{6,20}$/.test(ref)) return out({ code: "bad_request" }, 400);
+      // 11/12: never clear the cell of a car IDS already allocated to its lock's booking (status "done" with an IDS booking no.):
+      // on 10/12 a browser cleared four such cells (SPH K38 …). Holds whatever version of the page sends the request.
+      if (vin && !String(body.value ?? "").trim()) {
+        const { data: dl } = await sb.from("docs").select("id").eq("col", "locks").eq("data->>vin", vin).eq("data->>status", "done").not("data->ids_done->>no", "is", null).limit(1);
+        if (dl && dl.length) return out({ code: "ids_done", lock: dl[0].id });
+      }
       const tw = await token(JSON.parse(SA), !body.dry);
       const base = `https://sheets.googleapis.com/v4/spreadsheets/${CELL_SHEET}`;
       const stock: Record<string, any> = {};

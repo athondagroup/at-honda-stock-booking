@@ -113,6 +113,7 @@ async function ltSheet(id, value, expect, force, quiet, opt) {
     expect_quota: l.imported && l.sheet_text ? l.sheet_text : (l.sheet_quota && l.sheet_quota.value ? String(l.sheet_quota.value).replace(/^[A-HJ-NPR-Z0-9]{17}\s*/i, '') : undefined), stock_only: !!(opt && opt.stockOnly) };
   let res;
   try {
+    if (window.__STALE && live) throw { code: 'stale' };   // 11/12: an old copy of the page (a newer one is out) never writes the sheet; retried after the update
     const mcp = await gsUse(); if (!mcp) throw { code: 'nomcp' };
     if (live) { const r = await mcp.callTool('Google Sheets', 'lock_cell', input, { cache: false }); res = idsGsPayload(r) || { code: 'error' }; }
     else res = await ltSheetDry(mcp, input);
@@ -135,7 +136,7 @@ async function ltSheet(id, value, expect, force, quiet, opt) {
 function ltSheetWhy(r) {
   const c = r && (r.error || r.code);
   return c === 'not_found' ? 'ไม่พบรถ / Quota นี้ในชีต' : c === 'read_error' ? `อ่านชีตไม่สำเร็จ${r.tabs ? ' (' + r.tabs.join(', ') + ')' : ''} ยังไม่เขียน จะลองใหม่` : c === 'dup' ? `พบรถนี้ซ้ำในชีต ${(r.where || []).join(', ')} ยังไม่เขียน ตรวจชีตก่อน`
-    : c === 'conflict' ? `ช่องในชีตเป็น "${r.current || ''}"` : c === 'not_granted' ? 'ไม่มีสิทธิ์เขียนชีต' : 'เขียนชีตไม่สำเร็จ ลองใหม่ภายหลัง';
+    : c === 'conflict' ? `ช่องในชีตเป็น "${r.current || ''}"` : c === 'ids_done' ? 'IDS จัดสรรคันนี้ให้ใบจองแล้ว ไม่ล้างชื่อในชีต' : c === 'stale' ? 'เว็บในเครื่องนี้เป็นเวอร์ชันเก่า กดอัปเดตก่อน' : c === 'not_granted' ? 'ไม่มีสิทธิ์เขียนชีต' : 'เขียนชีตไม่สำเร็จ ลองใหม่ภายหลัง';
 }
 // the preview: read the real sheet (connector, read only) and work out where the lock would go — nothing is written (24/11)
 async function ltSheetDry(mcp, input) {

@@ -230,6 +230,7 @@ function bkStuck(a, D) { return !!bkStuckWhy(a, D); }
 function updCheck() {
   if (!window.__BUILD || typeof fetch !== 'function') return;
   fetch('version.json?ts=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
+    if (j && j.v && j.v !== window.__BUILD) window.__STALE = true;   // 11/12: writes to the sheet stop until the page is updated
     if (!j || !j.v || j.v === window.__BUILD || document.getElementById('upd-bar')) return;
     const d = document.createElement('div'); d.id = 'upd-bar';
     d.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:60;background:#17181c;color:#fff;border-radius:12px;padding:12px 14px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.25);max-width:520px;margin:0 auto';

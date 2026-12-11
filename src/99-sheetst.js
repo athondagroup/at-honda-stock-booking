@@ -187,6 +187,7 @@ Object.assign(ACTIONS, {
   async 'al-sheet'(el) {
     const D = derive(), c = D.cars.get(el.dataset.vin); if (!c || !carAlloc(c) || !(typeof ltCan === 'function' && ltCan())) return;
     const input = { br: c.br, vin: c.vin, ref: c.ref || '', value: String(c.cust), expect: el.dataset.cur || '', force: true, stock_only: true };
+    if (window.__STALE) { toast('เว็บในเครื่องนี้เป็นเวอร์ชันเก่า กดอัปเดตก่อน', 'bad'); return; }
     if (!window.__WEB) { toast(`เว็บตัวอย่างไม่เขียนชีตจริง · เว็บจริงจะเขียน "${input.value}" ลงช่องใบจองของ ${c.vin}`); return; }
     el.disabled = true;
     let res = null; try { const mcp = await gsUse(); if (mcp) res = idsGsPayload(await mcp.callTool('Google Sheets', 'lock_cell', input, { cache: false })); } catch (e) { res = { code: (e && e.code) || 'error' }; }
