@@ -217,13 +217,15 @@ function comTypedPriv(x, v) {
 }
 function dealComPick(d, a) {
   if (d.com && d.com.at) return { ...d.com, from: d.com.src || 'เซลล์เลือก (ค่าคอม)' };
+  // 11/12: rows + an amount typed into สิทธิพิเศษ Honda, of the save the set comes from
+  const typed = o => { try { return comTypedPriv(termsCtxAt(a, derive()), o); } catch (e) { return privCustom(o); } };
   // confirmed for the commission before the two sets started (user 1/12: "ใช้ยอดเดิม"): the sale terms as confirmed
-  if (claimPre(a)) return { campaign_id: d.campaign_id || null, ...Object.fromEntries(COM_PRIV.map(k => [k, d[k] ?? null])), priv_custom: privCustom(d), from: 'ผจก. ยืนยันเบิกก่อนแยกชุดค่าคอม · ใช้ยอดเดิม' };
+  if (claimPre(a)) return { campaign_id: d.campaign_id || null, ...Object.fromEntries(COM_PRIV.map(k => [k, d[k] ?? null])), priv_custom: typed(d), from: 'ผจก. ยืนยันเบิกก่อนแยกชุดค่าคอม · ใช้ยอดเดิม' };
   // older bookings: the seller's last own save, else the first entry (the booking / quotation); the campaign the seller picked if kept
   const vs = [...(d.hist || []), d], sv = [...vs].reverse().find(v => /^เซลล์/.test(v.role || '')), b = sv || vs[0] || d;
   // nothing the seller declared on record (keyed before the campaign field existed): the commission follows the sale terms
-  if (!sv && (d.sales_camp_id === undefined || d.sales_camp_id === null || d.sales_camp_id === '') && !b.campaign_id) return { campaign_id: d.campaign_id || null, ...Object.fromEntries(COM_PRIV.map(k => [k, d[k] ?? null])), priv_custom: privCustom(d), from: 'ตามเงื่อนไขขาย (ไม่มีข้อมูลที่เซลล์เลือกไว้)' };
-  const p = Object.fromEntries(COM_PRIV.map(k => [k, b[k] ?? null])); p.priv_custom = privCustom(b);
+  if (!sv && (d.sales_camp_id === undefined || d.sales_camp_id === null || d.sales_camp_id === '') && !b.campaign_id) return { campaign_id: d.campaign_id || null, ...Object.fromEntries(COM_PRIV.map(k => [k, d[k] ?? null])), priv_custom: typed(d), from: 'ตามเงื่อนไขขาย (ไม่มีข้อมูลที่เซลล์เลือกไว้)' };
+  const p = Object.fromEntries(COM_PRIV.map(k => [k, b[k] ?? null])); p.priv_custom = typed(b);
   const cid = d.sales_camp_id !== undefined && d.sales_camp_id !== null && d.sales_camp_id !== '' ? d.sales_camp_id : b.campaign_id || null;
   if (cid === 'other') return { campaign_id: d.campaign_id || null, ...p, from: 'เซลล์พิมพ์ชื่อแคมเปญเอง · ใช้แคมเปญตามบัญชี' };
   if (cid === b.campaign_id && !termEmpty(b.margin_honda)) p.margin_honda = b.margin_honda;
@@ -234,7 +236,10 @@ function dealCom(a, D) {
   const d = a.rec.deal || {}; if (!d.at) return null;
   const c0 = COM_CACHE.get(d); if (c0 && c0.v === S.dataV) return c0.r;
   const p = dealComPick(d, a), pend = !p.campaign_id || p.campaign_id === 'pending';
-  const same = (p.campaign_id || '') === (d.campaign_id || '') && COM_PRIV.every(k => String(p[k] ?? '') === String(d[k] ?? '')) && comPcKey(p) === comPcKey(d) && (termEmpty(p.margin_honda) || num(p.margin_honda) === num(d.margin_honda));
+  // 11/12: an amount typed into the accounting's สิทธิพิเศษ Honda (beyond its privileges) counts as one of its rows, so a seller's set
+  // without it is not "the same" (it showed the accounting margin 138,570 instead of the seller's)
+  const xA = termsCtxAt(a, D || derive()), accRows = JSON.stringify(comTypedPriv(xA, d).map(y => [y.l, y.v]));
+  const same = (p.campaign_id || '') === (d.campaign_id || '') && COM_PRIV.every(k => String(p[k] ?? '') === String(d[k] ?? '')) && comPcKey(p) === accRows && (termEmpty(p.margin_honda) || num(p.margin_honda) === num(d.margin_honda));
   let r;
   if (same) r = { same: true, pick: p, pend, campaign: d.campaign, privileges: d.privileges, margin_honda: num(d.margin_honda), margin_priv: num(d.margin_priv), margin: num(d.margin), diff: 0, bad: '' };
   else {

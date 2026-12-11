@@ -65,7 +65,7 @@ function claimCarCard(a, D, o) {
     <div class="flex items-start gap-2"><b class="flex-1 min-w-0">${esc(a.model || '')} ${esc(a.grade || '')} · ${esc(a.color || '')}</b>${gaps.length ? `<span class="text-xs font-semibold" style="color:var(--bad)">ขาด ${gaps.length}</span>` : o.pick ? '<span class="text-xs font-semibold" style="color:var(--good)">ครบ</span>' : ''}</div>
     <div class="text-xs text-muted"><a class="underline" data-act="at-open" data-id="${esc(a.id)}">${esc(a.cust || '')}</a> · ${esc(atVin(a) || 'ยังไม่ match เลขตัวถัง')}${(soldInv(a, D) || {}).idate ? ' · ใบกำกับ ' + fmtD(soldInv(a, D).idate) : ''}${a.flow && a.flow.deliveredDate ? ' · ส่งมอบ ' + fmtD(a.flow.deliveredDate) : ''}</div>
     ${claimPayBox(a)}
-    ${s.has ? `<div class="text-xs mt-2 text-muted">Margin ${money(s.margin)} − ส่วนลด ${money(num(s.disc))} − FOC ${s.needPo ? '—' : money(num(s.foc.v))} = <b style="color:${s.bal !== null && s.bal < 0 ? 'var(--bad)' : 'var(--good)'}">${esc(bal)}</b></div>` : ''}
+    ${s.has ? `<div class="text-xs mt-2 text-muted">Margin ${money(s.margin)} − ส่วนลด ${money(num(s.disc))} − FOC ${s.needPo ? '—' : money(num(s.foc.v))} = <b style="color:${s.bal !== null && s.bal < 0 ? 'var(--bad)' : 'var(--good)'}">${esc(bal)}</b> · คอม FN แบ่ง ${claimFnTxt(a)}</div>` : ''}
     ${dealComNote(a, D, true)}${s.com && s.com.pend ? '<div class="text-xs mt-1" style="color:var(--warn)">ยังไม่ได้เลือกแคมเปญ Honda · Honda แคมเปญในค่าคอม = 0</div>' : ''}${o.pick || (c && c.status === 'back') ? `<div class="mt-1">${dealComBtn(a)}</div>` : ''}
     ${gaps.length ? `<ul class="text-xs mt-1" style="color:var(--bad)">${gaps.map(g => `<li>• ${esc(g)}</li>`).join('')}</ul><button class="text-xs underline mt-1" data-act="at-open" data-id="${esc(a.id)}">เปิดใบจองเพื่อเติมข้อมูล</button>` : ''}
     ${c && c.status === 'back' ? `<div class="text-xs mt-1 p-2 rounded" style="background:var(--warn-soft);color:var(--warn)">ผจก. ส่งกลับ: ${esc(c.back_why || '')}${c.back_by ? ' · ' + esc(c.back_by) : ''}</div>` : ''}
@@ -108,11 +108,11 @@ function claimMgrView(D) {
   const wait = rows.filter(x => x.c.status === 'sent'), ok = rows.filter(x => x.c.status === 'ok' && x.c.round === st.round), back = rows.filter(x => x.c.status === 'back');
   const tb = (k, t, n) => `<button class="btn btn-sm ${tab === k ? 'btn-dark' : 'btn-ghost'}" data-act="cl-tab" data-v="${k}">${t}${n ? ` <span class="badge">${n}</span>` : ''}</button>`;
   const sets = [...new Set(wait.map(x => x.c.batch))];
-  const th = '<tr><th>รถ</th><th>ลูกค้า</th><th>ใบกำกับ</th><th>ส่งมอบ</th><th class="text-right">ต้องชำระ</th><th class="text-right">รับแล้ว</th><th>ชำระครบ</th><th class="text-right">Margin</th><th class="text-right">ส่วนลด</th><th class="text-right">FOC</th><th class="text-right">เหลือ/เกิน</th><th></th></tr>';
+  const th = '<tr><th>รถ</th><th>ลูกค้า</th><th>ใบกำกับ</th><th>ส่งมอบ</th><th class="text-right">ต้องชำระ</th><th class="text-right">รับแล้ว</th><th>ชำระครบ</th><th class="text-right">Margin</th><th class="text-right">ส่วนลด</th><th class="text-right">FOC</th><th class="text-right">เหลือ/เกิน</th><th class="text-right">คอม FN แบ่ง</th><th></th></tr>';
   const tr = (x, act) => { const s = saleSum(x.a, D), inv = soldInv(x.a, D) || {}, pf = payFullDate(x.a), M = v => v === null || v === undefined ? '—' : money(v);
     return `<tr class="cursor-pointer" data-act="at-open" data-id="${esc(x.a.id)}"><td>${esc(x.a.model || '')} ${esc(x.a.grade || '')} ${esc(x.a.color || '')}<div class="text-xs text-muted code">${esc(atVin(x.a) || '')}</div></td><td>${esc(x.a.cust || '')}</td><td class="nowrap">${inv.idate ? fmtD(inv.idate) : '—'}</td><td class="nowrap">${x.a.flow && x.a.flow.deliveredDate ? fmtD(x.a.flow.deliveredDate) : '—'}</td>
       <td class="num text-right">${M(payRequired(x.a))}</td><td class="num text-right">${money(payPaid(x.a))}</td><td class="nowrap">${pf ? fmtD(pf) : '<span style="color:var(--bad)">ยังไม่ครบ</span>'} · ${payItems(x.a).length} ใบ</td>
-      <td class="num text-right">${M(s.margin)}${s.com && !s.com.same ? `<div class="text-xs nowrap" style="color:var(--warn)">≠ บัญชี ${money(s.marginAcct)}</div>` : ''}</td><td class="num text-right">${money(num(s.disc))}</td><td class="num text-right">${s.needPo ? '—' : money(num(s.foc.v))}</td><td class="num text-right font-semibold">${s.needPo ? 'ต้องทำใบสั่งแต่งก่อน' : M(s.bal)}</td>
+      <td class="num text-right">${M(s.margin)}${s.com && !s.com.same ? `<div class="text-xs nowrap" style="color:var(--warn)">≠ บัญชี ${money(s.marginAcct)}</div>` : ''}</td><td class="num text-right">${money(num(s.disc))}</td><td class="num text-right">${s.needPo ? '—' : money(num(s.foc.v))}</td><td class="num text-right font-semibold">${s.needPo ? 'ต้องทำใบสั่งแต่งก่อน' : M(s.bal)}</td><td class="num text-right">${claimFnTxt(x.a)}</td>
       <td data-act="nop">${act ? `<div class="flex gap-1 nowrap"><button class="btn btn-dark btn-sm" data-act="cl-ok-one" data-id="${esc(x.a.id)}">ยืนยันคันนี้</button>${s.com && !s.com.same ? `<button class="btn btn-ghost btn-sm" data-act="cl-com-acct" data-id="${esc(x.a.id)}">แก้ให้ตรงกับบัญชี</button>` : ''}<button class="btn btn-ghost btn-sm" data-act="dcom-open" data-mgr="1" data-id="${esc(x.a.id)}">แก้คันนี้เอง</button><button class="btn btn-ghost btn-sm" data-act="cl-back-open" data-id="${esc(x.a.id)}">ส่งกลับคันนี้…</button></div>` : ''}</td></tr>`; };
   let body = '';
   if (tab === 'wait') body = sets.length ? sets.map(b => { const xs = wait.filter(x => x.c.batch === b), c0 = xs[0].c;
@@ -138,6 +138,15 @@ function claimMgrRows(D, R) {
   const p = claimPool(D, rows.map(x => ({ ...x, c: claimOf(x.a) })));
   return { ready: p.ready, todo: p.todo };
 }
+// 11/12: the seller's finance-commission share of a car (max 5 years, without VAT; 20% when AT Step ช่อง 1) as on the round sheet
+function claimFn(a) {
+  const d = (a.rec && a.rec.deal) || {}; if (!d.at || isCash(a.rec)) return null;
+  const r = Number(d.rate), t = parseInt(d.term, 10), p = d.fn_pct === undefined || d.fn_pct === null || d.fn_pct === '' ? 8 : Number(d.fn_pct);
+  if (!(d.fin_amount && r > 0 && t > 0 && p > 0)) return 0;
+  return d.at_step === '1' ? Math.round(d.fin_amount * r / 100 * Math.min(t / 12, 5) * p / 100 * 100 / 107 * 0.2 * 100) / 100 : 0;
+}
+const claimFnTxt = a => { const v = claimFn(a); return v === null ? '<span class="text-muted">ซื้อสด</span>' : (a.rec.deal || {}).at_step === '1' ? money2(v) : '<span class="text-muted" title="ไม่ใช่ Step ช่อง 1">0</span>'; };
+const money2 = v => Number(v || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
 function claimReadyMgr(D, st, th, tr) {
   const { ready, todo } = claimMgrRows(D, st.round), by = {}; ready.forEach(x => (by[x.a.sales || ''] ||= []).push(x));
   const grp = Object.entries(by).sort((p, q) => q[1].length - p[1].length).map(([s, xs]) => `<div class="card p-3 mb-3"><div class="flex flex-wrap items-center gap-2 mb-2"><b class="text-base">${salesName(s)}</b><span class="text-xs text-muted">${xs.length} คัน · เซลล์ยังไม่ได้ส่งเบิก</span><span class="flex-1"></span>
@@ -240,7 +249,7 @@ Object.assign(ACTIONS, {
   async 'cl-com-acct'(el) {
     if (!claimApprover()) return; const a = atById(el.dataset.id), c = a && claimOf(a); if (!a || !c || c.status !== 'sent' || !claimScopeOk(a)) return;
     const d = a.rec.deal || {}; el.disabled = true;
-    const com = { campaign_id: d.campaign_id || 'pending', ...Object.fromEntries(COM_PRIV.map(k => [k, d[k] ?? null])), priv_custom: privCustom(d), ...actor(), src: 'ผจก. แก้ให้ตรงกับบัญชี' };
+    const com = { campaign_id: d.campaign_id || 'pending', ...Object.fromEntries(COM_PRIV.map(k => [k, d[k] ?? null])), priv_custom: comTypedPriv(termsCtxAt(a, derive()), d), ...actor(), src: 'ผจก. แก้ให้ตรงกับบัญชี' };
     if (await saveFlow(a, { deal: { ...d, com, com_hist: [...(d.com_hist || []), d.com || { ...dealComPick(d, a), at: null }].slice(-20) } }, 'ผจก. แก้แคมเปญค่าคอมให้ตรงกับบัญชี')) toast('แก้ให้ตรงกับบัญชีแล้ว · กดยืนยันคันนี้ต่อได้', 'good');
     render();
   },
