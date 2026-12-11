@@ -162,7 +162,8 @@ Object.assign(ACTIONS, {
     if (!st.admin) {
       vals.sales_camp_id = vals.campaign_id; vals.sales_camp = vals.campaign; vals.com = { campaign_id: vals.campaign_id, ...Object.fromEntries(COM_PRIV.map(k => [k, vals[k] ?? null])), priv_custom: comTypedPriv(x, vals), ...actor(), src: 'เงื่อนไขขายที่เซลล์บันทึก' };
       const admTouched = !st.first && (prev.adm_camp_by || [...(prev.hist || []), prev].some(h => /แอดมิน|ผู้บริหาร|ผู้จัดการ/.test(h.how || '')));
-      if (admTouched) Object.assign(vals, termsRecord(x, { ...v, campaign_id: prev.campaign_id || '', ...Object.fromEntries(COM_PRIV.map(k => [k, prev[k] ?? ''])), margin_honda: prev.margin_honda ?? '', margin_priv: prev.margin_priv ?? '' }, paint), { adm_mode: prev.adm_mode || null, adm_file: prev.adm_file || null });
+      S.modal.admKept = !!admTouched;
+      if (admTouched) Object.assign(vals, termsRecord(x, { ...v, campaign_id: prev.campaign_id || '', ...Object.fromEntries(COM_PRIV.map(k => [k, prev[k] ?? ''])), priv_custom: privCustom(prev), margin_honda: prev.margin_honda ?? '', margin_priv: prev.margin_priv ?? '' }, paint), { adm_mode: prev.adm_mode || null, adm_file: prev.adm_file || null });
     }
     else { vals.sales_camp_id = v.sales_camp_id || (prev.sales_camp_id ?? null) || null; vals.sales_camp = v.sales_camp || prev.sales_camp || null; vals.adm_mode = v.adm_mode || 'own'; vals.adm_file = v.adm_mode === 'own' ? v.adm_file || null : null; vals.adm_camp_by = vals.sales_camp_id && vals.campaign_id !== vals.sales_camp_id ? actor() : null; }
     if (mode === 'req') {
@@ -174,7 +175,7 @@ Object.assign(ACTIONS, {
     const lockWhy = !first && st.admin && poLocked(a) ? String(S.modal.dealWhy || '').trim() : '';
     if (!first && st.admin && poLocked(a) && !lockWhy) { toast('ส่งมอบแล้ว ต้องใส่เหตุผลที่แก้', 'bad'); $('#dl-why')?.focus(); return; }
     const rec = { ...(first ? {} : prev), ...vals, ...actor(), how: first ? null : !st.admin ? 'เซลล์แก้' : (lockWhy ? 'แอดมินแก้หลังส่งมอบ' : 'แอดมินแก้'), why: lockWhy || null, first: first ? actor() : prev.first || { at: prev.at, by: prev.by, role: prev.role }, hist: first ? [] : [...(prev.hist || []), dealOld(prev)], src: first ? 'ขั้นไฟแนนซ์' : prev.src };
-    if (await saveFlow(a, { deal: rec }, first ? 'บันทึกเงื่อนไขการขายแล้ว' : 'แก้ไขเงื่อนไขแล้ว')) {
+    if (await saveFlow(a, { deal: rec }, first ? 'บันทึกเงื่อนไขการขายแล้ว' : !st.admin && S.modal && S.modal.admKept ? 'แก้ไขเงื่อนไขแล้ว · แคมเปญ/สิทธิพิเศษที่แก้ ใช้คิดค่าคอมของเซลล์ (ฝั่งบัญชีคงตามที่แอดมิน/ผู้บริหารแก้ไว้)' : 'แก้ไขเงื่อนไขแล้ว')) {
       if (vals.fin_co && vals.fin_co !== a.rec.finance && !x.cash) await saveBk(a.id, 'เปลี่ยนบริษัทไฟแนนซ์', `${a.rec.finance || '–'} → ${vals.fin_co}`, r => { r.finance = vals.fin_co; });
       if (newPur) await saveBk(a.id, 'เปลี่ยนเงื่อนไขการซื้อ', `${wasCash ? 'ซื้อสด' : 'ไฟแนนซ์'} → ${newPur}${lockWhy ? ' · ' + lockWhy : ''}`, r => { r.purchase = newPur; });
       S.modal.deal = null; S.modal.dealMode = null; render(); }
