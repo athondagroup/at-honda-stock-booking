@@ -118,9 +118,9 @@ Object.assign(ACTIONS, {
   'deal-open'(el) {
     const a = atById(el.dataset.id); if (!a) return;
     const d = a.rec.deal || {}, cm = a.rec.comm || {}, r = a.rec, web = dealWeb(a, derive());
-    const keep = ['price', 'price_add', 'price_add_note', 'disc', 'down', 'fin_co', 'ins_credit', 'ins_credit_by', 'extra_pay', 'down_disc', 'rate', 'term', 'fn_pct', 'campaign_id', 'campaign_text', 'at_step', 'margin_car', 'margin_at', 'margin_honda', 'priv_gtg', 'priv_ln', 'priv_td', 'priv_hk', 'margin_priv', 'ins1_by', 'ins1_kind', 'ins2_by', 'ins3_by', 'ins2_kind', 'ins3_kind', 'reg_by', 'reg_type', 'adv_inst'];
+    const keep = ['price', 'price_add', 'price_add_note', 'disc', 'down', 'fin_co', 'ins_credit', 'ins_credit_by', 'extra_pay', 'down_disc', 'rate', 'term', 'fn_pct', 'campaign_id', 'campaign_text', 'at_step', 'margin_car', 'margin_at', 'margin_honda', 'priv_gtg', 'priv_ln', 'priv_td', 'priv_hk', 'priv_custom', 'margin_priv', 'ins1_by', 'ins1_kind', 'ins2_by', 'ins3_by', 'ins2_kind', 'ins3_kind', 'reg_by', 'reg_type', 'adv_inst'];
     // a first entry starts from what the booking or the old commission data already has
-    S.modal.deal = d.at ? Object.fromEntries(keep.map(k => [k, k === 'extra_pay' ? xpArr(d.extra_pay).map(y => ({ ...y })) : d[k] ?? ''])) : { price: (web && web.price) || num(cm.price) || num(r.price) || '', ...(isCash(r) ? { disc: num(r.discount) || num(cm.discount) || '', down_disc: num(cm.down_disc) || '' } : { disc: '', down_disc: num(cm.down_disc) || num(r.discount) || num(cm.discount) || '' }), down: num(cm.down) || '', rate: cm.rate ?? '', term: cm.term ?? '', campaign_id: '', at_step: '' };
+    S.modal.deal = d.at ? Object.fromEntries(keep.map(k => [k, k === 'extra_pay' ? xpArr(d.extra_pay).map(y => ({ ...y })) : k === 'priv_custom' ? privCustom(d).map(y => ({ ...y })) : d[k] ?? ''])) : { price: (web && web.price) || num(cm.price) || num(r.price) || '', ...(isCash(r) ? { disc: num(r.discount) || num(cm.discount) || '', down_disc: num(cm.down_disc) || '' } : { disc: '', down_disc: num(cm.down_disc) || num(r.discount) || num(cm.discount) || '' }), down: num(cm.down) || '', rate: cm.rate ?? '', term: cm.term ?? '', campaign_id: '', at_step: '' };
     // the sales' own campaign pick is kept; the admin decides the one that counts (same as the sales / own pick / uploaded sheet)
     // the finance company: the one confirmed at "ไฟแนนซ์ผ่าน", else the one applied to on the booking (10/11)
     if (!S.modal.deal.fin_co) S.modal.deal.fin_co = (r.flow && r.flow.fin && r.flow.fin.company) || (FINANCE.includes(r.finance) ? r.finance : '') || '';
@@ -130,6 +130,14 @@ Object.assign(ACTIONS, {
     // a campaign picked in the campaign report is already there: no need to choose it again (the money follows the campaign table)
     const pk = (((S.ref.get('honda_pay') || {}).picks || {})[String(atVin(a) || '').toUpperCase()]) || null;
     if (pk && dealState(a).admin && (!dd.campaign_id || dd.campaign_id === 'pending') && campOptions(termsCtxAt(a, derive())).opts.some(y => y.ok && y.value === pk.cid)) { dd.campaign_id = pk.cid; dd.margin_honda = ''; dd.margin_priv = ''; dd.adm_mode = 'own'; dd.adm_file = 'รายงานสรุปแคมเปญ'; }
+    // 12/12 (user): the admin's privileges start from what the seller wrote (Gen to Gen / Local Native / Test Drive / เคียงข้างคุณ /
+    // own rows) while the accounting has none of its own; they change only when the admin changes them
+    const cpk = d.at && dealState(a).admin && d.com && d.com.at ? d.com : null;
+    if (cpk && !COM_PRIV.some(k => !termEmpty(d[k])) && !privCustom(d).length && (COM_PRIV.some(k => !termEmpty(cpk[k])) || privCustom(cpk).length)) {
+      COM_PRIV.forEach(k => { dd[k] = cpk[k] ?? ''; }); dd.priv_custom = privCustom(cpk).map(y => ({ ...y }));
+      const sum = privCustom(cpk).reduce((n, y) => n + num(y.v), 0) + num(cpk.priv_hk);
+      if (!num(d.margin_priv) || num(d.margin_priv) === sum) dd.margin_priv = '';
+    }
     S.modal.campMatch = null;
     // a margin on the car saved by the old rule (on the price with the add-on / cut) is worked out again on the real car price (10/11)
     if (d.at && !termEmpty(dd.margin_car)) { const xx = termsCtxAt(a, derive()), stp = marginStdFor(xx, dd.campaign_id), oldAuto = Math.round((num(d.price) - num(d.paint)) * stp.pct);
