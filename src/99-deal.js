@@ -41,7 +41,7 @@ function dealRows(d, cash) {
   if (!cash && num(d.ins_credit)) r.push(['ค่าประกันคุ้มครองสินเชื่อ', `${money(d.ins_credit)} · ${d.ins_credit_by === 'down' ? 'หักจากเงินดาวน์' : d.ins_credit_by === 'pay' ? 'ชำระวันรับรถ' : 'ยังไม่ระบุ'}`]);
   if (!cash && d.ins_credit_by === 'down' && num(d.ins_credit)) r.push(['เงินดาวน์สุทธิ', money(num(d.down) - num(d.ins_credit))]);
   if (!cash) r.push(['ส่วนลดดาวน์', money(d.down_disc)], ['ยอดจัด', money(d.fin_amount)], ['ดอกเบี้ย', d.rate !== null && d.rate !== undefined ? d.rate + ' %' : '–'], ['จำนวนงวด', d.term ? d.term + ' งวด' : '–']);
-  if (!cash && !termEmpty(d.fn_pct)) { const fa = fnAmount(d) || num(d.fn_amt); r.push(['คอมไฟแนนซ์', `${d.fn_pct} %${fa ? ` · ${fnShareText(d)} · บัญชี (สูงสุด 6 ปี) ${money(fa)} บาท (ถอด VAT)` : ''}`]); };
+  if (!cash && !termEmpty(d.fn_pct)) { const fa = fnAmount(d) || num(d.fn_amt); r.push(['คอมไฟแนนซ์', `${d.fn_pct} %${fa ? ` · ${fnShareText(d)}${isSales() ? '' : ` · บัญชี (สูงสุด 6 ปี) ${money(fa)} บาท`} (ถอด VAT)` : ''}`]); };
   const mo = cash ? null : dealMonthly(d); if (mo) r.push(['ค่างวดโดยประมาณ', `${money(mo)} บาท / เดือน${d.adv_inst ? ' · ผ่อนต้นงวด (ชำระงวดแรกวันรับรถ)' : ''}`]);
   if (d.paint) r.push(['ค่าสี', money(d.paint)]);
   if (d.sales_camp && d.sales_camp_id !== d.campaign_id) r.push(['เซลล์เลือกแคมเปญ', d.sales_camp]);
@@ -89,11 +89,14 @@ function dealBoxIn(a, m, D) {
       <button class="btn btn-dark btn-sm mt-2" data-act="deal-open" data-mode="first" data-id="${esc(a.id)}">ใส่เงื่อนไขการขาย</button></div>` : `<div class="mt-2 p-3 rounded-lg border border-line">${title}<div class="text-sm text-muted mt-1">ยังไม่มีเงื่อนไขการขายในใบจองนี้ · ${!perms().write ? 'บัญชีนี้ดูอย่างเดียว เพิ่มไม่ได้' : a.cancelled ? 'ใบจองถูกยกเลิกแล้ว' : `เพิ่มได้โดยแอดมินสาขา ${esc(a.br || '')} หรือผู้จัดการ/ผู้บริหาร`}</div></div>`;
   // 1/12: a seller sees the sale terms of their own bookings only
   if (isSales() && !isMine(a.sales)) return `<div class="mt-2 p-3 rounded-lg border border-line">${title}<div class="text-sm text-muted mt-1">ดูได้เฉพาะเซลล์เจ้าของใบจอง</div></div>`;
-  const hist = d.hist || [], req = d.req;
+  const hist0 = d.hist || [], req = d.req;
+  // 11/12: a seller sees only the edits a seller made (admin / manager / executive edits are hidden from sales)
+  const bySales = h => !!h && (h.rk === 'sales' || /^เซลล์/.test(h.role || ''));
+  const hist = isSales() ? hist0.filter(bySales) : hist0, lastEd = isSales() ? (bySales(d) && hist0.length ? d : hist[hist.length - 1]) : d;
   return `<div class="mt-2 p-3 rounded-lg border border-line">${title}
     <table class="tbl text-sm mt-1"><tbody>${dealRows(d, cash).filter(([k]) => !DEAL_CAMP_ROWS.test(k)).map(([k, v]) => `<tr><td class="text-muted nowrap">${k}</td><td class="num">${esc(v)}</td></tr>`).join('')}</tbody></table>
     ${dealCampTwo(a, d, D)}
-    <div class="text-xs text-muted mt-1">ใส่โดย ${who(d.first || d)} ${fmtDT((d.first || d).at)}${d.src ? ` (${esc(d.src)})` : ''}${hist.length ? ` · แก้ไขล่าสุด ${who(d)} ${fmtDT(d.at)} (แก้ไข ${hist.length} ครั้ง)` : ''}${st.usedReq ? ' · เซลล์ใช้สิทธิ์ขอแก้ไขแล้ว' : ''}</div>
+    <div class="text-xs text-muted mt-1">ใส่โดย ${who(d.first || d)} ${fmtDT((d.first || d).at)}${d.src ? ` (${esc(d.src)})` : ''}${hist.length && lastEd ? ` · แก้ไขล่าสุด ${who(lastEd)} ${fmtDT(lastEd.at)} (แก้ไข ${hist.length} ครั้ง)` : ''}${st.usedReq ? ' · เซลล์ใช้สิทธิ์ขอแก้ไขแล้ว' : ''}</div>
     ${!d.campaign_id ? `<div class="mt-2 p-2 rounded-lg text-sm" style="background:var(--warn-soft)">ยังไม่ได้เลือกแคมเปญและ Margin (ใส่ไว้ก่อนมีช่องนี้)${st.admin ? ' · กด "แก้ไขเงื่อนไข" เพื่อใส่ให้ครบ' : ' · แจ้งแอดมินสาขาหรือผู้จัดการให้ใส่ หรือกดขอแก้ไข'}</div>` : ''}
     ${req && req.at ? `<div class="mt-2 p-2 rounded-lg text-sm" style="background:var(--warn-soft)"><b>เซลล์ขอแก้ไข รออนุมัติ</b> · ${who(req)} ${fmtDT(req.at)}${req.why ? ` · เหตุผล: ${esc(req.why)}` : ''}
       <div class="mt-1">${dealDiff(d, req.vals).join(' · ') || 'ไม่มีตัวเลขเปลี่ยน'}</div>
