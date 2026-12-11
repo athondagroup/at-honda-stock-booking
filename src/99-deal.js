@@ -210,12 +210,12 @@ function claimPre(a) { const c = a && a.rec && a.rec.claim; return !!(c && c.sta
 function dealComPick(d, a) {
   if (d.com && d.com.at) return { ...d.com, from: d.com.src || 'เซลล์เลือก (ค่าคอม)' };
   // confirmed for the commission before the two sets started (user 1/12: "ใช้ยอดเดิม"): the sale terms as confirmed
-  if (claimPre(a)) return { campaign_id: d.campaign_id || null, ...Object.fromEntries(COM_PRIV.map(k => [k, d[k] ?? null])), from: 'ผจก. ยืนยันเบิกก่อนแยกชุดค่าคอม · ใช้ยอดเดิม' };
+  if (claimPre(a)) return { campaign_id: d.campaign_id || null, ...Object.fromEntries(COM_PRIV.map(k => [k, d[k] ?? null])), priv_custom: privCustom(d), from: 'ผจก. ยืนยันเบิกก่อนแยกชุดค่าคอม · ใช้ยอดเดิม' };
   // older bookings: the seller's last own save, else the first entry (the booking / quotation); the campaign the seller picked if kept
   const vs = [...(d.hist || []), d], sv = [...vs].reverse().find(v => /^เซลล์/.test(v.role || '')), b = sv || vs[0] || d;
   // nothing the seller declared on record (keyed before the campaign field existed): the commission follows the sale terms
-  if (!sv && (d.sales_camp_id === undefined || d.sales_camp_id === null || d.sales_camp_id === '') && !b.campaign_id) return { campaign_id: d.campaign_id || null, ...Object.fromEntries(COM_PRIV.map(k => [k, d[k] ?? null])), from: 'ตามเงื่อนไขขาย (ไม่มีข้อมูลที่เซลล์เลือกไว้)' };
-  const p = Object.fromEntries(COM_PRIV.map(k => [k, b[k] ?? null]));
+  if (!sv && (d.sales_camp_id === undefined || d.sales_camp_id === null || d.sales_camp_id === '') && !b.campaign_id) return { campaign_id: d.campaign_id || null, ...Object.fromEntries(COM_PRIV.map(k => [k, d[k] ?? null])), priv_custom: privCustom(d), from: 'ตามเงื่อนไขขาย (ไม่มีข้อมูลที่เซลล์เลือกไว้)' };
+  const p = Object.fromEntries(COM_PRIV.map(k => [k, b[k] ?? null])); p.priv_custom = privCustom(b);
   const cid = d.sales_camp_id !== undefined && d.sales_camp_id !== null && d.sales_camp_id !== '' ? d.sales_camp_id : b.campaign_id || null;
   if (cid === 'other') return { campaign_id: d.campaign_id || null, ...p, from: 'เซลล์พิมพ์ชื่อแคมเปญเอง · ใช้แคมเปญตามบัญชี' };
   if (cid === b.campaign_id && !termEmpty(b.margin_honda)) p.margin_honda = b.margin_honda;
@@ -226,7 +226,7 @@ function dealCom(a, D) {
   const d = a.rec.deal || {}; if (!d.at) return null;
   const c0 = COM_CACHE.get(d); if (c0 && c0.v === S.dataV) return c0.r;
   const p = dealComPick(d, a), pend = !p.campaign_id || p.campaign_id === 'pending';
-  const same = (p.campaign_id || '') === (d.campaign_id || '') && COM_PRIV.every(k => String(p[k] ?? '') === String(d[k] ?? '')) && (termEmpty(p.margin_honda) || num(p.margin_honda) === num(d.margin_honda));
+  const same = (p.campaign_id || '') === (d.campaign_id || '') && COM_PRIV.every(k => String(p[k] ?? '') === String(d[k] ?? '')) && comPcKey(p) === comPcKey(d) && (termEmpty(p.margin_honda) || num(p.margin_honda) === num(d.margin_honda));
   let r;
   if (same) r = { same: true, pick: p, pend, campaign: d.campaign, privileges: d.privileges, margin_honda: num(d.margin_honda), margin_priv: num(d.margin_priv), margin: num(d.margin), diff: 0, bad: '' };
   else {
@@ -239,9 +239,11 @@ function dealCom(a, D) {
 // the privileges then follow the month of the accounting campaign
 function dealComVals(x, d, p, pend) {
   const ok = pend || campOptions(x).opts.some(y => y.ok && y.value === p.campaign_id);
-  const v = termsRecord(x, { ...d, campaign_id: pend || !ok ? (d.campaign_id === 'pending' ? '' : d.campaign_id || '') : p.campaign_id, ...Object.fromEntries(COM_PRIV.map(k => [k, p[k] ?? ''])), margin_honda: pend || !ok ? 0 : termEmpty(p.margin_honda) ? '' : p.margin_honda, margin_priv: '', margin_car: d.margin_car, margin_at: d.margin_at, at_step: d.at_step }, d.paint || 0);
+  const v = termsRecord(x, { ...d, campaign_id: pend || !ok ? (d.campaign_id === 'pending' ? '' : d.campaign_id || '') : p.campaign_id, ...Object.fromEntries(COM_PRIV.map(k => [k, p[k] ?? ''])), priv_custom: privCustom(p), margin_honda: pend || !ok ? 0 : termEmpty(p.margin_honda) ? '' : p.margin_honda, margin_priv: '', margin_car: d.margin_car, margin_at: d.margin_at, at_step: d.at_step }, d.paint || 0);
   return { v, ok };
 }
+// 11/12: privileges / campaigns the seller typed (name + amount), like the sale terms form
+const comPcKey = o => JSON.stringify(privCustom(o).filter(y => String(y.l || '').trim() || num(y.v)).map(y => [String(y.l || '').trim(), num(y.v)]));
 function dealComCan(a) { const d = a.rec.deal || {}; return !!d.at && isSales() && isMine(a.sales) && !a.cancelled && perms().write && !(typeof claimLocked === 'function' && claimLocked(a)); }
 // the line under the sale terms / on the claim cards when the two sets differ
 function dealComNote(a, D, short) {
@@ -264,18 +266,23 @@ function dealComModal(m, D) {
       ${S2('priv_ln', 'Local Native', [['', 'ไม่ใช้'], ...(ln && !pv.bl.ln ? [['cash', `รับเงิน · ${money(ln.a1)}`], ['care', 'รับ Ultimate Care (ไม่เข้า Margin)']] : [])])}
       ${pv.pr.td ? S2('priv_td', 'e:N2 Test Drive', [['', 'ไม่ใช้'], ['1', `ทดลองขับ · ${money(pv.pr.td.a1)}`]]) : ''}
       <div class="field"><label for="dc-hk">ฮอนด้าเคียงข้างคุณ (บาท)</label><input id="dc-hk" type="number" min="0" step="1000" data-modal="v.priv_hk" value="${esc(v.priv_hk ?? '')}"></div></div>
+      <div>${privCustom(v).map((y, i) => `<div class="flex gap-2 items-end mb-2"><div class="field grow"><label for="dc-pc${i}l">ชื่อสิทธิพิเศษ / แคมเปญ</label><input id="dc-pc${i}l" data-modal="v.priv_custom.${i}.l" value="${esc(y.l ?? '')}" autocomplete="off"></div>
+        <div class="field w-36"><label for="dc-pc${i}v">ยอดเงิน (บาท)</label><input id="dc-pc${i}v" type="number" min="0" step="1" inputmode="decimal" data-modal="v.priv_custom.${i}.v" value="${esc(y.v ?? '')}"></div>
+        <button type="button" class="btn btn-ghost btn-sm" data-act="terms-pc-del" data-attr="data-modal" data-pre="v" data-i="${i}" aria-label="ลบรายการ">×</button></div>`).join('')}
+        <button type="button" class="btn btn-ghost btn-sm" data-act="terms-pc-add" data-attr="data-modal" data-pre="v">+ เพิ่มสิทธิพิเศษ / แคมเปญ</button></div>
       <table class="w-full text-sm"><tbody><tr class="border-t border-line"><td class="py-1 text-muted">Honda แคมเปญ</td><td class="py-1 num">${money(fill.margin_honda)}</td></tr><tr class="border-t border-line"><td class="py-1 text-muted">สิทธิพิเศษ</td><td class="py-1 num">${money(fill.margin_priv)}</td></tr><tr class="border-t border-line"><td class="py-1"><b>Margin ที่ใช้คิดค่าคอม</b></td><td class="py-1 num"><b>${money(fill.margin)}</b></td></tr></tbody></table>
       <div class="flex gap-2 justify-end"><button class="btn btn-ghost" data-act="close">ยกเลิก</button><button class="btn btn-dark" data-act="dcom-save">บันทึก</button></div></div>`;
 }
 Object.assign(ACTIONS, {
   'dcom-open'(el) {
     const a = atById(el.dataset.id); if (!a || !dealComCan(a)) return;
-    const p = dealComPick(a.rec.deal, a); S.modal = { kind: 'dealcom', id: a.id, v: { campaign_id: p.campaign_id || 'pending', ...Object.fromEntries(COM_PRIV.map(k => [k, p[k] ?? ''])) } }; render();
+    const p = dealComPick(a.rec.deal, a); S.modal = { kind: 'dealcom', id: a.id, v: { campaign_id: p.campaign_id || 'pending', ...Object.fromEntries(COM_PRIV.map(k => [k, p[k] ?? ''])), priv_custom: privCustom(p).map(y => ({ ...y })) } }; render();
   },
   async 'dcom-save'() {
     const m = S.modal; if (!m || m.kind !== 'dealcom') return; const a = atById(m.id); if (!a || !dealComCan(a)) return;
     const v = m.v; if (num(v.priv_hk) && (v.priv_gtg || v.priv_ln)) { toast('ฮอนด้าเคียงข้างคุณ ใช้ร่วมกับ Gen to Gen / Local Native ไม่ได้', 'bad'); return; }
-    const d = a.rec.deal, com = { campaign_id: v.campaign_id || 'pending', ...Object.fromEntries(COM_PRIV.map(k => [k, k === 'priv_hk' ? (num(v.priv_hk) || null) : (v[k] || null)])), ...actor(), src: 'เซลล์เลือก (ค่าคอม)' };
+    const pcs = privCustom(v).filter(y => String(y.l || '').trim() || num(y.v)); if (pcs.some(y => !String(y.l || '').trim())) { toast('สิทธิพิเศษ / แคมเปญที่เพิ่มเอง: ใส่ชื่อให้ครบ', 'bad'); return; }
+    const d = a.rec.deal, com = { campaign_id: v.campaign_id || 'pending', ...Object.fromEntries(COM_PRIV.map(k => [k, k === 'priv_hk' ? (num(v.priv_hk) || null) : (v[k] || null)])), priv_custom: pcs.map(y => ({ l: String(y.l).trim(), v: num(y.v) })), ...actor(), src: 'เซลล์เลือก (ค่าคอม)' };
     if (await saveFlow(a, { deal: { ...d, com, com_hist: [...(d.com_hist || []), d.com || { ...dealComPick(d), at: null }].slice(-20) } }, 'บันทึกแคมเปญที่เบิกค่าคอมแล้ว')) { S.modal = null; render(); }
   }
 });
