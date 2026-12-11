@@ -252,8 +252,11 @@ function dealCom(a, D) {
 // the commission margin of a pick: car margin / AT Step / extras as in the sale terms; not declared (or not usable) = Honda campaign 0,
 // the privileges then follow the month of the accounting campaign
 function dealComVals(x, d, p, pend) {
-  const ok = pend || campOptions(x).opts.some(y => y.ok && y.value === p.campaign_id);
-  const v = termsRecord(x, { ...d, campaign_id: pend || !ok ? (d.campaign_id === 'pending' ? '' : d.campaign_id || '') : p.campaign_id, ...Object.fromEntries(COM_PRIV.map(k => [k, p[k] ?? ''])), priv_custom: privCustom(p), margin_honda: pend || !ok ? 0 : termEmpty(p.margin_honda) ? '' : p.margin_honda, margin_priv: '', margin_car: d.margin_car, margin_at: d.margin_at, at_step: d.at_step }, d.paint || 0);
+  // 12/12 (user): a campaign that does not fit the car in the seller's terms (e.g. another month) still counts when the admin / manager
+  // chose the same campaign for the accounting (their choice approves it, e.g. a letter-approved special case); its money as theirs
+  const byAdm = !pend && !!p.campaign_id && p.campaign_id === d.campaign_id;
+  const ok = pend || byAdm || campOptions(x).opts.some(y => y.ok && y.value === p.campaign_id);
+  const v = termsRecord(x, { ...d, campaign_id: pend || !ok ? (d.campaign_id === 'pending' ? '' : d.campaign_id || '') : p.campaign_id, ...Object.fromEntries(COM_PRIV.map(k => [k, p[k] ?? ''])), priv_custom: privCustom(p), margin_honda: pend || !ok ? 0 : byAdm && termEmpty(p.margin_honda) ? num(d.margin_honda) : termEmpty(p.margin_honda) ? '' : p.margin_honda, margin_priv: '', margin_car: d.margin_car, margin_at: d.margin_at, at_step: d.at_step }, d.paint || 0);
   return { v, ok };
 }
 // 11/12: privileges / campaigns the seller typed (name + amount), like the sale terms form
