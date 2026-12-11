@@ -87,7 +87,7 @@ function saleAppData(a, D) {
   const cost = d.at && typeof payCostVals === 'function' ? payCostVals(a, {}) : null;
   const pct = st ? (st.amt ? ' (บาทคงที่)' : ` ${Math.round(st.pct * 1000) / 10}%`) : '';
   const extra = xpArr(d.extra_pay).filter(y => y && num(y.v));
-  const fnA = num(d.fn_amt) || (typeof fnAmount === 'function' ? fnAmount(d) : 0);
+  const fnA = (typeof fnAmount === 'function' ? fnAmount(d) : 0) || num(d.fn_amt);
   const ymd = todayISO().replace(/-/g, '');
   return {
     conf, confBy: cf && cf.role ? cf.role : '', br: a.br,
@@ -111,7 +111,7 @@ function saleAppData(a, D) {
     terms: cash ? [['เงื่อนไข', `ซื้อสด · ราคาสุทธิ ${money(price - num(d.disc))} บาท`]] : [
       ['เงื่อนไข', `จัดไฟแนนซ์ · ยอดจัด ${M0(d.fin_amount)} บาท${num(d.ins_credit) ? ` (ประกันคุ้มครองสินเชื่อ ${money(d.ins_credit)} ${d.ins_credit_by === 'down' ? 'หักจากเงินดาวน์' : 'ชำระวันรับรถ'})` : ''}`],
       ['สถาบันการเงิน', finShort(d.fin_co || (fl.fin && fl.fin.company) || r.finance || ''), 'ดาวน์', `${price ? (Math.round(num(d.down) / price * 10000) / 100) + '% · ' : ''}${M0(d.down)} บาท`, 'ดอกเบี้ย / งวด', `${d.rate ?? '–'}% · ${d.term || '–'} งวด`],
-      ['ค่างวด', dealMonthly(d) ? money(dealMonthly(d)) + ' บาท/เดือน' : '–', 'คอม FN', fnA ? `${money(fnA)} บาท (${money(d.fin_amount)} × ${d.rate}% × ${Math.min(parseInt(d.term, 10) / 12, 6)} ปี × ${d.fn_pct || 0}%)` : '–']],
+      ['ค่างวด', dealMonthly(d) ? money(dealMonthly(d)) + ' บาท/เดือน' : '–', 'คอม FN', fnA ? `${money(fnA)} บาท (${money(d.fin_amount)} × ${d.rate}% × ${Math.min(parseInt(d.term, 10) / 12, 6)} ปี × ${d.fn_pct || 0}% × 100/107)` : '–']],
     campaign: d.campaign || '–',
     groups: noPo ? [] : [['แถมอุปกรณ์ Honda', honda, 'รวมมูลค่าแถมอุปกรณ์ Honda', fH], ['แถมอุปกรณ์ Sub', sub, 'รวมมูลค่าแถมอุปกรณ์ Sub', fS], ['แถมอื่น ๆ', other, 'รวมมูลค่าแถมอื่น ๆ', fO], ['ลูกค้าซื้อเพิ่ม (ไม่นับเป็น FOC)', buy, 'รวมลูกค้าซื้อเพิ่ม (ชำระวันรับรถ)', buyV]].filter(g => g[1].length),
     noPoText: noPo ? (r.foc_total ? `ยังไม่มีใบสั่งแต่งรถ · FOC ตามใบจอง ${money(r.foc_total)} บาท` : 'ไม่มีของแถม / ยังไม่มีใบสั่งแต่งรถ') : '',

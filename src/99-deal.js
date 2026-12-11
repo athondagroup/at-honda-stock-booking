@@ -41,7 +41,7 @@ function dealRows(d, cash) {
   if (!cash && num(d.ins_credit)) r.push(['ค่าประกันคุ้มครองสินเชื่อ', `${money(d.ins_credit)} · ${d.ins_credit_by === 'down' ? 'หักจากเงินดาวน์' : d.ins_credit_by === 'pay' ? 'ชำระวันรับรถ' : 'ยังไม่ระบุ'}`]);
   if (!cash && d.ins_credit_by === 'down' && num(d.ins_credit)) r.push(['เงินดาวน์สุทธิ', money(num(d.down) - num(d.ins_credit))]);
   if (!cash) r.push(['ส่วนลดดาวน์', money(d.down_disc)], ['ยอดจัด', money(d.fin_amount)], ['ดอกเบี้ย', d.rate !== null && d.rate !== undefined ? d.rate + ' %' : '–'], ['จำนวนงวด', d.term ? d.term + ' งวด' : '–']);
-  if (!cash && !termEmpty(d.fn_pct)) r.push(['คอมไฟแนนซ์', `${d.fn_pct} %${num(d.fn_amt) ? ` · โดยประมาณ ${money(d.fn_amt)} บาท` : ''}`]);
+  if (!cash && !termEmpty(d.fn_pct)) { const fa = fnAmount(d) || num(d.fn_amt); r.push(['คอมไฟแนนซ์', `${d.fn_pct} %${fa ? ` · โดยประมาณ ${money(fa)} บาท (ถอด VAT)` : ''}`]); };
   const mo = cash ? null : dealMonthly(d); if (mo) r.push(['ค่างวดโดยประมาณ', `${money(mo)} บาท / เดือน${d.adv_inst ? ' · ผ่อนต้นงวด (ชำระงวดแรกวันรับรถ)' : ''}`]);
   if (d.paint) r.push(['ค่าสี', money(d.paint)]);
   if (d.sales_camp && d.sales_camp_id !== d.campaign_id) r.push(['เซลล์เลือกแคมเปญ', d.sales_camp]);
