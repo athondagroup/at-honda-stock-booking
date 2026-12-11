@@ -112,7 +112,7 @@ function claimMgrView(D) {
     return `<tr class="cursor-pointer" data-act="at-open" data-id="${esc(x.a.id)}"><td>${esc(x.a.model || '')} ${esc(x.a.grade || '')} ${esc(x.a.color || '')}<div class="text-xs text-muted code">${esc(atVin(x.a) || '')}</div></td><td>${esc(x.a.cust || '')}</td><td class="nowrap">${inv.idate ? fmtD(inv.idate) : '—'}</td><td class="nowrap">${x.a.flow && x.a.flow.deliveredDate ? fmtD(x.a.flow.deliveredDate) : '—'}</td>
       <td class="num text-right">${M(payRequired(x.a))}</td><td class="num text-right">${money(payPaid(x.a))}</td><td class="nowrap">${pf ? fmtD(pf) : '<span style="color:var(--bad)">ยังไม่ครบ</span>'} · ${payItems(x.a).length} ใบ</td>
       <td class="num text-right">${M(s.margin)}${s.com && !s.com.same ? `<div class="text-xs nowrap" style="color:var(--warn)">≠ บัญชี ${money(s.marginAcct)}</div>` : ''}</td><td class="num text-right">${money(num(s.disc))}</td><td class="num text-right">${s.needPo ? '—' : money(num(s.foc.v))}</td><td class="num text-right font-semibold">${s.needPo ? 'ต้องทำใบสั่งแต่งก่อน' : M(s.bal)}</td>
-      <td onclick="event.stopPropagation()">${act ? `<button class="btn btn-ghost btn-sm" data-act="cl-back-open" data-id="${esc(x.a.id)}">ส่งกลับคันนี้…</button>` : ''}</td></tr>`; };
+      <td data-act="nop">${act ? `<div class="flex gap-1 nowrap"><button class="btn btn-dark btn-sm" data-act="cl-ok-one" data-id="${esc(x.a.id)}">ยืนยันคันนี้</button><button class="btn btn-ghost btn-sm" data-act="cl-back-open" data-id="${esc(x.a.id)}">ส่งกลับคันนี้…</button></div>` : ''}</td></tr>`; };
   let body = '';
   if (tab === 'wait') body = sets.length ? sets.map(b => { const xs = wait.filter(x => x.c.batch === b), c0 = xs[0].c;
       return `<div class="card p-3 mb-3"><div class="flex flex-wrap items-center gap-2 mb-2"><b class="text-base">${salesName(xs[0].a.sales)}</b><span class="text-xs text-muted">ชุด ${esc(b)} · รอบ ${fmtM(c0.round)} · ส่ง ${fmtDT(c0.sent_at)} · ${xs.length} คัน${c0.resend ? ' · ส่งใหม่' : ''}</span><span class="flex-1"></span>
@@ -216,6 +216,14 @@ Object.assign(ACTIONS, {
     let n = 0;
     for (const a of xs) if (await claimSet(a.id, c => ({ ...c, status: 'ok', ok_at: new Date().toISOString(), ok_by: S.me.name || '', ok_role: actor().role || '' }), r => r.claim && r.claim.status === 'sent' && r.claim.batch === b, 'ผจก. ยืนยันเบิกค่าคอม', `ชุด ${b}`)) n++;
     toast(n ? `ยืนยันแล้ว ${n} คัน · เข้าใบสรุปรอบของเซลล์แล้ว` : 'ยืนยันไม่สำเร็จ', n ? 'good' : 'bad'); render();
+  },
+  // 11/12: confirm one car of a set (the rest of the set waits)
+  async 'cl-ok-one'(el) {
+    if (!claimApprover()) return;
+    const D = derive(), a = D.at.find(x => x.id === el.dataset.id), c = a && claimOf(a); if (!a || !c || c.status !== 'sent' || !claimScopeOk(a)) return;
+    el.disabled = true;
+    const ok = await claimSet(a.id, x => ({ ...x, status: 'ok', ok_at: new Date().toISOString(), ok_by: S.me.name || '', ok_role: actor().role || '' }), r => r.claim && r.claim.status === 'sent' && r.claim.batch === c.batch, 'ผจก. ยืนยันเบิกค่าคอม (รายคัน)', `ชุด ${c.batch}`);
+    toast(ok ? `ยืนยันแล้ว · ${a.cust || ''} เข้าใบสรุปรอบของเซลล์แล้ว` : 'ยืนยันไม่สำเร็จ', ok ? 'good' : 'bad'); render();
   },
   'cl-back-open'(el) { if (!claimApprover()) return; S.modal = { kind: 'clback', id: el.dataset.id, pick: '', note: '' }; render(); },
   'cl-back-pick'(el) { const m = S.modal; const t = document.getElementById('cl-why'); if (t) m.note = t.value; m.pick = el.dataset.v; render(); },
