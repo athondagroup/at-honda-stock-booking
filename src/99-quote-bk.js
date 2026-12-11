@@ -174,7 +174,7 @@ function focGuess(x, model, grade) {
   const name = focNorm(x && x.name);
   if (!name || (x && x.part) || (x && (x.ult || x.hon))) return null;
   if (FOC_SVC.test(name)) return { svc: true };
-  const codes = [...(MODEL_CODES[model] || []), 'OT', 'ALL'], cat = focCatalog().filter(i => codes.includes(i.model)), cost = Number(x.cost) || 0;
+  const codes = [...(MODEL_CODES[model] || []), 'OT', 'ALL'], cat = focCatalog().filter(i => codes.includes(i.model) && focFits(i, model)), cost = Number(x.cost) || 0;
   const pick = (i, extra) => ({ part: i.part || '', vendor: i.vendor || '', cat: i.cat || '', fname: i.name, ...(extra || {}) });
   const same = cat.find(i => focNorm(i.name) === name); if (same) return pick(same);
   // ของแท้ชุด DVP: คิ้วบันได H / คิ้วกันสาด H / ถาดท้ายรถ H → ชิ้นในชุด DVP ของรุ่น (City e:HEV ใช้ชุด eHEV)

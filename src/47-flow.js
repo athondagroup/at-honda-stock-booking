@@ -16,6 +16,16 @@ function focCatalog() {
   focCatalog.cache = { src: d, rows };
   return rows;
 }
+// 11/12: City / City Hatchback share one FOC code for the Turbo and the e:HEV; a row marked for one of them (note "สำหรับรุ่น TURBO" /
+// "สำหรับรุ่น e: HEV", "ไม่สามารถติดตั้งกับ รุ่น Turbo", a DVP set named eHEV) is offered only for that engine
+function focFits(i, model) {
+  const hev = /e:hev/i.test(model || ''), t = `${i.note || ''} ${i.name || ''}`;
+  if (/สำหรับรุ่น\s*turbo/i.test(t) && hev) return false;
+  if (/สำหรับรุ่น\s*e\s*:?\s*hev/i.test(t) && !hev) return false;
+  if (/ไม่สามารถติดตั้ง[^·]*turbo/i.test(t) && !hev && /^CITY/i.test(model || '')) return false;
+  if (i.cat === 'DVP Package' && /^CITY/i.test(model || '') && /ehev|e:hev/i.test(i.name || '') !== hev && /CITY/i.test(i.name || '')) return false;
+  return true;
+}
 // the owner sales, the branch admin, or the manager of the booking's branch (the executive: every branch)
 const canEditBooking = a => isMine(a.sales) || adminOwns(a) || canApproveBr(a.br);
 // a step can be done when it is the next one, or when IDS already delivered the car this month (late update) and the step is still missing:
@@ -328,7 +338,7 @@ function poEditor(m, a, D) {
   const po = m.po, codes = [...(MODEL_CODES[a.model] || []), 'OT', 'ALL'];
   const cat = focCatalog();
   const q = (m.poq || '').trim().toLowerCase();
-  const hits = cat.filter(x => codes.includes(x.model) && (!q || q.split('|').map(w => w.trim()).filter(Boolean).some(w => x.name.toLowerCase().includes(w) || (x.part || '').toLowerCase().includes(w) || (x.cat || '').toLowerCase().includes(w)))).sort((x, y) => (/^(DVP|แพ็คเกจ)/.test(y.cat || '')) - (/^(DVP|แพ็คเกจ)/.test(x.cat || ''))).slice(0, 60);
+  const hits = cat.filter(x => codes.includes(x.model) && focFits(x, a.model) && (!q || q.split('|').map(w => w.trim()).filter(Boolean).some(w => x.name.toLowerCase().includes(w) || (x.part || '').toLowerCase().includes(w) || (x.cat || '').toLowerCase().includes(w)))).sort((x, y) => (/^(DVP|แพ็คเกจ)/.test(y.cat || '')) - (/^(DVP|แพ็คเกจ)/.test(x.cat || ''))).slice(0, 60);
   const cost = poAutoCost(a, po) + po.items.reduce((n, x) => n + poFocCost(x), 0);
   const sale = po.items.reduce((n, x) => n + (Number(x.sale) || 0) * (Number(x.qty) || 1), 0);
   const focBudget = Number(a.rec.foc_total) || 0;

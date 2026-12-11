@@ -852,7 +852,7 @@ const ACTIONS = {
   'po-add'(el) {
     const m = S.modal, a = atById(m.id); if (!a || !m.po) return;
     const codes = [...(MODEL_CODES[a.model] || []), 'OT', 'ALL'];
-    const x = focCatalog().find(i => i.name === el.dataset.name && codes.includes(i.model)) || focCatalog().find(i => i.name === el.dataset.name);
+    const x = focCatalog().find(i => i.name === el.dataset.name && codes.includes(i.model) && focFits(i, a.model)) || focCatalog().find(i => i.name === el.dataset.name && codes.includes(i.model)) || focCatalog().find(i => i.name === el.dataset.name);
     if (!x) return;
     // a package (DVP / special package S): one line per piece, ONE price for the whole set (on the first line) (ตกลง 30/10)
     const pcs = String(x.pieces || '').split('|').filter(Boolean).map(t => { const [n, pt] = t.split('~'); return { name: n, part: pt || '' }; });
