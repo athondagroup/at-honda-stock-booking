@@ -20,6 +20,9 @@ function focCatalog() {
 // "สำหรับรุ่น e: HEV", "ไม่สามารถติดตั้งกับ รุ่น Turbo", a DVP set named eHEV) is offered only for that engine
 function focFits(i, model) {
   const hev = /e:hev/i.test(model || ''), t = `${i.note || ''} ${i.name || ''}`;
+  // 11/12: a row for every model that some models cannot take (note "ติดตั้งไม่ได้กับรุ่น AVANCIER / e:N2 / …")
+  const nx = t.match(/ติดตั้งไม่ได้กับรุ่น\s*([^·]+)/);
+  if (nx && nx[1].split(/[\/,]/).map(w => w.trim().toUpperCase()).filter(Boolean).some(w => String(model || '').toUpperCase().startsWith(w))) return false;
   if (/สำหรับรุ่น\s*turbo/i.test(t) && hev) return false;
   if (/สำหรับรุ่น\s*e\s*:?\s*hev/i.test(t) && !hev) return false;
   if (/ไม่สามารถติดตั้ง[^·]*turbo/i.test(t) && !hev && /^CITY/i.test(model || '')) return false;
