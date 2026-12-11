@@ -72,7 +72,7 @@ function saleAppData(a, D) {
   poAuto(a, po).forEach(x => {
     if (x.key === 'disc' || x.key === 'ddisc') return;
     if (x.by === 'ลูกค้าซื้อ') return;
-    const v = x.fee ? Number((po.ac || {})[x.key]) || 0 : 0;
+    const v = x.fee ? poAcVal(po, x) : 0;
     other.push({ code: x.key === 'reg' ? 'REG-F' : x.key === 'ucare' ? 'UCARE' : x.key.toUpperCase().replace('INS', 'INS-'), nm: x.name + (x.fee ? '' : ` (${/แถม/.test(x.by || '') ? x.by : (x.by || 'Honda') + ' แถม'} · ไม่หัก Margin)`), qty: 1, pay: 0, unit: M0(v), foc: v });
   });
   const dsc = num(s.disc);

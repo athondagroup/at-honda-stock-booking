@@ -295,7 +295,9 @@ function poAuto(a, po) {
   if (po && po.ucare) out.push({ key: 'ucare', by: 'Honda', name: UCARE });
   return out;
 }
-const poAutoCost = (a, po) => poAuto(a, po).reduce((n, x) => n + (x.fee ? Number((po.ac || {})[x.key]) || 0 : 0), 0);
+// 11/12: a fee line with no cost typed in (e.g. registration turned to AT แถม after the order was saved) takes the fee table's amount
+const poAcVal = (po, x) => { const v = ((po && po.ac) || {})[x.key]; return v === undefined || v === null || v === '' ? Number(x.def) || 0 : Number(v) || 0; };
+const poAutoCost = (a, po) => poAuto(a, po).reduce((n, x) => n + (x.fee ? poAcVal(po, x) : 0), 0);
 const poCharge = x => x.cpay ? (x.cprice !== undefined && x.cprice !== '' ? Number(x.cprice) || 0 : (/^ATG-/.test(x.part || '') || x.custom ? 0 : Number(x.sale) || 0)) : 0;
 const poFocCost = x => { if (x.hon) return 0; const c = (Number(x.cost) || 0) * (Number(x.qty) || 1); return x.cpay ? (x.cpart ? Math.max(0, c - poCharge(x)) : 0) : c; };
 const poChargeNote = x => x.cpay ? (x.cpart ? 'เรียกเก็บบางส่วน ' : 'ลูกค้าชำระเพิ่ม ') + money(poCharge(x)) : '';
@@ -330,7 +332,7 @@ const UCARE = 'Ultimate Care รับประกันคุณภาพเพ
 function poDraft(a) {
   const po = (a.rec.flow && a.rec.flow.po) || {};
   const d = { items: (po.items ? (typeof focFill === 'function' ? focFill(po.items, a.model, a.grade) : po.items) : (typeof qbkPoItems === 'function' ? qbkPoItems(a) : [])).map(x => ({ ...x })), date: po.date || todayISO(), ddate: po.ddate || a.rec.delivery_plan || '', dtime: po.dtime || '', by: po.by_name || a.sales || '', note: po.note || '', ac: { ...(po.ac || {}) }, ucare: !!po.ucare };
-  return po.at ? d : poDraftFees(a, d);
+  return poDraftFees(a, d);   // 11/12: a saved order too, for a fee line added later in the sale terms
 }
 function poDraftFees(a, p) { poAuto(a, p).forEach(x => { if (x.fee && x.def && (p.ac[x.key] === undefined || p.ac[x.key] === '')) p.ac[x.key] = x.def; }); return p; }
 function poEditor(m, a, D) {
