@@ -160,7 +160,7 @@ Object.assign(ACTIONS, {
     const vals = { ...termsRecord(x, v, paint), price_src: web && num(v.price) === web.price ? web.src : web && num(v.price_add) && num(v.price) === dealPriceAt(web, v) ? web.src + ' + บวกราคา' : 'ใส่เอง', cash: x.cash, price_add: num(v.price_add) || null, price_add_note: num(v.price_add) ? String(v.price_add_note || '').trim() : null };
     // sales' pick vs the admin's: the sales' own choice is kept, the admin's is the one that counts
     if (!st.admin) {
-      vals.sales_camp_id = vals.campaign_id; vals.sales_camp = vals.campaign; vals.com = { campaign_id: vals.campaign_id, ...Object.fromEntries(COM_PRIV.map(k => [k, vals[k] ?? null])), ...actor(), src: 'เงื่อนไขขายที่เซลล์บันทึก' };
+      vals.sales_camp_id = vals.campaign_id; vals.sales_camp = vals.campaign; vals.com = { campaign_id: vals.campaign_id, ...Object.fromEntries(COM_PRIV.map(k => [k, vals[k] ?? null])), priv_custom: comTypedPriv(x, vals), ...actor(), src: 'เงื่อนไขขายที่เซลล์บันทึก' };
       const admTouched = !st.first && (prev.adm_camp_by || [...(prev.hist || []), prev].some(h => /แอดมิน|ผู้บริหาร|ผู้จัดการ/.test(h.how || '')));
       if (admTouched) Object.assign(vals, termsRecord(x, { ...v, campaign_id: prev.campaign_id || '', ...Object.fromEntries(COM_PRIV.map(k => [k, prev[k] ?? ''])), margin_honda: prev.margin_honda ?? '', margin_priv: prev.margin_priv ?? '' }, paint), { adm_mode: prev.adm_mode || null, adm_file: prev.adm_file || null });
     }
@@ -207,6 +207,14 @@ Object.assign(ACTIONS, {
 const COM_PRIV = ['priv_gtg', 'priv_ln', 'priv_td', 'priv_hk'];
 const COM_FROM = '2026-12-01T21:50:00+07:00';   // set to the go-live time of the commission set
 function claimPre(a) { const c = a && a.rec && a.rec.claim; return !!(c && c.status === 'ok' && (!c.ok_at || new Date(c.ok_at) < new Date(COM_FROM))); }
+// 11/12: the seller's own privilege rows and an amount typed straight into "4. สิทธิพิเศษ Honda" (more than the privileges add up to)
+// go into the commission set too (before, only Gen to Gen / Local Native / Test Drive / เคียงข้างคุณ did, so a typed 15,000 counted 0)
+function comTypedPriv(x, v) {
+  const rows = privCustom(v).filter(y => String(y.l || '').trim() || num(y.v)).map(y => ({ l: String(y.l || '').trim(), v: num(y.v) }));
+  const camp = campOptions(x).opts.find(y => y.value === v.campaign_id), extra = num(v.margin_priv) - privDefault(x, v, camp).amt;
+  if (extra > 0) rows.push({ l: 'สิทธิพิเศษที่พิมพ์ในเงื่อนไขขาย', v: extra });
+  return rows;
+}
 function dealComPick(d, a) {
   if (d.com && d.com.at) return { ...d.com, from: d.com.src || 'เซลล์เลือก (ค่าคอม)' };
   // confirmed for the commission before the two sets started (user 1/12: "ใช้ยอดเดิม"): the sale terms as confirmed
