@@ -32,7 +32,9 @@ async function docCanvas(spec) {
     const W = DOC_W - DOC_M * 2, LH = spec.compact ? 18 : 20, PAD = spec.compact ? 4 : 6;
     let y = DOC_M;
     const font = (sz, wt = 400) => { ctx.font = `${wt} ${sz + (spec.font ? 2 : 0)}px ${FF}`; };
-    const text = (t, x, yy, opts = {}) => { if (draw) { ctx.fillStyle = '#000'; ctx.textAlign = opts.align || 'left'; ctx.textBaseline = 'top'; ctx.fillText(t, x, yy); } };
+    const text = (t, x, yy, opts = {}) => { if (draw) { ctx.fillStyle = '#000'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      // 11/12: placed by its measured width (an iPad drew centre / right text from the anchor, so the title sat right of centre)
+      const w = opts.align && opts.align !== 'left' ? ctx.measureText(String(t)).width : 0; ctx.fillText(t, opts.align === 'center' ? x - w / 2 : opts.align === 'right' ? x - w : x, yy); } };
     const line = (x1, y1, x2, y2) => { if (draw) { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); } };
     // a table row: cells [{ t, w, bold }]; returns the row height
     // spec.paged (1/12): a row that would cross the page edge starts the next page (with the table's header again), so a PDF cut by
@@ -43,7 +45,7 @@ async function docCanvas(spec) {
       const fs = spec.compact ? 12 : 13;
       const hs = cells.map(c => { font(fs, c.bold ? 600 : 400); return docWrap(ctx, c.t, c.w - PAD * 2).length; });
       const h = Math.max(...hs, 1) * LH + PAD * 2 - 4;
-      if (spec.paged && y + h > pageEnd()) { nextPage(); if (head) row(head); }
+      if (spec.paged && !spec.onePage && y + h > pageEnd()) { nextPage(); if (head) row(head); }
       let x = DOC_M;
       cells.forEach(c => {
         font(fs, c.bold ? 600 : 400);
@@ -135,7 +137,7 @@ async function docCanvas(spec) {
         if (draw) ctx.strokeRect(DOC_M, top, W, y - top); y += 10;
       }
       if (b.kv) { const th = W * 0.19, td = W / 2 - th; b.kv.forEach(r => row(r.length === 2 ? [{ t: r[0], w: th, bold: true }, { t: r[1], w: W - th }] : [{ t: r[0], w: th, bold: true }, { t: r[1], w: td }, { t: r[2], w: th, bold: true }, { t: r[3], w: td }])); y += spec.compact ? 4 : 10; }
-      if (b.keep && spec.paged && y + b.keep > pageEnd()) nextPage();   // keep what follows on one page
+      if (b.keep && spec.paged && !spec.onePage && y + b.keep > pageEnd()) nextPage();   // keep what follows on one page
       if (b.items) { const head = b.items.cols.map((c, i) => ({ t: c, w: W * b.items.widths[i], bold: true })); row(head); b.items.rows.forEach(r => row(r.map((c, i) => ({ t: c, w: W * b.items.widths[i] })), head)); y += 10; }
       if (b.note) { font(13); docWrap(ctx, b.note, W).forEach(ln => { text(ln, DOC_M, y); y += LH; }); y += 6; }
       if (b.label !== undefined || b.img) {
@@ -209,14 +211,20 @@ async function docSave(filename, blob) {
   catch (e) { toast('มุมมองนี้บันทึกไฟล์ไม่ได้', 'bad'); }
 }
 // the window that shows the form and saves it; back = the modal to return to
+// 11/12: page setup in the viewer (like a print dialog): fit to one page or run onto pages, portrait or landscape
 async function openDoc(spec, filename, back) {
-  S.modal = { kind: 'doc', spec, filename, back: back || null, png: null, busy: true };
+  S.modal = { kind: 'doc', spec, base: spec, lay: { one: !!spec.onePage, land: !!spec.landscape }, filename, back: back || null, png: null, busy: true };
+  await docMake(S.modal);
+}
+async function docMake(m0) {
+  const spec = m0.base.paint ? m0.base : { ...m0.base, onePage: m0.lay.one, landscape: m0.lay.land };
+  m0.spec = spec; m0.busy = true; m0.err = false;
   render();
   const make = async sp => { const cv = await docCanvas(sp); return { cv, png: cv.toDataURL('image/png') }; };
   let out = null;
   try { out = await make(spec); }
   catch (e) { try { out = await make({ ...spec, noImg: true }); } catch (e2) { out = null; } }   // a photo that cannot be drawn is left out
-  if (!S.modal || S.modal.kind !== 'doc' || S.modal.spec !== spec) return;
+  if (!S.modal || S.modal !== m0 || S.modal.spec !== spec) return;
   if (out) Object.assign(S.modal, out); else S.modal.err = true;
   S.modal.busy = false; render();
 }
@@ -226,11 +234,14 @@ function docModal(m) {
     <button class="btn btn-red" data-act="doc-save" data-fmt="pdf" ${m.cv ? '' : 'disabled'}>บันทึกเป็น PDF</button>
     <button class="btn btn-dark" data-act="doc-save" data-fmt="png" ${m.cv ? '' : 'disabled'}>บันทึกเป็นรูป (PNG)</button>
     ${S.mode === 'local' ? '<button class="btn btn-ghost" data-act="doc-print">พิมพ์</button>' : ''}
+    ${m.base && !m.base.paint ? `<span class="text-xs text-muted ml-1">จัดหน้า:</span><button class="btn btn-sm ${m.lay.one ? 'btn-dark' : 'btn-ghost'}" data-act="doc-lay" data-k="one" data-v="1">พอดี 1 หน้า</button><button class="btn btn-sm ${!m.lay.one ? 'btn-dark' : 'btn-ghost'}" data-act="doc-lay" data-k="one" data-v="">ตามเนื้อหา (หลายหน้า)</button>
+    <span class="text-xs text-muted ml-1">แนวกระดาษ:</span><button class="btn btn-sm ${!m.lay.land ? 'btn-dark' : 'btn-ghost'}" data-act="doc-lay" data-k="land" data-v="">แนวตั้ง</button><button class="btn btn-sm ${m.lay.land ? 'btn-dark' : 'btn-ghost'}" data-act="doc-lay" data-k="land" data-v="1">แนวนอน</button>` : ''}
     <span class="text-xs text-muted">${m.busy ? '<span class="spin"></span> กำลังจัดหน้า…' : m.err ? '<span style="color:var(--bad)">สร้างเอกสารไม่สำเร็จ ลองอีกครั้ง</span>' : 'บันทึก PDF แล้วเปิดพิมพ์จากไฟล์ หรือส่งรูปทางไลน์ได้'}</span>
   </div>
-  <div class="border border-line rounded-lg overflow-auto" style="max-height:66vh;background:#fff">${m.png ? `<img src="${m.png}" alt="${esc(m.spec.title)}" style="width:100%;max-width:${DOC_W}px;display:block;margin:0 auto">` : '<div class="p-10 text-center text-sm" style="color:#555">กำลังเตรียมเอกสาร…</div>'}</div>`;
+  <div class="border border-line rounded-lg overflow-auto" style="max-height:66vh;background:#fff">${m.png ? `<img src="${m.png}" alt="${esc(m.spec.title)}" style="width:100%;max-width:${m.cv ? Math.round(m.cv.width / DOC_SCALE) : DOC_W}px;display:block;margin:0 auto">` : '<div class="p-10 text-center text-sm" style="color:#555">กำลังเตรียมเอกสาร…</div>'}</div>`;
 }
 Object.assign(ACTIONS, {
+  'doc-lay'(el) { const m = S.modal; if (!m || m.kind !== 'doc' || m.busy) return; m.lay = { ...m.lay, [el.dataset.k]: !!el.dataset.v }; docMake(m); },
   'doc-close'() { const b = S.modal && S.modal.back; S.modal = b || null; render(); },
   async 'doc-save'(el) {
     const m = S.modal; if (!m || !m.cv) return;
