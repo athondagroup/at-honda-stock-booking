@@ -39,7 +39,9 @@
                             const fnYears = Math.min(6, (salesSummaryTerm || 0) / 12);
                             const fnTotal = isCash ? 0 : Math.round(finAmt * fnRate / 100 * fnYears * fnPct / 100 * 100 / 107);   // 11/12: ถอด VAT × 100/107
                             const fnStep1 = atStep === 'step1';
-                            const fnAt = fnStep1 ? Math.round(fnTotal * 0.2) : 0;
+                            // 11/12: บัญชี สูงสุด 6 ปี (fnTotal) · เซลล์ สูงสุด 5 ปี (fnSalesAmt) แบ่ง 20%
+                            const fnSalesAmt = isCash ? 0 : Math.round(finAmt * fnRate / 100 * Math.min(5, (salesSummaryTerm || 0) / 12) * fnPct / 100 * 100 / 107);
+                            const fnAt = fnStep1 ? Math.round(fnSalesAmt * 0.2) : 0;
                             const docNo = `SS-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${String((bookingData?.customerPhone || '').replace(/\D/g, '').slice(-4) || '0000')}`;
                             const KV = ({ k, v, b }) => <div className="ss-kv"><span>{k}</span><span className={`num${b ? ' b' : ''}`}>{v}</span></div>;
                             let no = 0;
@@ -158,7 +160,7 @@
                                 <div><span className="k">ดาวน์</span><span className="v">{isCash ? '-' : `${parseFloat(Number(downPct).toFixed(2))}% · ${formatCurrency(downAmount)} บาท`}</span></div>
                                 <div><span className="k">ดอกเบี้ย / งวด</span><span className="v">{isCash ? '-' : `${salesSummaryRateText} · ${salesSummaryTerm} งวด`}</span></div>
                                 <div><span className="k">ค่างวด</span><span className="v">{isCash ? '-' : `${creditInDown && financeAmount > 0 && salesSummaryInstallment?.monthly ? `${formatCurrency(Math.round(salesSummaryInstallment.monthly * finAmt / financeAmount))} บาท/เดือน` : salesSummaryMonthlyText} · ${paymentType === 'beginning' ? 'ผ่อนต้นงวด' : 'ผ่อนปลายงวด'}`}</span></div>
-                                <div style={{ gridColumn: 'span 2' }}><span className="k">คอม FN</span><span className="v">{isCash ? '-' : !fnPct ? <span style={{ fontWeight: 400 }}>ยังไม่กรอก คอม FN %</span> : !fnRate ? <span>0 <span style={{ fontWeight: 400 }}>(ดอกเบี้ย 0%)</span></span> : <span>{formatCurrency(fnTotal)} บาท <span style={{ fontWeight: 400 }}>({formatCurrency(finAmt)} × {fnRate}% × {fnYears} ปี × {fnPct}% × 100/107)</span> · เซลล์ได้ 20% (เข้าค่าคอม): {fnStep1 ? `${formatCurrency(fnAt)} บาท` : <span style={{ fontWeight: 400 }}>0 (ไม่ใช่ STEP ช่อง 1)</span>}</span>}</span></div>
+                                <div style={{ gridColumn: 'span 2' }}><span className="k">คอม FN</span><span className="v">{isCash ? '-' : !fnPct ? <span style={{ fontWeight: 400 }}>ยังไม่กรอก คอม FN %</span> : !fnRate ? <span>0 <span style={{ fontWeight: 400 }}>(ดอกเบี้ย 0%)</span></span> : <span>เซลล์ (สูงสุด 5 ปี) {formatCurrency(fnSalesAmt)} บาท · บัญชี (สูงสุด 6 ปี) {formatCurrency(fnTotal)} บาท <span style={{ fontWeight: 400 }}>({formatCurrency(finAmt)} × {fnRate}% × {fnYears} ปี × {fnPct}% × 100/107)</span> · แบ่ง 20% (เข้าค่าคอม): {fnStep1 ? `${formatCurrency(fnAt)} บาท` : <span style={{ fontWeight: 400 }}>0 (ไม่ใช่ STEP ช่อง 1)</span>}</span>}</span></div>
                             </div>
                             <div style={{ padding: '1.5px 0' }}><span style={{ color: '#444' }}>รายละเอียดแคมเปญ</span>&nbsp;&nbsp;<b>{campaign?.name || 'ไม่ใช้แคมเปญ Honda'}</b>{!isCash && salesSummaryInstallment?.balloon > 0 ? ` · ชำระก้อนสุดท้าย ${formatCurrency(salesSummaryInstallment.balloon)} บาท` : ''}</div>
 

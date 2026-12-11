@@ -170,10 +170,10 @@ function campIns(camp, id) {
 // finance commission % (30/11): 8% · HLTC Double Smile Plus: CR-V / Accord / STEP WGN / AVANCIER (5/12) 6% · can be typed over
 function fnDefault(x, o) { return /HLTC/i.test(o.fin_co || x.finCo || '') && x.dsp && /CR-?V|ACCORD|STEP|AVANCIER/i.test(x.model || '') ? 6 : 8; }
 // คอม FN (11/12): ยอดจัด × ดอกเบี้ย × ปี (สูงสุด 6) × % แล้วถอด VAT × 100/107
-// the sales' share of คอม FN (11/12): 20% of the amount without VAT (the quote counts it for Step ช่อง 1)
-const fnShare = (amt, o) => ({ v: Math.round(num(amt) * 0.2), step1: !!o && o.at_step === '1' });
-const fnShareText = (amt, o) => { const s = fnShare(amt, o); return `แบ่ง 20% = ${money(s.v)} บาท${s.step1 ? '' : ' (ไม่ใช่ Step ช่อง 1)'}`; };
-function fnAmount(o) { const r = Number(o.rate), t = parseInt(o.term, 10), p = Number(o.fn_pct); return o.fin_amount && r > 0 && t > 0 && p > 0 ? Math.round(o.fin_amount * r / 100 * Math.min(t / 12, 6) * p / 100 * 100 / 107) : 0; }
+// คอม FN (11/12): บัญชี counts up to 6 years; the sales' figure up to 5 years, of which the sales get 20% (the quote: Step ช่อง 1)
+const fnSales = o => fnAmount(o, 5);
+const fnShareText = (o) => { const v = fnSales(o); return `เซลล์ (สูงสุด 5 ปี) ${money(v)} บาท · แบ่ง 20% = ${money(Math.round(v * 0.2))} บาท${o && o.at_step === '1' ? '' : ' (ไม่ใช่ Step ช่อง 1)'}`; };
+function fnAmount(o, maxY = 6) { const r = Number(o.rate), t = parseInt(o.term, 10), p = Number(o.fn_pct); return o.fin_amount && r > 0 && t > 0 && p > 0 ? Math.round(o.fin_amount * r / 100 * Math.min(t / 12, maxY) * p / 100 * 100 / 107) : 0; }
 function commFinAmount(c) { const n = num(c.price) - num(c.discount) - num(c.down); return num(c.price) && n > 0 ? n : null; }
 const INS_KINDS = [['', 'ไม่ระบุ'], ...INSURERS.map(x => [x, x])];
 function termEmpty(v) { return v === '' || v === null || v === undefined; }
@@ -233,7 +233,7 @@ function termsFields(x, v, f) {
   const fin = x.cash ? '' : fco + N('down', 'เงินดาวน์', 'step="100"') + insCr + (o.ins_credit_by === 'down' && num(o.ins_credit) ? RO('เงินดาวน์สุทธิ', o.down_net, 'ดาวน์ − ค่าประกันคุ้มครองสินเชื่อ') : '') + N('down_disc', 'ส่วนลดดาวน์', 'step="100"') + RO('ยอดจัด', o.fin_amount, o.ins_credit_by === 'down' && num(o.ins_credit) ? 'ราคารถ − ส่วนลด − ดาวน์สุทธิ (คิดให้เอง)' : 'ราคารถ − ส่วนลด − ดาวน์ (คิดให้เอง)') + N('rate', 'ดอกเบี้ย (% ต่อปี)', 'step="0.01" max="30"') + `<div class="field"><label for="${f.idp}-term">จำนวนงวด (เดือน)</label><input id="${f.idp}-term" type="number" min="0" inputmode="decimal" ${f.attr}="${f.pre}.term" value="${esc(o.term ?? '')}" ${dis} step="1" max="120">
       <label class="tf-chk"><input type="checkbox" ${f.attr}="${f.pre}.adv_inst" ${o.adv_inst ? 'checked' : ''} ${dis}> ผ่อนต้นงวด (ชำระงวดแรกวันรับรถ)</label>${(() => { const mo = typeof dealMonthly === 'function' ? dealMonthly(o) : null; return mo ? `<span class="text-xs text-muted">ค่างวดโดยประมาณ ${money(mo)} บาท / เดือน</span>` : ''; })()}</div>`
     + `<div class="field"><label for="${f.idp}-fn_pct">คอมไฟแนนซ์ (%)</label><input id="${f.idp}-fn_pct" type="number" min="0" max="20" step="0.01" inputmode="decimal" ${f.attr}="${f.pre}.fn_pct" value="${esc(o.fn_pct ?? '')}" ${dis}>
-      <span class="text-xs text-muted">มาตรฐาน 8% · HLTC Double Smile Plus: CR-V / Accord / STEP WGN 6%${num(o.fn_pct) !== o.fn_def ? ` · ค่าเริ่มของคันนี้ ${o.fn_def}%` : ''}${o.fn_amt ? ` · คอม FN โดยประมาณ ${money(o.fn_amt)} บาท (ยอดจัด × ดอกเบี้ย × ปี สูงสุด 6 × % · ถอด VAT × 100/107) · ${fnShareText(o.fn_amt, o)}` : ''}</span></div>`;
+      <span class="text-xs text-muted">มาตรฐาน 8% · HLTC Double Smile Plus: CR-V / Accord / STEP WGN 6%${num(o.fn_pct) !== o.fn_def ? ` · ค่าเริ่มของคันนี้ ${o.fn_def}%` : ''}${o.fn_amt ? `<br>คอม FN ${fnShareText(o)} · บัญชี (สูงสุด 6 ปี) ${money(o.fn_amt)} บาท <span class="opacity-75">(ยอดจัด × ดอกเบี้ย × ปี × % · ถอด VAT × 100/107)</span>` : ''}</span></div>`;
   const groups = [...new Set(opts.map(y => y.group))];
   const sel = `<div class="field sm:col-span-3"><label for="${f.idp}-camp">แคมเปญ Honda <span class="text-xs text-muted">(ยังไม่เลือกได้)</span></label><select id="${f.idp}-camp" ${f.attr}="${f.pre}.campaign_id" ${dis}><option value="">เลือกแคมเปญ</option>${groups.map(gname => {
     const os = opts.filter(y => y.group === gname).map(y => `<option value="${esc(y.value)}" ${o.campaign_id === y.value ? 'selected' : ''} ${y.ok ? '' : 'disabled'}>${esc(y.name)}${y.ok ? (y.sp ? ` · อนุมัติพิเศษ (เดิม: ${esc(y.why)})` : '') : ` · ใช้ไม่ได้: ${esc(y.why)}`}</option>`).join('');
