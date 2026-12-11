@@ -561,7 +561,10 @@ const atById = id => derive().at.find(x => x.id === id);
 async function saveFlow(a, patch, msg) {
   const r = S.bookings.get(a.id); if (!r) return false;
   // 29/11: cars sent for the commission claim are locked for sales and managers (sale terms, accessories order, payments)
-  if (r.claim && (r.claim.status === 'sent' || r.claim.status === 'ok') && !['admin', 'exec'].includes(S.role.role) && (patch.deal || (patch.flow && (patch.flow.po || patch.flow.down || patch.flow.cost)))) {
+  // 11/12: the manager may change only the commission set (deal.com) of a car waiting for confirmation
+  const comOnly = !!patch.deal && r.claim && r.claim.status === 'sent' && !patch.flow && typeof claimApprover === 'function' && claimApprover()
+    && [...new Set([...Object.keys(patch.deal), ...Object.keys(r.deal || {})])].every(k => ['com', 'com_hist'].includes(k) || JSON.stringify(patch.deal[k] ?? null) === JSON.stringify((r.deal || {})[k] ?? null));
+  if (!comOnly && r.claim && (r.claim.status === 'sent' || r.claim.status === 'ok') && !['admin', 'exec'].includes(S.role.role) && (patch.deal || (patch.flow && (patch.flow.po || patch.flow.down || patch.flow.cost)))) {
     toast(r.claim.status === 'ok' ? 'ผจก. ยืนยันเบิกค่าคอมคันนี้แล้ว แก้ข้อมูลไม่ได้ ติดต่อแอดมินหรือผู้บริหาร' : 'ส่งเบิกค่าคอมคันนี้แล้ว แก้ไม่ได้จนกว่า ผจก. จะยืนยันหรือส่งกลับ', 'bad'); return false;
   }
   const rec = { ...r, ...patch, flow: { ...(r.flow || {}), ...(patch.flow || {}) } };

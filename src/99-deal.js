@@ -244,6 +244,8 @@ function dealComVals(x, d, p, pend) {
 }
 // 11/12: privileges / campaigns the seller typed (name + amount), like the sale terms form
 const comPcKey = o => JSON.stringify(privCustom(o).filter(y => String(y.l || '').trim() || num(y.v)).map(y => [String(y.l || '').trim(), num(y.v)]));
+// 11/12: the manager / executive edits the commission set of a car waiting for confirmation
+function dealComMgr(a) { const c = typeof claimOf === 'function' && claimOf(a); return !!(c && c.status === 'sent' && typeof claimApprover === 'function' && claimApprover() && claimScopeOk(a) && (a.rec.deal || {}).at); }
 function dealComCan(a) { const d = a.rec.deal || {}; return !!d.at && isSales() && isMine(a.sales) && !a.cancelled && perms().write && !(typeof claimLocked === 'function' && claimLocked(a)); }
 // the line under the sale terms / on the claim cards when the two sets differ
 function dealComNote(a, D, short) {
@@ -260,7 +262,7 @@ function dealComModal(m, D) {
   const S2 = (k, label, list) => `<div class="field"><label for="dc-${k}">${label}</label><select id="dc-${k}" data-modal="v.${k}">${list.map(([val, t, off]) => `<option value="${val}" ${String(v[k] || '') === val ? 'selected' : ''} ${off ? 'disabled' : ''}>${esc(t)}</option>`).join('')}</select></div>`;
   const groups = [...new Set(opts.map(y => y.group))], g = pv.pr.gtg, ln = pv.pr.ln;
   const sel = `<div class="field"><label for="dc-camp">แคมเปญ Honda ที่เซลล์เลือก</label><select id="dc-camp" data-modal="v.campaign_id"><option value="pending" ${!v.campaign_id || v.campaign_id === 'pending' ? 'selected' : ''}>ไม่เลือก (Honda แคมเปญ = 0)</option>${groups.map(gn => { const os = opts.filter(y => y.group === gn).map(y => `<option value="${esc(y.value)}" ${v.campaign_id === y.value ? 'selected' : ''} ${y.ok ? '' : 'disabled'}>${esc(y.name)}${y.ok ? '' : ' · ใช้ไม่ได้'}</option>`).join(''); return gn ? `<optgroup label="${esc(gn)}">${os}</optgroup>` : os; }).join('')}</select></div>`;
-  return `<h2 class="font-head text-xl font-semibold mb-1">แคมเปญที่เบิกค่าคอม</h2><p class="text-sm text-muted mb-3">${esc(a.cust || '')} · ${esc(a.model || '')} ${esc(a.grade || '')} · แก้ได้ก่อนส่งเบิก หรือเมื่อ ผจก. ส่งกลับ · ไม่เปลี่ยนเงื่อนไขฝั่งบัญชี</p>
+  return `<h2 class="font-head text-xl font-semibold mb-1">แคมเปญที่เบิกค่าคอม</h2><p class="text-sm text-muted mb-3">${esc(a.cust || '')} · ${esc(a.model || '')} ${esc(a.grade || '')} · ${m.mgr ? 'ผจก. แก้แทน (บันทึกว่า ผจก. แก้)' : 'แก้ได้ก่อนส่งเบิก หรือเมื่อ ผจก. ส่งกลับ'} · ไม่เปลี่ยนเงื่อนไขฝั่งบัญชี</p>
     <div class="flex flex-col gap-3">${sel}<div class="grid sm:grid-cols-2 gap-3">
       ${S2('priv_gtg', 'Gen to Gen', [['', 'ไม่ใช้'], ...(g && !pv.bl.gtg ? [['1', `รถฮอนด้าเดิม 1 คัน · ${money(g.a1)}`], ['2', `2 คันขึ้นไป · ${money(g.a2)}`]] : [])])}
       ${S2('priv_ln', 'Local Native', [['', 'ไม่ใช้'], ...(ln && !pv.bl.ln ? [['cash', `รับเงิน · ${money(ln.a1)}`], ['care', 'รับ Ultimate Care (ไม่เข้า Margin)']] : [])])}
@@ -275,15 +277,15 @@ function dealComModal(m, D) {
 }
 Object.assign(ACTIONS, {
   'dcom-open'(el) {
-    const a = atById(el.dataset.id); if (!a || !dealComCan(a)) return;
-    const p = dealComPick(a.rec.deal, a); S.modal = { kind: 'dealcom', id: a.id, v: { campaign_id: p.campaign_id || 'pending', ...Object.fromEntries(COM_PRIV.map(k => [k, p[k] ?? ''])), priv_custom: privCustom(p).map(y => ({ ...y })) } }; render();
+    const a = atById(el.dataset.id), mgr = !!el.dataset.mgr; if (!a || !(mgr ? dealComMgr(a) : dealComCan(a))) return;
+    const p = dealComPick(a.rec.deal, a); S.modal = { kind: 'dealcom', id: a.id, mgr, v: { campaign_id: p.campaign_id || 'pending', ...Object.fromEntries(COM_PRIV.map(k => [k, p[k] ?? ''])), priv_custom: privCustom(p).map(y => ({ ...y })) } }; render();
   },
   async 'dcom-save'() {
-    const m = S.modal; if (!m || m.kind !== 'dealcom') return; const a = atById(m.id); if (!a || !dealComCan(a)) return;
+    const m = S.modal; if (!m || m.kind !== 'dealcom') return; const a = atById(m.id); if (!a || !(m.mgr ? dealComMgr(a) : dealComCan(a))) return;
     const v = m.v; if (num(v.priv_hk) && (v.priv_gtg || v.priv_ln)) { toast('ฮอนด้าเคียงข้างคุณ ใช้ร่วมกับ Gen to Gen / Local Native ไม่ได้', 'bad'); return; }
     const pcs = privCustom(v).filter(y => String(y.l || '').trim() || num(y.v)); if (pcs.some(y => !String(y.l || '').trim())) { toast('สิทธิพิเศษ / แคมเปญที่เพิ่มเอง: ใส่ชื่อให้ครบ', 'bad'); return; }
-    const d = a.rec.deal, com = { campaign_id: v.campaign_id || 'pending', ...Object.fromEntries(COM_PRIV.map(k => [k, k === 'priv_hk' ? (num(v.priv_hk) || null) : (v[k] || null)])), priv_custom: pcs.map(y => ({ l: String(y.l).trim(), v: num(y.v) })), ...actor(), src: 'เซลล์เลือก (ค่าคอม)' };
-    if (await saveFlow(a, { deal: { ...d, com, com_hist: [...(d.com_hist || []), d.com || { ...dealComPick(d), at: null }].slice(-20) } }, 'บันทึกแคมเปญที่เบิกค่าคอมแล้ว')) { S.modal = null; render(); }
+    const d = a.rec.deal, com = { campaign_id: v.campaign_id || 'pending', ...Object.fromEntries(COM_PRIV.map(k => [k, k === 'priv_hk' ? (num(v.priv_hk) || null) : (v[k] || null)])), priv_custom: pcs.map(y => ({ l: String(y.l).trim(), v: num(y.v) })), ...actor(), src: m.mgr ? 'ผจก. แก้ (ค่าคอม)' : 'เซลล์เลือก (ค่าคอม)' };
+    if (await saveFlow(a, { deal: { ...d, com, com_hist: [...(d.com_hist || []), d.com || { ...dealComPick(d), at: null }].slice(-20) } }, m.mgr ? 'ผจก. แก้แคมเปญที่ใช้คิดค่าคอม' : 'บันทึกแคมเปญที่เบิกค่าคอมแล้ว')) { S.modal = null; render(); }
   }
 });
 
