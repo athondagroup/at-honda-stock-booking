@@ -47,9 +47,10 @@
       var pct = has(r.fnPct) ? num(r.fnPct) : 8;
       if (has(r.fnAt) && ch === CH.S1) { fnAt = num(r.fnAt); fnSrc = 'FN พิมพ์ในชีต ' + fmt(fnAt); }
       else if (has(r.fnAmount) && has(r.fnRate) && share > 0) {
-        var yrs = Math.min(num(r.fnYears), 6), com = num(r.fnAmount) * num(r.fnRate) / 100 * yrs * pct / 100;
+        // 11/12 (user): the seller's FN counts at most 5 years and without VAT (× 100/107); the accounting figure (6 years) is not the seller's
+        var yrs = Math.min(num(r.fnYears), 5), com = num(r.fnAmount) * num(r.fnRate) / 100 * yrs * pct / 100 * 100 / 107;
         fnAt = com * share;
-        fnSrc = fmt(num(r.fnAmount)) + ' × ' + num(r.fnRate) + '% × ' + fmt(yrs) + ' ปี × ' + pct + '% = ' + fmt(com) + ' → AT ' + (share * 100) + '% = ' + fmt(fnAt);
+        fnSrc = fmt(num(r.fnAmount)) + ' × ' + num(r.fnRate) + '% × ' + fmt(yrs) + ' ปี × ' + pct + '% × 100/107 = ' + fmt(com) + ' → AT ' + (share * 100) + '% = ' + fmt(fnAt);
       } else if (ch === CH.ST && !(share > 0)) fnSrc = 'STOCK: ยังไม่ได้กรอก Fn % ของคันนี้ → 0';
       var accList = (r.acc || []).map(accCom), insList = (r.ins || []).map(insCom);
       var accSum = accList.reduce(function (s, x) { return s + x.com; }, 0), insSum = insList.reduce(function (s, x) { return s + x.com; }, 0);
