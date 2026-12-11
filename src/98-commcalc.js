@@ -214,6 +214,12 @@ const crM = v => ((Math.round(num(v) * 100) / 100) || 0).toLocaleString('en-US',
 function crLinesTable(c, keys) {
   return `<table class="w-full text-sm">${keys.map(k => { const l = c.L(k); return `<tr class="border-t border-line"><td class="py-1 pr-2">${esc(l.label || '')}${l.flag ? ` <span class="chip" style="background:var(--warn-soft);color:var(--warn)">${esc(l.flag)}</span>` : ''}<div class="text-xs text-muted">${esc(l.src || '')}</div></td><td class="py-1 text-right num nowrap ${k === 'NET' ? 'font-semibold' : ''}" style="${num(l.value) < 0 ? 'color:var(--bad)' : ''}${k === 'NET' ? ';font-size:1.25rem;color:var(--red)' : ''}">${crM(l.value)}</td></tr>`; }).join('')}</table>`;
 }
+// 11/12 (user): a guide for the old-car commission from the round's cars whose booking has a trade-in (round = month paid in full):
+// 1–2 cars 7,000 each, 3 or more 8,000 each; the seller may still type another figure (an old car without a new-car sale)
+function crOldGuide(c) {
+  const xs = c.xs.filter(x => x.a.rec && x.a.rec.trade && x.a.rec.trade.has), n = xs.length, rate = n >= 3 ? 8000 : 7000;
+  return { n, amt: n * rate, note: n ? `แนะนำจากใบจองที่มีรถเก่า: ${n} คัน × ${crM(rate)} = ${crM(n * rate)} (${xs.map(x => esc(x.a.cust || '')).join(', ')}) · แก้ได้ถ้ามีรถเก่าที่ลูกค้าไม่ได้ซื้อรถใหม่` : 'ใบจองในรอบนี้ยังไม่มีคันที่ระบุรถเก่า · กรอกเองได้' };
+}
 const CR_KEYS = ['K27', 'K28', 'K29', 'K30', 'K31', 'K32', 'K33', 'K34', 'K35', 'K36', 'K37', 'K38', 'K39', 'K40', 'OLD', 'K42', 'K43', 'K44', 'ADJ', 'NET'];
 const crInpS = 'class="p-1 rounded border border-line text-right"';
 // the cars of the sheet; edit = the seller may change channel / เหมา / Fn % / Ontop
@@ -239,15 +245,16 @@ function crMonthly(c, edit, supEdit) {
   const row = (l, v, note) => `<div class="flex items-center gap-2 py-1 border-t border-line"><span class="flex-1 text-sm">${l}${note ? `<div class="text-xs text-muted">${note}</div>` : ''}</span>${v}</div>`;
   const ro = v => `<span class="num px-2 py-1 rounded" style="background:var(--surface-2)">${v}</span>`;
   const inp = (k, v, w) => !edit ? ro(crM(v)) : `<input type="number" inputmode="decimal" data-cr="${k}" value="${esc(v ?? '')}" ${dis} placeholder="0" ${crInpS} style="background:var(--surface);width:${w || '6rem'}">`;
-  const csiA = c.csiOk ? CommCalc.csiAmount(num(c.csi)) : null;
+  const csiA = c.csiOk ? CommCalc.csiAmount(num(c.csi)) : null, og = crOldGuide(c);
   const adj = (rn.adj || []).map((x, i) => `<div class="flex gap-2 mb-1"><input class="flex-1 min-w-0 p-1 rounded border border-line" style="background:var(--surface)" data-cra="label" data-i="${i}" value="${esc(x.label || '')}" ${dis}><input type="number" class="p-1 rounded border border-line text-right" style="background:var(--surface);width:7rem" data-cra="amount" data-i="${i}" value="${esc(x.amount ?? '')}" ${dis}>${edit ? `<button class="btn btn-ghost btn-sm" data-act="cr-adj-del" data-i="${i}">ลบ</button>` : ''}</div>`).join('');
   return `<div class="card p-3 mb-3"><h3 class="font-semibold mb-1">รายเดือน</h3>
     ${row('เงินเดือน', ro(crM(CR_SAL)), 'คงที่')}
     ${row(`Sales support${c.supMgr ? ' (ผจก. แก้)' : ' (อัตโนมัติ)'}`, supEdit ? `<input type="number" data-cr="support_mgr" value="${esc(rn.support_mgr ?? '')}" placeholder="${esc(crM(c.sup.perMonth))}" ${crInpS} style="background:var(--surface);width:6rem">` : ro(crM(c.supV)), esc(c.sup.src) + (supEdit ? ' · เว้นว่าง = ใช้อัตโนมัติ' : ''))}
     ${row(`CSI สาขา ${esc(c.br)}`, ro(c.csiOk ? `${num(c.csi)}% → ${crM(csiA)}` : 'รอกรอก'), c.csiOk ? 'แอดมินสาขาขึ้นไปกรอก ครั้งเดียวต่อสาขา' : 'แอดมินสาขา / ผจก. ยังไม่ได้กรอก CSI สาขานี้')}
     ${row('ขาดงาน (วัน) · สาย (นาที)', `${inp('absent', rn.absent, '4.5rem')}${inp('late', rn.late, '4.5rem')}`)}
-    ${row('ค่าคอมรถเก่า (บาท)', inp('old', rn.old))}
+    ${row('ค่าคอมรถเก่า (บาท)', inp('old', rn.old), og.note)}
     ${row('รถเก่าเทิร์นเดือนนี้ (คัน)', inp('old_n', rn.old_n, '4.5rem'), 'ใช้คิด Sales support ไตรมาสถัดไป')}
+    ${edit && og.n && (num(rn.old) !== og.amt || num(rn.old_n) !== og.n) ? `<div class="text-right mt-1"><button class="btn btn-ghost btn-sm" data-act="cr-old-guide">ใช้ตัวเลขแนะนำ (${og.n} คัน · ${crM(og.amt)})</button></div>` : ''}
     <div class="text-sm font-semibold mt-3 mb-1">รายการปรับแก้ (+/−)</div>${adj || '<p class="text-xs text-muted">ไม่มี</p>'}${edit ? '<button class="btn btn-ghost btn-sm mt-1" data-act="cr-adj-add">+ เพิ่มรายการ</button>' : ''}</div>`;
 }
 function crTotalBox(c, R) {
@@ -387,6 +394,11 @@ async function crSave(R, seller, fn, act, force) {
   return write('ref', id, nx);
 }
 Object.assign(ACTIONS, {
+  async 'cr-old-guide'() {
+    const D = derive(), R = claimState(D).round, s = crWho(D); if (!s) return;
+    const og = crOldGuide(crCalc(D, R, s)); if (!og.n) return;
+    await crSave(R, s, r => ({ ...r, old: og.amt, old_n: og.n }), `ใช้ตัวเลขรถเก่าแนะนำ ${og.n} คัน · ${og.amt}`); render();
+  },
   'cr-move-open'(el) {
     const D = derive(), R = claimState(D).round, s = el.dataset.s || crWho(D); if (!s || !crMoveCan(D, R, s)) { toast('ย้ายรอบได้เมื่อใบสรุปยังไม่ได้ส่ง (ดึงกลับมาแก้ก่อน)', 'bad'); return; }
     // a car whose payment finished in another month is suggested for that month's round
