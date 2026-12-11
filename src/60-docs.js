@@ -21,7 +21,10 @@ const docImg = id => (S.assetUrls[id] && /^(blob:|data:)/.test(S.assetUrls[id]))
 const docLoadImg = src => new Promise(ok => { if (!src) { ok(null); return; } const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; setTimeout(() => ok(im.complete && im.naturalWidth ? im : null), 6000); });
 // spec: { title, sub, blocks: [{ kv: [[th, td, th, td] | [th, td]] }, { h }, { items: { cols, widths, rows } }, { img, label }, { note }, { sign: [..] }] }
 async function docCanvas(spec) {
-  const DOC_W = spec.landscape ? 1123 : 794, DOC_PAGE_H = spec.landscape ? 794 : 1123;   // landscape A4 (1/12: commission sheet)
+  const PW = spec.landscape ? 1123 : 794, DOC_PAGE_H = spec.landscape ? 794 : 1123;   // landscape A4 (1/12: commission sheet)
+  // 11/12: DOC_W / DOC_M = the layout width and side margin (spec.margin, px at 96 dpi); a one-page form shrunk to fit is laid out wider
+  // so it still fills the sheet's width, with the margin it asked for
+  let DOC_W = PW, DOC_M = spec.margin ?? 46;
   const FF = spec.font ? `${spec.font}, ${DOC_FONT}` : DOC_FONT;   // an official form can ask for Sarabun (23/10)
   try { await document.fonts.load(`16px ${FF}`); await document.fonts.load(`600 16px ${FF}`); await document.fonts.load(`700 16px ${FF}`); } catch (e) { /* use what is there */ }
   const imgs = await Promise.all(spec.blocks.map(b => b.img && !spec.noImg ? docLoadImg(b.img) : null));
@@ -154,15 +157,22 @@ async function docCanvas(spec) {
     return y + DOC_M;
   };
   const probe = document.createElement('canvas').getContext('2d');
-  const need = Math.ceil(run(probe, false));
+  const M0 = DOC_M;
+  let need = Math.ceil(run(probe, false));
   // onePage: the whole form shrinks to fit one A4 sheet (ตกลง 22/10), otherwise a tall form runs onto more pages
-  const k = spec.onePage && need > DOC_PAGE_H ? DOC_PAGE_H / need : 1;
+  if (spec.onePage && !spec.paint) for (let i = 0; i < 6 && need * (PW / DOC_W) > DOC_PAGE_H + 1; i++) {
+    // ratio of page height to page width the layout must reach; widen it (rows get shorter) and measure again
+    const lw = Math.max(DOC_W, Math.sqrt(DOC_W * need * PW / DOC_PAGE_H));
+    if (lw - DOC_W < 2) break;
+    DOC_W = lw; DOC_M = M0 * DOC_W / PW; need = Math.ceil(run(probe, false));
+  }
+  const k = spec.onePage ? Math.min(PW / DOC_W, need > 0 ? DOC_PAGE_H / need : 1, 1) : 1;
   const H = spec.onePage ? DOC_PAGE_H : Math.max(DOC_PAGE_H, need);
   const cv = document.createElement('canvas');
-  cv.width = DOC_W * DOC_SCALE; cv.height = H * DOC_SCALE;
+  cv.width = PW * DOC_SCALE; cv.height = H * DOC_SCALE;
   const ctx = cv.getContext('2d');
-  ctx.scale(DOC_SCALE, DOC_SCALE); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, DOC_W, H);
-  if (k < 1) { ctx.translate(DOC_W * (1 - k) / 2, 0); ctx.scale(k, k); }
+  ctx.scale(DOC_SCALE, DOC_SCALE); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, PW, H);
+  if (k < 1) { ctx.translate((PW - DOC_W * k) / 2, 0); ctx.scale(k, k); }
   ctx.strokeStyle = '#000'; ctx.lineWidth = 1;
   run(ctx, true);
   cv.landscape = !!spec.landscape;
