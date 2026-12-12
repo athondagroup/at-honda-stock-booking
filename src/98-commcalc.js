@@ -230,13 +230,13 @@ function crXNote(rn, cur) {
 }
 const crHas = v => v !== undefined && v !== null && v !== '';
 function crCalc(D, R, seller) {
-  const run = crunDoc(R, seller), xs = crCars(D, R, seller).map(a => crRow(a, D, run)), br = crSellerBr(D, R, seller), csi = crCsiDoc(R)[br];
+  const run = crunDoc(R, seller), xs = crCars(D, R, seller).map(a => crRow(a, D, run)), br = crSellerBr(D, R, seller), csiFrozen = ['exec_ok', 'exec_edit'].includes(run.state) && crHas(run.csi), csi = csiFrozen ? run.csi : crCsiDoc(R)[br];   // 12/12: an approved sheet keeps the CSI it was approved with
   const sup = crSupport(D, R, seller), supMgr = crHas(run.support_mgr), supV = supMgr ? num(run.support_mgr) : sup.perMonth;
   const res = CommCalc.commCalc(xs.map(x => x.r), { salary: CR_SAL, support: supV, supportSrc: supMgr ? `ผจก. แก้ (อัตโนมัติ ${crM(sup.perMonth)})` : sup.src, csiPct: crHas(csi) ? num(csi) : undefined, absentDays: run.absent, lateMinutes: run.late, adjustments: run.adj || [], oldCarCom: run.old });
   const old = res.lines.find(l => l.key === 'OLD'); if (old) { old.label = 'รถเก่า'; old.flag = ''; old.src = 'กรอกเอง (1–2 คัน 7,000 / 3 คันขึ้นไป 8,000 ต่อคัน)'; }
   res.lines.push({ key: 'NET', label: 'สรุปรวมค่าคอม', value: num(res.K.K45) + num(old && old.value), src: 'รวมคอม + รถเก่า + CSI + ขาด/สาย + เหมา + ปรับแก้' });
   const L = k => res.lines.find(l => l.key === k) || { value: 0 };
-  return { run, xs, res, L, br, csi, sup, supV, supMgr, state: crState(D, R, seller, run), warn: xs.some(x => x.warn.length), csiOk: crHas(csi) };
+  return { run, xs, res, L, br, csi, sup, supV, supMgr, state: crState(D, R, seller, run), warn: xs.some(x => x.warn.length), csiOk: crHas(csi), csiFrozen };
 }
 // the sellers of the round (cars confirmed or waiting in the user's branches)
 function crSellers(D, R) {
@@ -288,7 +288,7 @@ function crMonthly(c, edit, supEdit) {
   return `<div class="card p-3 mb-3"><h3 class="font-semibold mb-1">รายเดือน</h3>
     ${row('เงินเดือน', ro(crM(CR_SAL)), 'คงที่')}
     ${row(`Sales support${c.supMgr ? ' (ผจก. แก้)' : ' (อัตโนมัติ)'}`, supEdit ? `<input type="number" data-cr="support_mgr" value="${esc(rn.support_mgr ?? '')}" placeholder="${esc(crM(c.sup.perMonth))}" ${crInpS} style="background:var(--surface);width:6rem">` : ro(crM(c.supV)), esc(c.sup.src) + (supEdit ? ' · เว้นว่าง = ใช้อัตโนมัติ' : ''))}
-    ${row(`CSI สาขา ${esc(c.br)}`, ro(c.csiOk ? `${num(c.csi)}% → ${crM(csiA)}` : 'รอกรอก'), c.csiOk ? 'แอดมินสาขาขึ้นไปกรอก ครั้งเดียวต่อสาขา' : 'แอดมินสาขา / ผจก. ยังไม่ได้กรอก CSI สาขานี้')}
+    ${crXEd(c.state) ? row(`CSI สาขา ${esc(c.br)} (%)`, `${inp('csi', rn.csi, '5rem')}<span class="text-sm num" style="min-width:4rem;text-align:right">${crM(csiA)}</span>`, 'แก้เฉพาะใบนี้ · ค่าของสาขาไม่เปลี่ยน') : ''}${crXEd(c.state) ? '' : row(`CSI สาขา ${esc(c.br)}`, ro(c.csiOk ? `${num(c.csi)}% → ${crM(csiA)}` : 'รอกรอก'), c.csiOk ? (c.csiFrozen ? 'ค่าที่ใช้ตอนอนุมัติ (แก้ CSI สาขาทีหลังไม่กระทบใบนี้)' : 'แอดมินสาขาขึ้นไปกรอก ครั้งเดียวต่อสาขา') : 'แอดมินสาขา / ผจก. ยังไม่ได้กรอก CSI สาขานี้')}
     ${row('ขาดงาน (วัน) · สาย (นาที)', `${inp('absent', rn.absent, '4.5rem')}${inp('late', rn.late, '4.5rem')}`)}
     ${row('ค่าคอมรถเก่า (บาท)', inp('old', rn.old), og.note)}
     ${row('รถเก่าเทิร์นเดือนนี้ (คัน)', inp('old_n', rn.old_n, '4.5rem'), 'ใช้คิด Sales support ไตรมาสถัดไป')}
@@ -329,7 +329,7 @@ function crSheetSales(D, R) {
 function crCsiBox(D, R) {
   const brs = BRS.filter(crCsiCan); if (!brs.length) return '';
   const doc = crCsiDoc(R);
-  return `<div class="card p-3 mb-3 flex flex-wrap items-center gap-3"><b>CSI สาขา ${fmtM(R)}</b>${brs.map(b => `<label class="flex items-center gap-1 text-sm">${b} <input type="number" step="0.01" inputmode="decimal" data-csi="${b}" value="${esc(doc[b] ?? '')}" ${crInpS} style="background:var(--surface);width:5.5rem"> %</label>`).join('')}<span class="text-xs text-muted">แอดมินสาขาขึ้นไปกรอก · ครั้งเดียวต่อสาขา · ทุกเซลล์ในสาขาใช้ค่านี้</span></div>`;
+  return `<div class="card p-3 mb-3 flex flex-wrap items-center gap-3"><b>CSI สาขา ${fmtM(R)}</b>${brs.map(b => `<label class="flex items-center gap-1 text-sm">${b} <input type="number" step="0.01" inputmode="decimal" data-csi="${b}" value="${esc(doc[b] ?? '')}" ${crInpS} style="background:var(--surface);width:5.5rem"> %</label>`).join('')}<span class="text-xs text-muted">แอดมินสาขาขึ้นไปกรอก · ครั้งเดียวต่อสาขา · ทุกเซลล์ในสาขาใช้ค่านี้ · ใบที่ผู้บริหารอนุมัติแล้วใช้ค่าตอนอนุมัติ</span></div>`;
 }
 // manager / executive: want = 'sent' (ใบสรุปรอตรวจ), 'mgr_ok' (รอผู้บริหาร) or '' (ภาพรวมรอบ: every seller)
 function crSheetMgr(D, st, want) {
@@ -344,7 +344,7 @@ function crSheetMgr(D, st, want) {
   const acts = `${stt === 'exec_ok' && isExec ? `<button class="btn btn-ghost btn-sm" data-act="cr-xedit-open" data-s="${esc(s)}">แก้ไขหลังอนุมัติ…</button>` : ''}${xe ? `<button class="btn btn-ghost btn-sm" data-act="cr-move-open" data-s="${esc(s)}">ย้ายรอบ…</button><button class="btn btn-ghost btn-sm" data-act="cr-xedit-cancel" data-s="${esc(s)}">ยกเลิกการแก้</button><button class="btn btn-red btn-sm" data-act="cr-xedit-save" data-s="${esc(s)}" ${!c.csiOk ? 'disabled title="กรอก CSI สาขาก่อน"' : ''}>บันทึกและอนุมัติใหม่</button>` : ''}${crEditable(stt) && (claimApprover() || isExec) ? `<button class="btn btn-ghost btn-sm" data-act="cr-move-open" data-s="${esc(s)}">ย้ายรอบ…</button>` : ''}${canM || canE ? `<button class="btn btn-ghost btn-sm" data-act="cr-back-open" data-s="${esc(s)}">ส่งกลับทั้งชุด…</button>` : ''}${canM ? `<button class="btn btn-red btn-sm" data-act="cr-mok" data-s="${esc(s)}" ${!c.csiOk ? 'disabled title="กรอก CSI สาขาก่อน"' : c.warn ? 'disabled title="ยังมีคันที่ไม่ได้เลือกช่อง"' : ''}>อนุมัติทั้งชุด › ส่งผู้บริหาร</button>` : ''}${canE ? `<button class="btn btn-red btn-sm" data-act="cr-eok" data-s="${esc(s)}">${stt === 'sent' ? 'อนุมัติข้าม ผจก.' : 'ผู้บริหารอนุมัติ'}</button>` : ''}<button class="btn btn-ghost btn-sm" data-act="cr-print-set" data-s="${esc(s)}">พิมพ์ชุดเบิก</button>`;
   const note = stt === 'sent' && cur.wait ? `<p class="text-xs mb-2" style="color:var(--warn)">ยังมีคันรอยืนยันรายคัน ${cur.wait} คัน</p>` : stt === 'sent' && !c.csiOk ? `<p class="text-xs mb-2" style="color:var(--warn)">ยังไม่ได้กรอก CSI สาขา ${esc(c.br)} · กรอกที่กล่องด้านบน</p>` : '';
   const det = `<div class="card p-3 mb-3"><div class="flex flex-wrap items-center gap-2 mb-2"><h3 class="font-semibold flex-1">${salesName(s)} · ใบสรุปรอบ ${fmtM(R)} · ${crM(c.L('NET').value)}</h3>${crChip(stt)}${acts}</div>${crHistLine(rn)}${note}
-      ${stt === 'back' ? `<p class="text-xs mb-2" style="color:var(--warn)">ส่งกลับ: ${esc(rn.back_why || '')}</p>` : ''}${crXNote(rn, xe || stt === 'exec_edit' ? c.L('NET').value : null) ? `<div class="p-2 rounded-lg mb-2 text-xs" style="background:var(--warn-soft);color:var(--warn)">${crXNote(rn, stt === 'exec_edit' ? c.L('NET').value : null)}</div>` : ''}${crCarTable(c, D, xe, canM || (canE && stt === 'sent') || xe)}<p class="text-xs text-muted mt-1">ช่อง / เหมา / Ontop เซลล์เป็นคนกรอก · ผจก. แก้แคมเปญรายคัน และรายการรายเดือนได้เอง (บันทึกว่า ผจก. แก้) · หรือส่งกลับทั้งชุดพร้อมเหตุผล</p></div>
+      ${stt === 'back' ? `<p class="text-xs mb-2" style="color:var(--warn)">ส่งกลับ: ${esc(rn.back_why || '')}</p>` : ''}${crXNote(rn, xe || stt === 'exec_edit' ? c.L('NET').value : null) ? `<div class="p-2 rounded-lg mb-2 text-xs" style="background:var(--warn-soft);color:var(--warn)">${crXNote(rn, stt === 'exec_edit' ? c.L('NET').value : null)}</div>` : ''}${crCarTable(c, D, xe, canM || (canE && stt === 'sent') || xe)}<p class="text-xs text-muted mt-1">${xe ? 'โหมดผู้บริหารแก้หลังอนุมัติ · แก้ได้ทั้งช่อง / เหมา / Ontop / CSI ของใบนี้ / รายการรายเดือน · เงื่อนไขเซลล์กับเงื่อนไขส่งบัญชีแก้แยกกัน · ทุกการแก้มีบันทึก' : 'ช่อง / เหมา / Ontop เซลล์เป็นคนกรอก · ผจก. แก้แคมเปญรายคัน และรายการรายเดือนได้เอง (บันทึกว่า ผจก. แก้) · หรือส่งกลับทั้งชุดพร้อมเหตุผล'}</p></div>
     ${crMonthly(c, canM || (canE && stt === 'sent') || xe, canM || xe)}${crTotalBox(c, R)}`;
   return head + `<div class="flex flex-wrap gap-3 items-start"><div class="min-w-0" style="flex:1 1 15rem;max-width:22rem">${side}</div><div class="min-w-0" style="flex:999 1 30rem">${det}</div></div>`;
 }
@@ -550,7 +550,7 @@ Object.assign(ACTIONS, {
     if (skip && !c.csiOk) { toast('กรอก CSI สาขาก่อน', 'bad'); return; }
     el.disabled = true; const now = new Date().toISOString();
     await crClaims(c.xs.map(x => x.a), ['sent', 'ok'], (cl, a) => cl.status === 'ok' ? cl : ({ ...cl, status: 'ok', snap: claimSnap(a, D), ok_at: now, ok_by: S.me.name || '', ok_role: actor().role || '' }), skip ? 'ผู้บริหารอนุมัติชุดเบิก (ไม่ผ่าน ผจก.)' : 'ผู้บริหารอนุมัติชุดเบิก', `รอบ ${fmtM(R)}`);
-    const ok = await crSave(R, s, r => ({ ...r, state: 'exec_ok', exec_at: now, exec_by: S.me.name || '', exec_skip: skip || null, car_ids: c.xs.map(x => x.a.id), k45: c.L('NET').value, ver: CommCalc.VERSION }), skip ? 'ผู้บริหารอนุมัติใบสรุป (ไม่ผ่าน ผจก.)' : 'ผู้บริหารอนุมัติใบสรุป', true);
+    const ok = await crSave(R, s, r => ({ ...r, csi: c.csi, state: 'exec_ok', exec_at: now, exec_by: S.me.name || '', exec_skip: skip || null, car_ids: c.xs.map(x => x.a.id), k45: c.L('NET').value, ver: CommCalc.VERSION }), skip ? 'ผู้บริหารอนุมัติใบสรุป (ไม่ผ่าน ผจก.)' : 'ผู้บริหารอนุมัติใบสรุป', true);
     toast(ok ? 'ผู้บริหารอนุมัติแล้ว · ใบสรุปล็อก' : 'ไม่สำเร็จ', ok ? 'good' : 'bad'); render();
   },
   'cr-xedit-open'(el) { if (S.role.role !== 'exec') return; S.modal = { kind: 'crxedit', s: el.dataset.s || '' }; render(); },
@@ -561,14 +561,14 @@ Object.assign(ACTIONS, {
     el.disabled = true;
     const { hist, xedit, exec_edits, ...sheet } = c.run;   // what "ยกเลิกการแก้" puts back
     const deals = Object.fromEntries(c.xs.map(x => { const { com_hist, hist: h, ...d } = x.a.rec.deal || {}; return [x.a.id, d]; }));
-    const ok = await crSave(R, m.s, r => ({ ...r, state: 'exec_edit', xedit: { why, at: new Date().toISOString(), by: S.me.name || '', net0: c.L('NET').value, sheet: JSON.parse(JSON.stringify(sheet)), deals: JSON.parse(JSON.stringify(deals)) } }), 'ผู้บริหารเปิดแก้ไขหลังอนุมัติ: ' + why, true);
+    const ok = await crSave(R, m.s, r => ({ ...r, csi: crHas(r.csi) ? r.csi : c.csi, state: 'exec_edit', xedit: { why, at: new Date().toISOString(), by: S.me.name || '', net0: c.L('NET').value, sheet: JSON.parse(JSON.stringify(sheet)), deals: JSON.parse(JSON.stringify(deals)) } }), 'ผู้บริหารเปิดแก้ไขหลังอนุมัติ: ' + why, true);
     if (ok) { S.modal = null; toast('เปิดแก้ไขแล้ว · แก้เสร็จกด "บันทึกและอนุมัติใหม่"'); } render();
   },
   async 'cr-xedit-save'(el) {
     const D = derive(), R = claimState(D).round, s = el.dataset.s || '', c = crCalc(D, R, s); if (!crXEd(c.state) || !c.run.xedit) return;
     if (!c.csiOk) { toast('กรอก CSI สาขาก่อน', 'bad'); return; }
     el.disabled = true; const x = c.run.xedit, now = new Date().toISOString(), net = c.L('NET').value;
-    const ok = await crSave(R, s, r => ({ ...r, state: 'exec_ok', xedit: null, car_ids: c.xs.map(y => y.a.id), k45: net, ver: CommCalc.VERSION,
+    const ok = await crSave(R, s, r => ({ ...r, csi: crHas(r.csi) ? r.csi : c.csi, state: 'exec_ok', xedit: null, car_ids: c.xs.map(y => y.a.id), k45: net, ver: CommCalc.VERSION,
       exec_edits: [...(r.exec_edits || []), { why: x.why, at: now, by: S.me.name || '', from: x.net0, to: net, since: x.at }] }), `ผู้บริหารแก้หลังอนุมัติ · อนุมัติใหม่ ${crM(x.net0)} → ${crM(net)}`, true);
     if (ok) toast(`อนุมัติใหม่แล้ว · ${crM(x.net0)} → ${crM(net)}`); render();
   },
