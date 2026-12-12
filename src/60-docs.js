@@ -183,7 +183,14 @@ const docBlob = (cv, type, q) => new Promise(ok => cv.toBlob(b => ok(b), type, q
 // a PDF with one JPEG per A4 page (a tall form is cut into pages)
 async function docPdf(cv) {
   const pw = cv.width, ph = Math.round(pw * (cv.landscape ? 794 / 1123 : 1123 / 794)), pages = [];
-  for (let top = 0; top < cv.height - 2; top += ph) {
+  // 12/12: a set of forms (ชุดเบิกค่าคอม) keeps one canvas per page (one tall canvas is too big for an iPad); each is fitted onto its A4 page
+  if (cv.parts) for (const p of cv.parts) {
+    const pc = document.createElement('canvas'); pc.width = pw; pc.height = ph;
+    const c2 = pc.getContext('2d'); c2.fillStyle = '#fff'; c2.fillRect(0, 0, pw, ph);
+    const k = Math.min(pw / p.width, ph / p.height); c2.drawImage(p, (pw - p.width * k) / 2, 0, p.width * k, p.height * k);
+    pages.push(new Uint8Array(await (await docBlob(pc, 'image/jpeg', 0.9)).arrayBuffer()));
+  }
+  else for (let top = 0; top < cv.height - 2; top += ph) {
     const pc = document.createElement('canvas'); pc.width = pw; pc.height = ph;
     const c2 = pc.getContext('2d'); c2.fillStyle = '#fff'; c2.fillRect(0, 0, pw, ph); c2.drawImage(cv, 0, top, pw, Math.min(ph, cv.height - top), 0, 0, pw, Math.min(ph, cv.height - top));
     pages.push(new Uint8Array(await (await docBlob(pc, 'image/jpeg', 0.92)).arrayBuffer()));
@@ -228,9 +235,21 @@ async function openDoc(spec, filename, back) {
   await docMake(S.modal);
 }
 async function docMake(m0) {
-  const spec = m0.base.paint ? m0.base : { ...m0.base, onePage: m0.lay.one, landscape: m0.lay.land };
+  const spec = m0.base.paint || m0.base.multi ? m0.base : { ...m0.base, onePage: m0.lay.one, landscape: m0.lay.land };
   m0.spec = spec; m0.busy = true; m0.err = false;
   render();
+  if (spec.multi) {   // 12/12: several forms in one PDF, each on its own page(s)
+    let parts = [];
+    try { for (const sp of spec.multi) { let cv; try { cv = await docCanvas(sp); } catch (e) { cv = await docCanvas({ ...sp, noImg: true }); }
+      const ph = Math.round(cv.width * 1123 / 794);
+      if (!sp.paint && !sp.onePage && cv.height > ph + 2) for (let top = 0; top < cv.height - 2; top += ph) { const pc = document.createElement('canvas'); pc.width = cv.width; pc.height = ph; const c2 = pc.getContext('2d'); c2.fillStyle = '#fff'; c2.fillRect(0, 0, pc.width, ph); c2.drawImage(cv, 0, -top); parts.push(pc); }
+      else parts.push(cv); } }
+    catch (e) { parts = null; }
+    if (!S.modal || S.modal !== m0) return;
+    if (parts && parts.length) { const cv = parts[0]; S.modal.cv = { width: cv.width, height: cv.height, landscape: false, parts }; S.modal.pngs = parts.map(p => p.toDataURL('image/jpeg', 0.8)); S.modal.png = S.modal.pngs[0]; }
+    else S.modal.err = true;
+    S.modal.busy = false; render(); return;
+  }
   const make = async sp => { const cv = await docCanvas(sp); return { cv, png: cv.toDataURL('image/png') }; };
   let out = null;
   try { out = await make(spec); }
@@ -243,13 +262,13 @@ function docModal(m) {
   return `<div class="flex items-start justify-between gap-3 mb-3"><h2 class="font-head text-xl font-semibold">${esc(m.spec.title)}</h2><button class="btn btn-ghost btn-sm" data-act="doc-close">${m.back ? 'กลับ' : 'ปิด'}</button></div>
   <div class="flex flex-wrap gap-2 mb-3 items-center">
     <button class="btn btn-red" data-act="doc-save" data-fmt="pdf" ${m.cv ? '' : 'disabled'}>บันทึกเป็น PDF</button>
-    <button class="btn btn-dark" data-act="doc-save" data-fmt="png" ${m.cv ? '' : 'disabled'}>บันทึกเป็นรูป (PNG)</button>
+    ${m.base && m.base.multi ? `<span class="text-xs text-muted">${m.pngs ? m.pngs.length + ' หน้า' : ''}</span>` : `<button class="btn btn-dark" data-act="doc-save" data-fmt="png" ${m.cv ? '' : 'disabled'}>บันทึกเป็นรูป (PNG)</button>`}
     ${S.mode === 'local' ? '<button class="btn btn-ghost" data-act="doc-print">พิมพ์</button>' : ''}
-    ${m.base && !m.base.paint ? `<span class="text-xs text-muted ml-1">จัดหน้า:</span><button class="btn btn-sm ${m.lay.one ? 'btn-dark' : 'btn-ghost'}" data-act="doc-lay" data-k="one" data-v="1">พอดี 1 หน้า</button><button class="btn btn-sm ${!m.lay.one ? 'btn-dark' : 'btn-ghost'}" data-act="doc-lay" data-k="one" data-v="">ตามเนื้อหา (หลายหน้า)</button>
+    ${m.base && !m.base.paint && !m.base.multi ? `<span class="text-xs text-muted ml-1">จัดหน้า:</span><button class="btn btn-sm ${m.lay.one ? 'btn-dark' : 'btn-ghost'}" data-act="doc-lay" data-k="one" data-v="1">พอดี 1 หน้า</button><button class="btn btn-sm ${!m.lay.one ? 'btn-dark' : 'btn-ghost'}" data-act="doc-lay" data-k="one" data-v="">ตามเนื้อหา (หลายหน้า)</button>
     <span class="text-xs text-muted ml-1">แนวกระดาษ:</span><button class="btn btn-sm ${!m.lay.land ? 'btn-dark' : 'btn-ghost'}" data-act="doc-lay" data-k="land" data-v="">แนวตั้ง</button><button class="btn btn-sm ${m.lay.land ? 'btn-dark' : 'btn-ghost'}" data-act="doc-lay" data-k="land" data-v="1">แนวนอน</button>` : ''}
     <span class="text-xs text-muted">${m.busy ? '<span class="spin"></span> กำลังจัดหน้า…' : m.err ? '<span style="color:var(--bad)">สร้างเอกสารไม่สำเร็จ ลองอีกครั้ง</span>' : 'บันทึก PDF แล้วเปิดพิมพ์จากไฟล์ หรือส่งรูปทางไลน์ได้'}</span>
   </div>
-  <div class="border border-line rounded-lg overflow-auto" style="max-height:66vh;background:#fff">${m.png ? `<img src="${m.png}" alt="${esc(m.spec.title)}" style="width:100%;max-width:${m.cv ? Math.round(m.cv.width / DOC_SCALE) : DOC_W}px;display:block;margin:0 auto">` : '<div class="p-10 text-center text-sm" style="color:#555">กำลังเตรียมเอกสาร…</div>'}</div>`;
+  <div class="border border-line rounded-lg overflow-auto" style="max-height:66vh;background:#fff">${m.pngs ? m.pngs.map((u, i) => `<img src="${u}" alt="หน้า ${i + 1}" style="width:100%;max-width:794px;display:block;margin:0 auto 8px;border-bottom:1px solid #ccc">`).join('') : m.png ? `<img src="${m.png}" alt="${esc(m.spec.title)}" style="width:100%;max-width:${m.cv ? Math.round(m.cv.width / DOC_SCALE) : DOC_W}px;display:block;margin:0 auto">` : '<div class="p-10 text-center text-sm" style="color:#555">กำลังเตรียมเอกสาร…</div>'}</div>`;
 }
 Object.assign(ACTIONS, {
   'doc-lay'(el) { const m = S.modal; if (!m || m.kind !== 'doc' || m.busy) return; m.lay = { ...m.lay, [el.dataset.k]: !!el.dataset.v }; docMake(m); },

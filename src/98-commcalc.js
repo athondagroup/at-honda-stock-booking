@@ -170,7 +170,29 @@ function crRow(a, D, run) {
   if (chK === 'ST' && !num(set.fs)) warn.push('STOCK: ยังไม่ใส่ Fn %');
   return { a, r, chK, set, warn, cash };
 }
-function crCars(D, R, seller) { return D.at.filter(a => !a.cancelled && (a.sales || '') === seller && claimOf(a) && claimOf(a).status === 'ok' && claimOf(a).round === R).sort((p, q) => String(claimOf(p).ok_at || '').localeCompare(String(claimOf(q).ok_at || ''))); }
+// 12/12 (new flow, user): no per-car "send" any more. A car joins the round sheet by itself once its customer paid in full that month and
+// its data is complete (unclaimed, sent back or moved = draft); when that month's sheet was already sent it joins the current round.
+// Cars sent with the sheet ('sent') or approved ('ok') stay in their round. key seller|round → cars
+var CR_POOL;   // var + lazy: the first render can run before this file's lines
+const crShut = (s, R) => ['sent', 'mgr_ok', 'exec_ok'].includes(crunDoc(R, s).state);
+function crPool(D) {
+  if (!CR_POOL) CR_POOL = { v: -1, D: null, m: null };
+  if (CR_POOL.v === S.dataV && CR_POOL.D === D && CR_POOL.m) return CR_POOL.m;
+  const m = new Map(), cur = D.today.slice(0, 7);
+  for (const a of D.at) {
+    if (a.cancelled || a.demo) continue; const c = claimOf(a), s = a.sales || ''; let R = null;
+    if (c && (c.status === 'ok' || c.status === 'sent')) R = c.round;
+    else {
+      if (!atVin(a) || commGaps(a, D).length) continue;
+      if (c && (c.status === 'draft' || c.status === 'back') && c.round) R = c.round;
+      else { const cm = claimMonthOf(a, D); if (!cm || cm.m < claimFrom()) continue; R = cm.m; }
+      if (crShut(s, R)) { if (cur > R && !crShut(s, cur)) R = cur; else continue; }
+    }
+    if (!R) continue; const k = s + '|' + R; if (!m.has(k)) m.set(k, []); m.get(k).push(a);
+  }
+  CR_POOL.v = S.dataV; CR_POOL.D = D; CR_POOL.m = m; return m;
+}
+function crCars(D, R, seller) { return (crPool(D).get((seller || '') + '|' + R) || []).slice().sort((p, q) => String(payFullDate(p) || '').localeCompare(String(payFullDate(q) || ''))); }
 // ---- the round sheet (ใบสรุปรอบ, 1/12, the hybrid flow): cars are still sent and confirmed one by one during the month; the cars the
 // manager confirmed fill the seller's round sheet by themselves. The seller fills the sheet (STEP channel, เหมา, Ontop, absent / late,
 // old cars, adjustments) and sends it once; the manager approves it (or sends it back), the seller prints the cover for the executive,
@@ -211,7 +233,7 @@ function crCalc(D, R, seller) {
 // the sellers of the round (cars confirmed or waiting in the user's branches)
 function crSellers(D, R) {
   const m = new Map();
-  for (const a of D.at) { const c = claimOf(a); if (!a.cancelled && c && c.round === R && claimScopeOk(a) && ['ok', 'sent'].includes(c.status)) { const k = a.sales || ''; const e = m.get(k) || { s: k, br: a.br, ok: 0, wait: 0 }; c.status === 'ok' ? e.ok++ : e.wait++; m.set(k, e); } }
+  for (const [key, xs] of crPool(D)) { const i = key.lastIndexOf('|'); if (key.slice(i + 1) !== R || !xs.length || !claimScopeOk(xs[0])) continue; const k = key.slice(0, i); m.set(k, { s: k, br: xs[0].br, ok: xs.length, wait: 0 }); }
   // 12/12: a seller with no car this month still has a sheet (salary, support, CSI…) once it was started
   for (const [id, r] of S.ref) { if (!String(id).startsWith(`crun:${R}:`) || !r || !r.no_cars) continue; const k = String(id).slice(`crun:${R}:`.length);
     if (m.has(k)) continue; const br = salesBranch(k) || r.br || ''; if (!(isSales() ? isMine(k) : S.role.role === 'exec' || inChargeBr(br))) continue; m.set(k, { s: k, br, ok: 0, wait: 0, empty: true }); }
@@ -228,9 +250,9 @@ function crOldGuide(c) {
   return { n, amt: n * rate, note: n ? `แนะนำจากใบจองที่มีรถเก่า: ${n} คัน × ${crM(rate)} = ${crM(n * rate)} (${xs.map(x => esc(x.a.cust || '')).join(', ')}) · แก้ได้ถ้ามีรถเก่าที่ลูกค้าไม่ได้ซื้อรถใหม่` : 'ใบจองในรอบนี้ยังไม่มีคันที่ระบุรถเก่า · กรอกเองได้' };
 }
 const CR_KEYS = ['K27', 'K28', 'K29', 'K30', 'K31', 'K32', 'K33', 'K34', 'K35', 'K36', 'K37', 'K38', 'K39', 'K40', 'OLD', 'K42', 'K43', 'K44', 'ADJ', 'NET'];
-const crInpS = 'class="p-1 rounded border border-line text-right"';
+var crInpS = 'class="p-1 rounded border border-line text-right"';
 // the cars of the sheet; edit = the seller may change channel / เหมา / Fn % / Ontop
-function crCarTable(c, D, edit) {
+function crCarTable(c, D, edit, mgr) {   // mgr: the manager / executive checking a sent set may fix its commission campaigns
   const dis = edit ? '' : 'disabled';
   const rows = c.xs.map((x, i) => { const rc = c.res.cars[i], s = saleSum(x.a, D), cl = claimOf(x.a) || {};
     const cur = x.set.mg ? (x.cash ? 'S1' : x.set.ch === 'ST' ? 'ST' : CR_CH[(x.a.rec.deal || {}).at_step] || '') : x.chK;
@@ -238,7 +260,8 @@ function crCarTable(c, D, edit) {
       : x.cash ? '<span class="text-sm">ช่อง 1 <span class="text-xs text-muted">(ซื้อสด)</span></span>'
       : `<select data-crc="ch" data-id="${esc(x.a.id)}" ${dis || (x.set.mg ? 'disabled' : '')} class="p-1 rounded border border-line" style="background:var(--surface)"><option value="">—</option>${[['S1', 'ช่อง 1'], ['S2', 'ช่อง 2'], ['ST', 'STOCK']].map(([k, t]) => `<option value="${k}" ${cur === k ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
     const mgBox = !edit ? '' : `<label class="text-xs flex items-center gap-1 mt-1"><input type="checkbox" data-crc="mg" data-id="${esc(x.a.id)}" ${x.set.mg ? 'checked' : ''} ${dis}> เหมา</label>`;
-    return `<tr class="border-t border-line align-top"><td class="py-2 pr-2">${i + 1}</td><td class="pr-2" style="min-width:11rem"><a class="underline" data-act="at-open" data-id="${esc(x.a.id)}">${esc(x.a.cust || '')}</a><div class="text-xs text-muted">${esc(crCarShort(x.a))}</div><div class="text-xs" style="color:var(--good)">✓ ยืนยัน ${cl.ok_at ? fmtD(cl.ok_at) : ''}</div>${x.warn.length ? `<div class="text-xs" style="color:var(--warn)">${x.warn.map(esc).join(' · ')}</div>` : ''}</td>
+    return `<tr class="border-t border-line align-top"><td class="py-2 pr-2">${i + 1}</td><td class="pr-2" style="min-width:11rem"><a class="underline" data-act="at-open" data-id="${esc(x.a.id)}">${esc(x.a.cust || '')}</a><div class="text-xs text-muted">${esc(crCarShort(x.a))}</div>${cl.status === 'ok' ? `<div class="text-xs" style="color:var(--good)">✓ อนุมัติ ${cl.ok_at ? fmtD(cl.ok_at) : ''}</div>` : `<div class="text-xs text-muted">ชำระครบ ${payFullDate(x.a) ? fmtD(payFullDate(x.a)) : '—'}</div>`}${cl.back_flag ? `<div class="text-xs" style="color:var(--bad)">มีปัญหา: ${esc(cl.back_why || '')}</div>` : ''}
+      <div class="flex flex-wrap gap-1 mt-1">${edit ? `<button class="btn btn-ghost btn-sm" data-act="dcom-open" data-id="${esc(x.a.id)}">แคมเปญ</button>` : ''}${mgr ? `<button class="btn btn-ghost btn-sm" data-act="dcom-open" data-mgr="1" data-id="${esc(x.a.id)}">แก้แคมเปญ</button>${s.com && !s.com.same ? `<button class="btn btn-ghost btn-sm" data-act="cl-com-acct" data-id="${esc(x.a.id)}">แก้ให้ตรงกับบัญชี</button>` : ''}` : ''}<button class="btn btn-ghost btn-sm" data-act="sale-app" data-id="${esc(x.a.id)}">ใบอนุมัติขาย</button></div>${x.warn.length ? `<div class="text-xs" style="color:var(--warn)">${x.warn.map(esc).join(' · ')}</div>` : ''}</td>
       <td class="pr-2">${chSel}${mgBox}${x.chK === 'ST' && edit ? `<div class="mt-1"><input type="number" step="0.01" data-crc="fs" data-id="${esc(x.a.id)}" value="${esc(x.set.fs ?? '')}" ${dis} placeholder="Fn %" ${crInpS} style="background:var(--surface);width:5rem"></div>` : ''}</td>
       <td class="text-right num">${crM(s.margin)}</td><td class="text-right num">${crM(num(s.disc) + num(s.foc.v))}</td><td class="text-right num" style="${rc.o < 0 ? 'color:var(--bad)' : ''}">${crM(rc.o)}</td><td class="text-right num">${typeof rc.p === 'number' ? crM(rc.p) : esc(rc.p)}</td>
       <td class="text-right num">${crM(rc.fnAt)}</td><td class="text-right num">${crM(rc.accSum)}</td><td class="text-right num">${crM(rc.insSum)}</td>
@@ -265,7 +288,7 @@ function crMonthly(c, edit, supEdit) {
     <div class="text-sm font-semibold mt-3 mb-1">รายการปรับแก้ (+/−)</div>${adj || '<p class="text-xs text-muted">ไม่มี</p>'}${edit ? '<button class="btn btn-ghost btn-sm mt-1" data-act="cr-adj-add">+ เพิ่มรายการ</button>' : ''}</div>`;
 }
 function crTotalBox(c, R) {
-  return `<div class="card p-3 mb-3 text-center"><div class="text-xs text-muted">สรุปรวมค่าคอมรอบ ${fmtM(R)} · ${c.xs.length} คัน (คิดใหม่ทุกครั้งที่ยืนยันคันเพิ่ม)</div><div class="text-3xl font-semibold num" style="color:var(--red)">${crM(c.L('NET').value)}</div><div class="text-xs text-muted">ก่อนหัก ภงด./ปกส. · ยังไม่ใช่ยอดจ่ายจนผู้บริหารอนุมัติ</div>
+  return `<div class="card p-3 mb-3 text-center"><div class="text-xs text-muted">${['draft', 'back', 'reopen'].includes(c.state) ? 'ค่าคอมโดยประมาณ · ยังไม่ผ่าน ผจก.' : 'สรุปรวมค่าคอม'} รอบ ${fmtM(R)} · ${c.xs.length} คัน</div><div class="text-3xl font-semibold num" style="color:var(--red)">${crM(c.L('NET').value)}</div><div class="text-xs text-muted">ก่อนหัก ภงด./ปกส. · ยังไม่ใช่ยอดจ่ายจนผู้บริหารอนุมัติ</div>
     <details class="mt-2 text-left"><summary class="text-sm cursor-pointer">ที่มาของตัวเลข</summary>${crLinesTable(c, CR_KEYS)}</details></div>`;
 }
 function crHistLine(rn) {
@@ -277,20 +300,20 @@ function crPrintLabel(st) { return { sent: 'พิมพ์ใบปะ (รอ 
 function crSheetSales(D, R) {
   const seller = crMySeller(D); if (!seller) return '<p class="text-sm text-muted">ไม่พบชื่อเซลล์</p>';
   const pend = crPend(D, R, seller), n = crCars(D, R, seller).length;
-  if (!n && !crunDoc(R, seller).no_cars) return `<p class="text-sm text-muted">รอบ ${fmtM(R)} ยังไม่มีคันที่ ผจก. ยืนยัน${pend ? ` · รอ ผจก. ยืนยัน ${pend} คัน` : ''} · คันที่ ผจก. ยืนยันแล้วจะเข้าใบสรุปรอบนี้เอง</p>
-    ${pend ? '' : `<div class="card p-3 mt-2"><p class="text-sm mb-2">เดือนนี้ไม่มียอดปล่อย แต่ยังเบิกเงินเดือน / Sales support / CSI ได้</p><button class="btn btn-red" data-act="cr-empty-start">ทำใบสรุปเดือนนี้ (ไม่มียอดปล่อย)</button></div>`}`;
+  if (!n && !crunDoc(R, seller).no_cars) return `<p class="text-sm text-muted">รอบ ${fmtM(R)} ยังไม่มีรถที่ลูกค้าชำระครบและข้อมูลครบ · รถจะเข้าใบสรุปของเดือนที่ลูกค้าชำระครบเอง (ดูแท็บ "ข้อมูลยังไม่ครบ")</p>
+    <div class="card p-3 mt-2"><p class="text-sm mb-2">เดือนนี้ไม่มียอดปล่อย แต่ยังเบิกเงินเดือน / Sales support / CSI ได้</p><button class="btn btn-red" data-act="cr-empty-start">ทำใบสรุปเดือนนี้ (ไม่มียอดปล่อย)</button></div>`;
   const c = crCalc(D, R, seller), st = c.state, rn = c.run, edit = crEditable(st);
   const ban = (t, tone) => `<div class="p-3 rounded-lg mb-3 text-sm" style="background:var(--${tone}-soft);color:var(--${tone})">${t}</div>`;
   const banner = st === 'reopen' ? ban(`<b>มีคันยืนยันเพิ่ม</b> · ใบสรุปที่ส่ง${rn.state === 'sent' ? '' : '/อนุมัติ'}ไว้ (${crM(rn.k45)}) ถูกเปิดใหม่ · ยอดใหม่ ${crM(c.L('NET').value)} · ส่งใบสรุปใหม่อีกครั้ง`, 'warn')
     : st === 'back' ? ban(`<b>ส่งกลับแก้</b> · ${esc(rn.back_why || '')}${rn.back_by ? ' · ' + esc(rn.back_by) : ''}`, 'warn')
-    : st === 'sent' ? ban(`ส่งใบสรุปแล้ว ${fmtDT(rn.sent_at)} · รอ ผจก. ตรวจ · ต้องการแก้กด "ดึงกลับมาแก้"`, 'good')
-    : st === 'mgr_ok' ? ban(`<b>ผจก. อนุมัติแล้ว</b> ${esc(rn.mgr_by || rn.checked_by || '')} ${fmtDT(rn.mgr_at || rn.checked_at)} · พิมพ์ใบปะส่งผู้บริหาร`, 'good')
+    : st === 'sent' ? ban(`ส่งชุดเบิกแล้ว ${fmtDT(rn.sent_at)} · รอ ผจก. ตรวจ · ต้องการแก้กด "ดึงกลับมาแก้"`, 'good')
+    : st === 'mgr_ok' ? ban(`<b>ผจก. อนุมัติแล้ว</b> ${esc(rn.mgr_by || rn.checked_by || '')} ${fmtDT(rn.mgr_at || rn.checked_at)} · รอผู้บริหารอนุมัติ`, 'good')
     : st === 'exec_ok' ? ban(`<b>ผู้บริหารอนุมัติแล้ว</b> ${esc(rn.exec_by || '')} ${fmtDT(rn.exec_at)} · ใบสรุปล็อกแล้ว`, 'good') : '';
-  const why = pend ? `ยังมีคันรอ ผจก. ยืนยัน ${pend} คัน` : c.warn ? 'เลือกช่อง / ใส่ Fn % ให้ครบทุกคันก่อน' : '';
-  const btns = `<div class="grid gap-2 mb-1" style="grid-template-columns:1fr 1fr"><button class="btn btn-ghost" data-act="cr-print" data-s="${esc(seller)}">${crPrintLabel(st)}</button>${edit ? `<button class="btn btn-red" data-act="cr-send" ${why ? `disabled title="${esc(why)}"` : ''}>${st === 'draft' ? 'ส่งใบสรุปให้ ผจก.' : 'ส่งใบสรุปใหม่ให้ ผจก.'}</button>` : st === 'sent' ? '<button class="btn btn-ghost" data-act="cr-pull">ดึงกลับมาแก้</button>' : '<span></span>'}</div>
-    ${edit ? `<p class="text-xs text-muted mb-3">${why ? esc(why) + ' · ' : ''}ส่งใบสรุปได้เมื่อไม่มีคันค้าง "รอ ผจก." ในรอบนี้</p>` : ''}`;
+  const why = c.warn ? 'เลือกช่อง / ใส่ Fn % ให้ครบทุกคันก่อน' : '';
+  const btns = `<div class="grid gap-2 mb-1" style="grid-template-columns:1fr 1fr"><button class="btn btn-ghost" data-act="cr-print-set" data-s="${esc(seller)}">พิมพ์ชุดเบิก (ใบปะหน้า + ใบอนุมัติขาย ${c.xs.length} คัน)</button>${edit ? `<button class="btn btn-red" data-act="cr-send" ${why ? `disabled title="${esc(why)}"` : ''}>${st === 'draft' ? 'ส่งให้ ผจก. ›' : 'ส่งชุดใหม่ให้ ผจก. ›'}</button>` : st === 'sent' ? '<button class="btn btn-ghost" data-act="cr-pull">ดึงกลับมาแก้</button>' : '<span></span>'}</div>
+    ${edit ? `<p class="text-xs text-muted mb-3">${why ? esc(why) + ' · ' : ''}ส่งทั้งชุดครั้งเดียว · ผจก. ตรวจทุกคันพร้อมใบสรุป</p>` : ''}`;
   return `<div class="flex flex-wrap items-center gap-2 mb-2 text-sm text-muted">รอบ ${fmtM(R)} ${crChip(st)}${edit ? `<button class="btn btn-ghost btn-sm" data-act="cr-move-open" data-s="${esc(seller)}">ย้ายรอบ…</button>` : ''}</div>${crHistLine(rn)}${banner}
-    <div class="card p-3 mb-3"><h3 class="font-semibold mb-2">${!c.xs.length ? 'เดือนนี้ไม่มียอดปล่อย (ใบสรุปเงินเดือน / Sales support / CSI)' : `คันที่ ผจก. ยืนยันแล้ว ${c.xs.length} คัน`}${pend ? ` <span class="text-xs text-muted font-normal">(+${pend} รอ ผจก.)</span>` : ''}</h3>${crCarTable(c, D, edit)}</div>
+    <div class="card p-3 mb-3"><h3 class="font-semibold mb-2">${!c.xs.length ? 'เดือนนี้ไม่มียอดปล่อย (ใบสรุปเงินเดือน / Sales support / CSI)' : `รถในรอบนี้ ${c.xs.length} คัน (ลูกค้าชำระครบ ข้อมูลครบ)`}</h3>${crCarTable(c, D, edit)}</div>
     ${crMonthly(c, edit, false)}${crTotalBox(c, R)}${btns}`;
 }
 // CSI of the branches, once per branch per round (branch admin and up)
@@ -302,18 +325,18 @@ function crCsiBox(D, R) {
 // manager / executive: want = 'sent' (ใบสรุปรอตรวจ), 'mgr_ok' (รอผู้บริหาร) or '' (ภาพรวมรอบ: every seller)
 function crSheetMgr(D, st, want) {
   const R = st.round, all = crSellers(D, R).filter(x => x.ok || x.empty).map(x => ({ ...x, c: crCalc(D, R, x.s) }));
-  const list = want ? all.filter(x => x.c.state === want) : all;
+  const isEx = S.role.role === 'exec', list = want ? all.filter(x => x.c.state === want || (want === 'mgr_ok' && isEx && x.c.state === 'sent')) : all;
   const head = (want === 'mgr_ok' ? '' : crCsiBox(D, R)) + (want ? '' : crOverview(D, R, all));
   if (!list.length) return head + `<p class="text-sm text-muted">${want === 'sent' ? `รอบ ${fmtM(R)} ยังไม่มีใบสรุปที่เซลล์ส่งมา` : want === 'mgr_ok' ? `รอบ ${fmtM(R)} ไม่มีใบสรุปที่รอผู้บริหารอนุมัติ` : `รอบ ${fmtM(R)} ยังไม่มีคันที่ยืนยัน`}</p>`;
   const cur = list.find(x => x.s === st.crS) || list[0]; st.crS = cur.s;
   const c = cur.c, rn = c.run, s = cur.s, stt = c.state;
   const side = `<div class="card p-3 mb-3"><div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr><th class="text-left">เซลล์</th><th class="text-right">คัน</th><th class="text-right">ยอด</th></tr></thead><tbody>${list.map(x => `<tr class="border-t border-line cursor-pointer" style="${x.s === s ? 'background:var(--surface-2)' : ''}" data-act="cr-pick" data-s="${esc(x.s)}"><td class="py-2 pr-2 ${x.s === s ? 'font-semibold' : ''}">${salesName(x.s)}<div class="text-xs text-muted font-normal">${esc(x.br || '')}${x.c.run.sent_at ? ' · ส่ง ' + fmtD(x.c.run.sent_at) : ''}${x.wait ? ` · รอยืนยัน ${x.wait}` : ''}</div>${want ? '' : `<div class="mt-1">${crChip(x.c.state)}</div>`}</td><td class="text-right num">${x.ok}</td><td class="text-right num">${crM(x.c.L('NET').value)}</td></tr>`).join('')}</tbody></table></div></div>`;
-  const isExec = S.role.role === 'exec', canM = stt === 'sent' && claimApprover(), canE = stt === 'mgr_ok' && isExec;
-  const acts = `${crEditable(stt) && (claimApprover() || isExec) ? `<button class="btn btn-ghost btn-sm" data-act="cr-move-open" data-s="${esc(s)}">ย้ายรอบ…</button>` : ''}${canM || canE ? `<button class="btn btn-ghost btn-sm" data-act="cr-back-open" data-s="${esc(s)}">ส่งกลับ…</button>` : ''}${canM ? `<button class="btn btn-red btn-sm" data-act="cr-mok" data-s="${esc(s)}" ${!c.csiOk ? 'disabled title="กรอก CSI สาขาก่อน"' : c.warn ? 'disabled title="ยังมีคันที่ไม่ได้เลือกช่อง"' : ''}>อนุมัติใบสรุป</button>` : ''}${canE ? `<button class="btn btn-red btn-sm" data-act="cr-eok" data-s="${esc(s)}">ผู้บริหารอนุมัติ</button>` : ''}<button class="btn btn-ghost btn-sm" data-act="cr-print" data-s="${esc(s)}">${crPrintLabel(stt)}</button>`;
+  const isExec = S.role.role === 'exec', canM = stt === 'sent' && claimApprover(), canE = (stt === 'mgr_ok' || stt === 'sent') && isExec;
+  const acts = `${crEditable(stt) && (claimApprover() || isExec) ? `<button class="btn btn-ghost btn-sm" data-act="cr-move-open" data-s="${esc(s)}">ย้ายรอบ…</button>` : ''}${canM || canE ? `<button class="btn btn-ghost btn-sm" data-act="cr-back-open" data-s="${esc(s)}">ส่งกลับทั้งชุด…</button>` : ''}${canM ? `<button class="btn btn-red btn-sm" data-act="cr-mok" data-s="${esc(s)}" ${!c.csiOk ? 'disabled title="กรอก CSI สาขาก่อน"' : c.warn ? 'disabled title="ยังมีคันที่ไม่ได้เลือกช่อง"' : ''}>อนุมัติทั้งชุด › ส่งผู้บริหาร</button>` : ''}${canE ? `<button class="btn btn-red btn-sm" data-act="cr-eok" data-s="${esc(s)}">${stt === 'sent' ? 'อนุมัติข้าม ผจก.' : 'ผู้บริหารอนุมัติ'}</button>` : ''}<button class="btn btn-ghost btn-sm" data-act="cr-print-set" data-s="${esc(s)}">พิมพ์ชุดเบิก</button>`;
   const note = stt === 'sent' && cur.wait ? `<p class="text-xs mb-2" style="color:var(--warn)">ยังมีคันรอยืนยันรายคัน ${cur.wait} คัน</p>` : stt === 'sent' && !c.csiOk ? `<p class="text-xs mb-2" style="color:var(--warn)">ยังไม่ได้กรอก CSI สาขา ${esc(c.br)} · กรอกที่กล่องด้านบน</p>` : '';
   const det = `<div class="card p-3 mb-3"><div class="flex flex-wrap items-center gap-2 mb-2"><h3 class="font-semibold flex-1">${salesName(s)} · ใบสรุปรอบ ${fmtM(R)} · ${crM(c.L('NET').value)}</h3>${crChip(stt)}${acts}</div>${crHistLine(rn)}${note}
-      ${stt === 'back' ? `<p class="text-xs mb-2" style="color:var(--warn)">ส่งกลับ: ${esc(rn.back_why || '')}</p>` : ''}${crCarTable(c, D, false)}<p class="text-xs text-muted mt-1">ช่อง / เหมา / Ontop เซลล์เป็นคนกรอก · ผจก. แก้ได้เฉพาะ Sales support · ส่งกลับต้องใส่เหตุผล</p></div>
-    ${crMonthly(c, false, canM)}${crTotalBox(c, R)}`;
+      ${stt === 'back' ? `<p class="text-xs mb-2" style="color:var(--warn)">ส่งกลับ: ${esc(rn.back_why || '')}</p>` : ''}${crCarTable(c, D, false, canM || (canE && stt === 'sent'))}<p class="text-xs text-muted mt-1">ช่อง / เหมา / Ontop เซลล์เป็นคนกรอก · ผจก. แก้แคมเปญรายคัน และรายการรายเดือนได้เอง (บันทึกว่า ผจก. แก้) · หรือส่งกลับทั้งชุดพร้อมเหตุผล</p></div>
+    ${crMonthly(c, canM || (canE && stt === 'sent'), canM)}${crTotalBox(c, R)}`;
   return head + `<div class="flex flex-wrap gap-3 items-start"><div class="min-w-0" style="flex:1 1 15rem;max-width:22rem">${side}</div><div class="min-w-0" style="flex:999 1 30rem">${det}</div></div>`;
 }
 // the round at a glance: one row per seller, for the web only (the printed cover is per seller)
@@ -330,7 +353,9 @@ function crOverview(D, R, all) {
 function crBackModal(m, D) {
   return `<h2 class="font-head text-xl font-semibold mb-1">ส่งใบสรุปกลับให้เซลล์แก้</h2><p class="text-sm text-muted mb-3">${salesName(m.s)} · รอบ ${fmtM(claimState(D).round)}</p>
     <textarea id="cr-why" class="w-full p-2 rounded border border-line" rows="3" placeholder="เหตุผล (เช่น คันลูกค้า ปรีชา ต้องเป็นช่อง 2 · สายผิด)" style="background:var(--surface)">${esc(m.note || '')}</textarea>
-    <div class="mt-4 flex gap-2 justify-end"><button class="btn btn-ghost" data-act="close">ยกเลิก</button><button class="btn btn-red" data-act="cr-back">ส่งกลับ</button></div>`;
+    <div class="text-sm font-semibold mt-3 mb-1">คันที่มีปัญหา (ติ๊กได้หลายคัน · ทั้งชุดกลับไปที่เซลล์)</div>
+    <div class="max-h-64 overflow-auto">${crCars(D, claimState(D).round, m.s).map(a => `<label class="flex items-center gap-2 text-sm py-1 border-t border-line"><input type="checkbox" data-act="cr-back-flag" data-id="${esc(a.id)}" ${(m.bad || []).includes(a.id) ? 'checked' : ''}> ${esc(a.cust || '')} <span class="text-xs text-muted">${esc(crCarShort(a))}</span></label>`).join('')}</div>
+    <div class="mt-4 flex gap-2 justify-end"><button class="btn btn-ghost" data-act="close">ยกเลิก</button><button class="btn btn-red" data-act="cr-back">ส่งกลับทั้งชุด</button></div>`;
 }
 // Sales support suggestion: the seller's cars confirmed in the 3 rounds of the previous quarter (new cars; old cars as typed in those rounds)
 function crSupport(D, R, seller) {
@@ -349,8 +374,9 @@ function crPrintSub(c) {
   return st === 'sent' ? `ส่งใบสรุป ${fmtD(rn.sent_at)} · รอผู้จัดการตรวจ` : st === 'mgr_ok' ? `ผจก. อนุมัติแล้ว ${rn.mgr_by || rn.checked_by || ''} ${fmtD(rn.mgr_at || rn.checked_at)} · รอผู้บริหารอนุมัติ`
     : st === 'exec_ok' ? `ผจก. อนุมัติ ${fmtD(rn.mgr_at)} · ผู้บริหารอนุมัติแล้ว ${rn.exec_by || ''} ${fmtD(rn.exec_at)}` : st === 'reopen' ? 'ร่าง · มีคันยืนยันเพิ่ม รอส่งใบสรุปใหม่' : st === 'back' ? 'ร่าง · ผจก. ส่งกลับแก้' : 'ร่าง · ยังไม่ส่งผู้จัดการ';
 }
-function crPrint(D, R, seller) {
-  const c = crCalc(D, R, seller); if (!c.xs.length && !c.run.no_cars) return;
+function crPrint(D, R, seller) { const spec = crPrintSpec(D, R, seller); if (spec) openDoc(spec, docName('ค่าคอม', String(seller).split(/\s+/)[0], R)); }
+function crPrintSpec(D, R, seller) {
+  const c = crCalc(D, R, seller); if (!c.xs.length && !c.run.no_cars) return null;
   const v = k => crM(c.L(k).value), [y, m] = R.split('-').map(Number), nMg = c.xs.filter(x => x.chK === 'MG').length;
   const step = k => k === 'MG' ? 'เหมา' : CommCalc.CH[k] || '—';
   const cars = c.xs.map((x, i) => { const rc = c.res.cars[i], fl = x.a.flow || {};
@@ -367,7 +393,7 @@ function crPrint(D, R, seller) {
       { keep: 430, items: { cols: ['สรุป', 'บาท', 'สรุป', 'บาท'], widths: [0.27, 0.23, 0.27, 0.23], rows: (() => { const h = Math.ceil(sum.length / 2), out = []; for (let i = 0; i < h; i++) out.push([...sum[i], ...(sum[i + h] || ['', ''])]); return out; })() } },
       { items: { cols: ['สำหรับเจ้าหน้าที่ฝ่ายบัญชี', 'Commission', 'เงินเดือน', 'หัก ภงด. 5%', 'หัก ปกส.'], widths: [0.24, 0.19, 0.19, 0.19, 0.19], rows: [['', '', '', '', '']] } },
       { sign: ['ที่ปรึกษาการขาย', 'ผู้จัดการฝ่ายขาย', 'ผู้บริหาร'] }] };
-  openDoc(spec, docName('ค่าคอม', String(seller).split(/\s+/)[0], R));
+  return spec;
 }
 // STEP channel changed in the round summary goes back into the booking's sale terms (1/12): at_step, the AT campaign margin for that
 // step (the month's standard table) and the total margin follow, the old values kept in the terms' history
@@ -401,6 +427,13 @@ async function crSave(R, seller, fn, act, force) {
   nx.hist = [...(cur.hist || []), { act, at: nx.at, by: nx.by }].slice(-40);
   return write('ref', id, nx);
 }
+// 12/12: the claim of every car of a sheet moves with the sheet (send / pull back / approve / send back)
+async function crClaims(xs, from, fn, act, note) {
+  let n = 0;
+  for (const a of xs) { const c0 = claimOf(a); if (c0 && !from.includes(c0.status)) continue; if (!c0 && !from.includes('')) continue;
+    if (await claimSet(a.id, c => fn({ ...(c || {}) }, a), r => from.includes(r.claim ? r.claim.status : ''), act, note)) n++; }
+  return n;
+}
 Object.assign(ACTIONS, {
   async 'cr-empty-start'() {
     const D = derive(), R = claimState(D).round, s = crMySeller(D); if (!isSales() || !s) return;
@@ -426,7 +459,8 @@ Object.assign(ACTIONS, {
     if (bad.length) { toast(`ใบสรุปรอบ ${bad.map(fmtM).join(', ')} ส่งแล้ว · ดึงกลับมาแก้ก่อน`, 'bad'); return; }
     el.disabled = true; const src = crunDoc(m.R, m.s).cars || {}; let done = 0;
     for (const x of mv) {
-      const ok = await claimSet(x.a.id, c => ({ ...c, round: x.to }), r => r.claim && r.claim.status === 'ok' && r.claim.round === m.R, 'ย้ายรอบค่าคอม', `${fmtM(m.R)} → ${fmtM(x.to)}`);
+      // 12/12: a car not sent yet carries its round as a draft claim (the pool then puts it in that round)
+      const ok = await claimSet(x.a.id, c => ({ ...c, status: c.status === 'ok' ? 'ok' : 'draft', round: x.to }), r => !r.claim || (['ok', 'draft', 'back'].includes(r.claim.status) && (r.claim.status !== 'ok' || r.claim.round === m.R)), 'ย้ายรอบค่าคอม', `${fmtM(m.R)} → ${fmtM(x.to)}`);
       if (!ok) continue; done++;
       if (src[x.a.id]) await crSave(x.to, m.s, r => ({ ...r, state: r.state || 'draft', cars: { ...(r.cars || {}), [x.a.id]: src[x.a.id] } }), `รับรถย้ายจากรอบ ${fmtM(m.R)}: ${x.a.cust || ''}`, true);
       else await crSave(x.to, m.s, r => ({ ...r, state: r.state || 'draft' }), `รับรถย้ายจากรอบ ${fmtM(m.R)}: ${x.a.cust || ''}`, true);
@@ -435,19 +469,28 @@ Object.assign(ACTIONS, {
     S.modal = null; toast(done === mv.length ? `ย้ายรอบแล้ว ${done} คัน` : `ย้ายได้ ${done} จาก ${mv.length} คัน`, done === mv.length ? 'good' : 'bad'); render();
   },
   'cr-pick'(el) { claimState(derive()).crS = el.dataset.s || ''; render(); },
+  // 12/12: the whole claim set in one PDF: the round's cover sheet, then the sale-approval sheet of every car
+  'cr-print-set'(el) {
+    const D = derive(), st = claimState(D), R = st.round, s = isSales() ? crMySeller(D) : (el.dataset.s || st.crS); if (!s) return;
+    const cover = crPrintSpec(D, R, s); if (!cover) return;
+    const apps = crCars(D, R, s).map(a => ({ title: 'ใบอนุมัติการขาย', onePage: true, blocks: [], paint: saleAppPaint(saleAppData(a, D)) }));
+    openDoc({ title: `ชุดเบิกค่าคอม รอบ ${fmtM(R)} · ใบปะหน้า + ใบอนุมัติขาย ${apps.length} คัน`, blocks: [], multi: [cover, ...apps] }, docName('ชุดเบิกค่าคอม', String(s).split(/\s+/)[0], R));
+  },
   'cr-print'(el) { const D = derive(), st = claimState(D), s = isSales() ? crMySeller(D) : (el.dataset.s || st.crS); if (s) crPrint(D, st.round, s); },
   async 'cr-send'(el) {
     const D = derive(), R = claimState(D).round, s = crMySeller(D); if (!isSales() || !s) return;
     const c = crCalc(D, R, s); if (!crEditable(c.state) || (!c.xs.length && !c.run.no_cars)) return;
-    if (crPend(D, R, s)) { toast('ยังมีคันรอ ผจก. ยืนยัน', 'bad'); return; }
     if (c.warn) { toast('เลือกช่อง / ใส่ Fn % ให้ครบทุกคันก่อน', 'bad'); return; }
-    el.disabled = true; const now = new Date().toISOString();
+    el.disabled = true; const now = new Date().toISOString(), batch = claimBatchId(D, c.br);
+    // the cars go with the sheet (one send for the whole set, 12/12)
+    await crClaims(c.xs.map(x => x.a), ['', 'draft', 'back'], (cl, a) => ({ ...cl, status: 'sent', round: R, batch, sent_at: now, sent_by: S.me.name || s, snap: claimSnap(a, D), back_why: null, back_flag: null }), 'ส่งเบิกค่าคอม (ทั้งชุด)', `รอบ ${fmtM(R)}`);
     const ok = await crSave(R, s, r => ({ ...r, state: 'sent', checked: false, sent_at: now, sent_by: S.me.name || s, car_ids: c.xs.map(x => x.a.id), k45: c.L('NET').value, ver: CommCalc.VERSION, back_why: null, mgr_at: null, mgr_by: null, exec_at: null, exec_by: null }),
       c.state === 'draft' ? 'ส่งใบสรุปให้ ผจก.' : 'ส่งใบสรุปใหม่ให้ ผจก.', true);
     toast(ok ? `ส่งใบสรุปแล้ว ${crM(c.L('NET').value)} · รอ ผจก. ตรวจ` : 'ส่งไม่สำเร็จ', ok ? 'good' : 'bad'); render();
   },
   async 'cr-pull'() {
     const D = derive(), R = claimState(D).round, s = crMySeller(D); if (!isSales() || crState(D, R, s) !== 'sent') return;
+    await crClaims(crCars(D, R, s), ['sent'], cl => ({ ...cl, status: 'draft' }), 'ดึงชุดเบิกกลับมาแก้', `รอบ ${fmtM(R)}`);
     await crSave(R, s, r => ({ ...r, state: 'draft' }), 'ดึงกลับมาแก้', true); render();
   },
   async 'cr-mok'(el) {
@@ -455,22 +498,30 @@ Object.assign(ACTIONS, {
     const D = derive(), R = claimState(D).round, s = el.dataset.s || '', c = crCalc(D, R, s); if (c.state !== 'sent') return;
     if (!c.csiOk) { toast('กรอก CSI สาขาก่อน', 'bad'); return; }
     el.disabled = true; const now = new Date().toISOString();
+    await crClaims(c.xs.map(x => x.a), ['sent'], (cl, a) => ({ ...cl, status: 'ok', snap: claimSnap(a, D), ok_at: now, ok_by: S.me.name || '', ok_role: actor().role || '' }), 'ผจก. อนุมัติชุดเบิกค่าคอม', `รอบ ${fmtM(R)}`);
     const ok = await crSave(R, s, r => ({ ...r, state: 'mgr_ok', checked: true, checked_at: now, checked_by: S.me.name || '', mgr_at: now, mgr_by: S.me.name || '', car_ids: c.xs.map(x => x.a.id), k45: c.L('NET').value, ver: CommCalc.VERSION }), 'ผจก. อนุมัติใบสรุป', true);
     toast(ok ? 'อนุมัติใบสรุปแล้ว · เซลล์พิมพ์ใบปะส่งผู้บริหาร' : 'ไม่สำเร็จ', ok ? 'good' : 'bad'); render();
   },
   async 'cr-eok'(el) {
     if (S.role.role !== 'exec') return;
-    const D = derive(), R = claimState(D).round, s = el.dataset.s || '', c = crCalc(D, R, s); if (c.state !== 'mgr_ok') return;
+    const D = derive(), R = claimState(D).round, s = el.dataset.s || '', c = crCalc(D, R, s); if (!['mgr_ok', 'sent'].includes(c.state)) return;
+    const skip = c.state === 'sent';   // 12/12: the executive may approve a set the manager has not checked yet
+    if (skip && !c.csiOk) { toast('กรอก CSI สาขาก่อน', 'bad'); return; }
     el.disabled = true; const now = new Date().toISOString();
-    const ok = await crSave(R, s, r => ({ ...r, state: 'exec_ok', exec_at: now, exec_by: S.me.name || '', car_ids: c.xs.map(x => x.a.id), k45: c.L('NET').value }), 'ผู้บริหารอนุมัติใบสรุป', true);
+    await crClaims(c.xs.map(x => x.a), ['sent', 'ok'], (cl, a) => cl.status === 'ok' ? cl : ({ ...cl, status: 'ok', snap: claimSnap(a, D), ok_at: now, ok_by: S.me.name || '', ok_role: actor().role || '' }), skip ? 'ผู้บริหารอนุมัติชุดเบิก (ไม่ผ่าน ผจก.)' : 'ผู้บริหารอนุมัติชุดเบิก', `รอบ ${fmtM(R)}`);
+    const ok = await crSave(R, s, r => ({ ...r, state: 'exec_ok', exec_at: now, exec_by: S.me.name || '', exec_skip: skip || null, car_ids: c.xs.map(x => x.a.id), k45: c.L('NET').value, ver: CommCalc.VERSION }), skip ? 'ผู้บริหารอนุมัติใบสรุป (ไม่ผ่าน ผจก.)' : 'ผู้บริหารอนุมัติใบสรุป', true);
     toast(ok ? 'ผู้บริหารอนุมัติแล้ว · ใบสรุปล็อก' : 'ไม่สำเร็จ', ok ? 'good' : 'bad'); render();
   },
-  'cr-back-open'(el) { S.modal = { kind: 'crback', s: el.dataset.s || '' }; render(); },
+  'cr-back-open'(el) { S.modal = { kind: 'crback', s: el.dataset.s || '', bad: [] }; render(); },
+  'cr-back-flag'(el) { const m = S.modal; if (!m || m.kind !== 'crback') return; const t = document.getElementById('cr-why'); if (t) m.note = t.value; const b = new Set(m.bad || []); b.has(el.dataset.id) ? b.delete(el.dataset.id) : b.add(el.dataset.id); m.bad = [...b]; render(); },
   async 'cr-back'() {
     const m = S.modal, t = document.getElementById('cr-why'), why = (t && t.value || '').trim(); if (!m) return;
     if (!why) { toast('ใส่เหตุผลที่ส่งกลับ', 'bad'); return; }
     const D = derive(), R = claimState(D).round, st = crState(D, R, m.s);
-    if (!((st === 'sent' && claimApprover()) || (st === 'mgr_ok' && S.role.role === 'exec'))) return;
+    if (!((st === 'sent' && (claimApprover() || S.role.role === 'exec')) || (st === 'mgr_ok' && S.role.role === 'exec'))) return;
+    // the whole set goes back (แบบ ก, 12/12); the cars the checker ticked carry the reason
+    const bad = new Set(m.bad || []);
+    await crClaims(crCars(D, R, m.s), ['sent', 'ok'], (cl, a) => ({ ...cl, status: 'back', back_why: bad.has(a.id) || !bad.size ? why : null, back_flag: bad.has(a.id) || null, back_at: new Date().toISOString(), back_by: S.me.name || '' }), 'ส่งชุดเบิกกลับให้เซลล์แก้', why);
     const ok = await crSave(R, m.s, r => ({ ...r, state: 'back', checked: false, back_why: why, back_at: new Date().toISOString(), back_by: S.me.name || '' }), st === 'mgr_ok' ? 'ผู้บริหารส่งกลับใบสรุป' : 'ผจก. ส่งกลับใบสรุป', true);
     if (ok) { S.modal = null; toast('ส่งใบสรุปกลับให้เซลล์แก้แล้ว'); } render();
   },
@@ -488,14 +539,16 @@ document.addEventListener('change', async ev => {
   if (!(t.dataset.cr || t.dataset.crc || t.dataset.cra)) return;
   const D = derive(), R = claimState(D).round, s = crWho(D), v = t.value === '' ? '' : (t.type === 'number' ? Number(t.value) : t.value); if (!s) return;
   if (t.dataset.cr === 'support_mgr') { if (claimApprover() && crState(D, R, s) === 'sent') await crSave(R, s, r => ({ ...r, support_mgr: v }), 'ผจก. แก้ Sales support', true); render(); return; }
-  if (!isSales()) return;
-  if (t.dataset.cr) await crSave(R, s, r => ({ ...r, [t.dataset.cr]: v }), 'แก้ ' + t.dataset.cr);
+  // 12/12: the manager (or the executive) checking a sent set may fix its monthly figures themselves (logged as their edit)
+  const mgrEd = !isSales() && (claimApprover() || S.role.role === 'exec') && crState(D, R, s) === 'sent' && !t.dataset.crc;
+  if (!isSales() && !mgrEd) return;
+  if (t.dataset.cr) await crSave(R, s, r => ({ ...r, [t.dataset.cr]: v }), (mgrEd ? 'ผจก. แก้ ' : 'แก้ ') + t.dataset.cr, mgrEd);
   else if (t.dataset.crc) {
     const id = t.dataset.id, k = t.dataset.crc, val = k === 'mg' ? t.checked : v;
     if (!crEditable(crState(D, R, s))) { toast('ใบสรุปส่งแล้ว / อนุมัติแล้ว แก้ไม่ได้', 'bad'); render(); return; }
     if (k === 'ch' && (val === 'S1' || val === 'S2')) { const a = D.at.find(x => x.id === id); if (a && !(await crSetStep(a, D, val === 'S1' ? '1' : '2'))) { render(); return; } }
     await crSave(R, s, r => ({ ...r, cars: { ...(r.cars || {}), [id]: { ...((r.cars || {})[id] || {}), [k]: k === 'ch' ? (val === 'ST' ? 'ST' : '') : val } } }), k === 'mg' ? (val ? 'ติ๊กเหมา' : 'เอาเหมาออก') : 'แก้รายคัน ' + k);
   }
-  else { const i = Number(t.dataset.i); await crSave(R, s, r => ({ ...r, adj: (r.adj || []).map((x, j) => j === i ? { ...x, [t.dataset.cra]: t.dataset.cra === 'amount' ? num(v) : v } : x) }), 'แก้รายการปรับแก้'); }
+  else { const i = Number(t.dataset.i); await crSave(R, s, r => ({ ...r, adj: (r.adj || []).map((x, j) => j === i ? { ...x, [t.dataset.cra]: t.dataset.cra === 'amount' ? num(v) : v } : x) }), mgrEd ? 'ผจก. แก้รายการปรับแก้' : 'แก้รายการปรับแก้', mgrEd); }
   render();
 });

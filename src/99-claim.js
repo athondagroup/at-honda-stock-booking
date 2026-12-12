@@ -76,7 +76,7 @@ function claimCarCard(a, D, o) {
 // the ready cars and sends them into the round chosen at the top. Cars of the paper era (paid / invoiced before 11/2026) stay out.
 function claimPool(D, rows) {
   const old = x => x.cm && x.cm.m < claimFrom();
-  const free = rows.filter(x => (!x.c || x.c.status === 'back') && !old(x));
+  const free = rows.filter(x => (!x.c || x.c.status === 'back' || x.c.status === 'draft') && !old(x));
   return { ready: free.filter(x => atVin(x.a) && !x.gaps.length), todo: free.filter(x => atVin(x.a) && x.gaps.length), noVin: free.filter(x => !atVin(x.a)) };
 }
 function claimSalesView(D) {
@@ -86,10 +86,12 @@ function claimSalesView(D) {
   const { ready, todo, noVin } = claimPool(D, rows);
   const sent = rows.filter(x => x.c && x.c.status === 'sent'), back = rows.filter(x => x.c && x.c.status === 'back'), ok = rows.filter(x => x.c && x.c.status === 'ok' && x.c.round === R);
   st.sel = new Set([...st.sel].filter(id => ready.some(x => x.a.id === id)));
-  const tab = st.tab || 'pick', tb = (k, t, n) => `<button class="btn btn-sm ${tab === k ? 'btn-dark' : 'btn-ghost'}" data-act="cl-tab" data-v="${k}">${t}${n ? ` <span class="badge">${n}</span>` : ''}</button>`;
+  // 12/12 (new flow): one tab does it all; the old pick / sent / back tabs are gone
+  const tab = ['sheet', 'todo'].includes(st.tab) ? st.tab : 'sheet', tb = (k, t, n) => `<button class="btn btn-sm ${tab === k ? 'btn-dark' : 'btn-ghost'}" data-act="cl-tab" data-v="${k}">${t}${n ? ` <span class="badge">${n}</span>` : ''}</button>`;
   const sets = [...new Set(sent.map(x => x.c.batch))];
   let body = '';
-  if (tab === 'pick') {
+  if (tab === 'todo') body = `<p class="text-sm text-muted mb-2">รถที่ข้อมูลยังไม่ครบหรือลูกค้ายังชำระไม่ครบ ยังไม่เข้าใบสรุปรอบ · แก้ให้ครบแล้วรถจะเข้าใบสรุปของเดือนที่ชำระครบเอง</p>${todo.map(x => claimCarCard(x.a, D, { gaps: x.gaps })).join('') || '<p class="text-sm text-muted">ไม่มี</p>'}${noVin.length ? `<details class="mt-4"><summary class="font-semibold cursor-pointer">ยังไม่ match เลขตัวถัง (${noVin.length})</summary><div class="mt-2">${noVin.map(x => `<div class="text-sm py-1 border-b border-line"><a class="underline" data-act="at-open" data-id="${esc(x.a.id)}">${esc(x.a.cust || '')}</a> <span class="text-xs text-muted">${esc(x.a.model || '')}</span></div>`).join('')}</div></details>` : ''}`;
+  else if (tab === 'pick') {
     body = `<p class="text-sm text-muted mb-2">พร้อมเบิก ${ready.length} คัน · ข้อมูลยังไม่ครบ ${todo.length} คัน${noVin.length ? ` · ยังไม่ match เฟรม ${noVin.length} คัน` : ''} · เลือกคันที่ชำระครบแล้ว (เดือนไหนก็ได้) แล้วส่งเข้ารอบ <b>${fmtM(R)}</b> ที่เลือกด้านบน · คันที่เบิกไปแล้วเบิกซ้ำไม่ได้</p>
       <h3 class="font-semibold mt-3 mb-2">พร้อมเบิก (${ready.length})</h3>${ready.map(x => claimCarCard(x.a, D, { pick: true })).join('') || '<p class="text-sm text-muted">ยังไม่มีคันที่พร้อมเบิก</p>'}
       <h3 class="font-semibold mt-4 mb-2">ข้อมูลยังไม่ครบ (${todo.length})</h3>${todo.map(x => claimCarCard(x.a, D, { gaps: x.gaps })).join('') || '<p class="text-sm text-muted">ไม่มี</p>'}
@@ -100,10 +102,10 @@ function claimSalesView(D) {
       return claimCarCard(x.a, D, { gaps: x.gaps, extra: `<div class="mt-2"><button class="btn btn-red btn-sm" data-act="cl-resend" data-id="${esc(x.a.id)}" ${ok ? '' : 'disabled'}>แก้แล้ว ส่งเบิก</button>${ok ? '' : `<span class="text-xs ml-2" style="color:var(--bad)">ยังส่งไม่ได้: ${esc(!atVin(x.a) ? 'ยังไม่ match เลขตัวถัง' : !payFullDate(x.a) ? 'ยังชำระไม่ครบ' : 'ข้อมูลยังไม่ครบ ' + x.gaps.length + ' ข้อ')}</span>`}</div>` }); }).join('') || '<p class="text-sm text-muted">ไม่มีคันที่ถูกส่งกลับ</p>';
   else body = crSheetSales(D, R);
   return `<div class="flex flex-wrap items-center gap-3 mb-3"><h1 class="font-head text-2xl font-semibold flex-1">ค่าคอมของฉัน</h1>${claimRoundSel(D, st)}</div>
-    <div class="flex flex-wrap gap-2 mb-3">${tb('pick', 'เลือกส่งเบิก', ready.length)}${tb('sent', 'รอ ผจก. ยืนยัน', sets.length)}${tb('back', 'ส่งกลับแก้', back.length)}${tb('sheet', 'ใบสรุปรอบ', ['back', 'reopen'].includes(crState(D, R, crMySeller(D) || '')) && crCars(D, R, crMySeller(D) || '').length ? '!' : 0)}</div>${body}`;
+    <div class="flex flex-wrap gap-2 mb-3">${tb('sheet', 'ใบสรุปรอบ', crState(D, R, crMySeller(D) || '') === 'back' ? '!' : 0)}${tb('todo', 'ข้อมูลยังไม่ครบ', todo.length + noVin.length)}</div>${body}`;
 }
 function claimMgrView(D) {
-  const st = claimState(D), tab = st.tab === 'ok' ? 'sheet' : st.tab || 'wait';
+  const st = claimState(D), tab = ['sheet', 'exec', 'ready', 'sum'].includes(st.tab) ? st.tab : 'sheet';   // 12/12: the per-car tabs are gone
   const rows = D.at.filter(a => !a.cancelled && claimOf(a) && claimScopeOk(a)).map(a => ({ a, c: claimOf(a) }));
   const wait = rows.filter(x => x.c.status === 'sent'), ok = rows.filter(x => x.c.status === 'ok' && x.c.round === st.round), back = rows.filter(x => x.c.status === 'back');
   const tb = (k, t, n) => `<button class="btn btn-sm ${tab === k ? 'btn-dark' : 'btn-ghost'}" data-act="cl-tab" data-v="${k}">${t}${n ? ` <span class="badge">${n}</span>` : ''}</button>`;
@@ -125,15 +127,15 @@ function claimMgrView(D) {
   else if (tab === 'exec') body = crSheetMgr(D, st, 'mgr_ok');
   else if (tab === 'sum') body = crSheetMgr(D, st, '');
   else body = back.length ? `<div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr><th>เซลล์</th><th>ลูกค้า</th><th>เหตุผล</th><th>ส่งกลับเมื่อ</th></tr></thead><tbody>${back.map(x => `<tr class="cursor-pointer" data-act="at-open" data-id="${esc(x.a.id)}"><td>${salesName(x.a.sales)}</td><td>${esc(x.a.cust || '')}</td><td>${esc(x.c.back_why || '')}</td><td>${fmtDT(x.c.back_at)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="text-sm text-muted">ไม่มี</p>';
-  return `<div class="flex flex-wrap items-center gap-3 mb-3"><h1 class="font-head text-2xl font-semibold flex-1">อนุมัติค่าคอม</h1>${['sheet', 'exec', 'sum'].includes(tab) ? claimRoundSel(D, st) : ''}</div>
-    <div class="flex flex-wrap gap-2 mb-3">${tb('wait', 'รอยืนยันรายคัน', sets.length)}${tb('sheet', 'ใบสรุปรอตรวจ', crSheetCount(D, st.round, 'sent'))}${tb('exec', 'รอผู้บริหาร', crSheetCount(D, st.round, 'mgr_ok'))}${tb('ready', 'ข้อมูลครบ · เซลล์ยังไม่ส่ง', claimMgrRows(D, st.round).ready.length)}${tb('back', 'ส่งกลับ', back.length)}${tb('sum', 'ภาพรวมรอบ', 0)}</div>${body}`;
+  return `<div class="flex flex-wrap items-center gap-3 mb-3"><h1 class="font-head text-2xl font-semibold flex-1">อนุมัติค่าคอม</h1>${claimRoundSel(D, st)}</div>
+    <div class="flex flex-wrap gap-2 mb-3">${tb('sheet', 'รอตรวจ', crSheetCount(D, st.round, 'sent'))}${tb('exec', 'รอผู้บริหาร', crSheetCount(D, st.round, 'mgr_ok') + (S.role.role === 'exec' ? crSheetCount(D, st.round, 'sent') : 0))}${tb('ready', 'เซลล์ยังไม่ส่ง', claimMgrRows(D, st.round).ready.length)}${tb('sum', 'ภาพรวมรอบ', 0)}</div>${body}`;
 }
 function crSheetCount(D, R, want) { return crSellers(D, R).filter(x => (x.ok || x.empty) && crState(D, R, x.s) === want).length;
 }
 // 30/11: managers and the executive see every car of their branches whose data is complete (and the ones still missing data),
 // not only what the sales sent; they can confirm a seller's complete cars at once (a claim made by the manager)
 function claimMgrRows(D, R) {
-  const rows = D.at.filter(a => !a.cancelled && !a.demo && claimScopeOk(a) && (!claimOf(a) || claimOf(a).status === 'back') && atVin(a))
+  const rows = D.at.filter(a => !a.cancelled && !a.demo && claimScopeOk(a) && (!claimOf(a) || ['back', 'draft'].includes(claimOf(a).status)) && atVin(a))
     .map(a => ({ a, cm: claimMonthOf(a, D), gaps: commGaps(a, D) }));
   const p = claimPool(D, rows.map(x => ({ ...x, c: claimOf(x.a) })));
   return { ready: p.ready, todo: p.todo };
