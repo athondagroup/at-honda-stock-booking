@@ -310,7 +310,7 @@ function crSheetSales(D, R) {
     : st === 'mgr_ok' ? ban(`<b>ผจก. อนุมัติแล้ว</b> ${esc(rn.mgr_by || rn.checked_by || '')} ${fmtDT(rn.mgr_at || rn.checked_at)} · รอผู้บริหารอนุมัติ`, 'good')
     : st === 'exec_ok' ? ban(`<b>ผู้บริหารอนุมัติแล้ว</b> ${esc(rn.exec_by || '')} ${fmtDT(rn.exec_at)} · ใบสรุปล็อกแล้ว`, 'good') : '';
   const why = c.warn ? 'เลือกช่อง / ใส่ Fn % ให้ครบทุกคันก่อน' : '';
-  const btns = `<div class="grid gap-2 mb-1" style="grid-template-columns:1fr 1fr"><button class="btn btn-ghost" data-act="cr-print-set" data-s="${esc(seller)}">พิมพ์ชุดเบิก (ใบปะหน้า + ใบอนุมัติขาย ${c.xs.length} คัน)</button>${edit ? `<button class="btn btn-red" data-act="cr-send" ${why ? `disabled title="${esc(why)}"` : ''}>${st === 'draft' ? 'ส่งให้ ผจก. ›' : 'ส่งชุดใหม่ให้ ผจก. ›'}</button>` : st === 'sent' ? '<button class="btn btn-ghost" data-act="cr-pull">ดึงกลับมาแก้</button>' : '<span></span>'}</div>
+  const btns = `<div class="grid gap-2 mb-1" style="grid-template-columns:1fr 1fr"><button class="btn btn-ghost" data-act="cr-print-set" data-s="${esc(seller)}">พิมพ์ชุดเบิก / เลือกพิมพ์…</button>${edit ? `<button class="btn btn-red" data-act="cr-send" ${why ? `disabled title="${esc(why)}"` : ''}>${st === 'draft' ? 'ส่งให้ ผจก. ›' : 'ส่งชุดใหม่ให้ ผจก. ›'}</button>` : st === 'sent' ? '<button class="btn btn-ghost" data-act="cr-pull">ดึงกลับมาแก้</button>' : '<span></span>'}</div>
     ${edit ? `<p class="text-xs text-muted mb-3">${why ? esc(why) + ' · ' : ''}ส่งทั้งชุดครั้งเดียว · ผจก. ตรวจทุกคันพร้อมใบสรุป</p>` : ''}`;
   return `<div class="flex flex-wrap items-center gap-2 mb-2 text-sm text-muted">รอบ ${fmtM(R)} ${crChip(st)}${edit ? `<button class="btn btn-ghost btn-sm" data-act="cr-move-open" data-s="${esc(seller)}">ย้ายรอบ…</button>` : ''}</div>${crHistLine(rn)}${banner}
     <div class="card p-3 mb-3"><h3 class="font-semibold mb-2">${!c.xs.length ? 'เดือนนี้ไม่มียอดปล่อย (ใบสรุปเงินเดือน / Sales support / CSI)' : `รถในรอบนี้ ${c.xs.length} คัน (ลูกค้าชำระครบ ข้อมูลครบ)`}</h3>${crCarTable(c, D, edit)}</div>
@@ -349,6 +349,16 @@ function crOverview(D, R, all) {
     <thead><tr><th class="text-left">เซลล์</th><th class="text-right">STEP</th><th class="text-right">เหมา</th><th class="text-right">คอม Margin</th><th class="text-right">หักส่วนเกิน</th><th class="text-right">STEP + Bonus</th><th class="text-right">เหมา (บาท)</th><th class="text-right">FN + อุปกรณ์ + ประกัน + Ontop</th><th class="text-right">เงินเดือน + Support</th><th class="text-right">CSI / ขาด-สาย / ปรับแก้</th><th class="text-right">รถเก่า</th><th class="text-right">สรุปรวมค่าคอม</th><th class="text-left">สถานะ</th></tr></thead>
     <tbody>${rs.map(r => `<tr class="border-t border-line cursor-pointer" data-act="cr-pick" data-s="${esc(r.x.s)}"><td class="py-1 pr-2">${salesName(r.x.s)} <span class="text-xs text-muted">${esc(r.x.br || '')}</span></td><td class="text-right num">${r.st}</td><td class="text-right num">${r.mg}</td>${td(r.m)}${td(r.ex)}${td(r.sb)}${td(r.mgv)}${td(r.fn)}${td(r.sal)}${td(r.oth)}${td(r.old)}${td(r.net, true)}<td class="pl-2">${crChip(r.c.state)}</td></tr>`).join('')}
     <tr class="border-t border-line font-semibold"><td class="py-1">รวม ${rs.length} คน</td><td class="text-right num">${tot('st')}</td><td class="text-right num">${tot('mg')}</td>${['m', 'ex', 'sb', 'mgv', 'fn', 'sal', 'oth', 'old', 'net'].map(k => td(tot(k), true)).join('')}<td></td></tr></tbody></table></div></div>`;
+}
+// 12/12: choose what goes in the printed set: the cover sheet and/or the sale-approval sheet of chosen cars
+function crPrintModal(m, D) {
+  const xs = crCars(D, claimState(D).round, m.s), cars = new Set(m.cars), n = (m.cover ? 1 : 0) + cars.size;
+  const box = (on, act, id, label, sub) => `<label class="flex items-center gap-2 text-sm py-1.5 border-t border-line"><input type="checkbox" data-act="${act}" ${id ? `data-id="${esc(id)}"` : ''} ${on ? 'checked' : ''}> ${label} ${sub ? `<span class="text-xs text-muted">${sub}</span>` : ''}</label>`;
+  return `<h2 class="font-head text-xl font-semibold mb-1">พิมพ์ชุดเบิก</h2><p class="text-sm text-muted mb-3">${salesName(m.s)} · รอบ ${fmtM(claimState(D).round)} · ติ๊กเฉพาะที่ต้องการพิมพ์</p>
+    ${box(m.cover, 'cr-pr-cover', '', '<b>ใบปะหน้า</b> (สรุปค่าคอมประจำเดือน)', '')}
+    <div class="flex items-center gap-2 mt-3 mb-1"><span class="text-sm font-semibold flex-1">ใบอนุมัติขาย (${cars.size}/${xs.length} คัน)</span>${xs.length ? `<button class="btn btn-ghost btn-sm" data-act="cr-pr-all" data-v="${cars.size === xs.length ? '' : '1'}">${cars.size === xs.length ? 'ไม่เลือกทั้งหมด' : 'เลือกทั้งหมด'}</button>` : ''}</div>
+    <div class="max-h-72 overflow-auto">${xs.map(a => box(cars.has(a.id), 'cr-pr-car', a.id, esc(a.cust || ''), esc(crCarShort(a)))).join('') || '<p class="text-sm text-muted">ไม่มีรถในรอบนี้</p>'}</div>
+    <div class="mt-4 flex gap-2 justify-end items-center"><span class="text-xs text-muted flex-1">${n ? `PDF ${n} ใบ` : 'ยังไม่ได้เลือก'}</span><button class="btn btn-ghost" data-act="close">ยกเลิก</button><button class="btn btn-red" data-act="cr-print-go" ${n ? '' : 'disabled'}>พิมพ์</button></div>`;
 }
 function crBackModal(m, D) {
   return `<h2 class="font-head text-xl font-semibold mb-1">ส่งใบสรุปกลับให้เซลล์แก้</h2><p class="text-sm text-muted mb-3">${salesName(m.s)} · รอบ ${fmtM(claimState(D).round)}</p>
@@ -471,10 +481,22 @@ Object.assign(ACTIONS, {
   'cr-pick'(el) { claimState(derive()).crS = el.dataset.s || ''; render(); },
   // 12/12: the whole claim set in one PDF: the round's cover sheet, then the sale-approval sheet of every car
   'cr-print-set'(el) {
-    const D = derive(), st = claimState(D), R = st.round, s = isSales() ? crMySeller(D) : (el.dataset.s || st.crS); if (!s) return;
-    const cover = crPrintSpec(D, R, s); if (!cover) return;
-    const apps = crCars(D, R, s).map(a => ({ title: 'ใบอนุมัติการขาย', onePage: true, blocks: [], paint: saleAppPaint(saleAppData(a, D)) }));
-    openDoc({ title: `ชุดเบิกค่าคอม รอบ ${fmtM(R)} · ใบปะหน้า + ใบอนุมัติขาย ${apps.length} คัน`, blocks: [], multi: [cover, ...apps] }, docName('ชุดเบิกค่าคอม', String(s).split(/\s+/)[0], R));
+    const D = derive(), st = claimState(D), s = isSales() ? crMySeller(D) : (el.dataset.s || st.crS); if (!s) return;
+    S.modal = { kind: 'crprint', s, cover: true, cars: crCars(D, st.round, s).map(a => a.id) }; render();
+  },
+  'cr-pr-cover'() { const m = S.modal; if (m && m.kind === 'crprint') { m.cover = !m.cover; render(); } },
+  'cr-pr-car'(el) { const m = S.modal; if (!m || m.kind !== 'crprint') return; const c = new Set(m.cars); c.has(el.dataset.id) ? c.delete(el.dataset.id) : c.add(el.dataset.id); m.cars = [...c]; render(); },
+  'cr-pr-all'(el) { const m = S.modal; if (!m || m.kind !== 'crprint') return; m.cars = el.dataset.v ? crCars(derive(), claimState(derive()).round, m.s).map(a => a.id) : []; render(); },
+  'cr-print-go'() {
+    const m = S.modal; if (!m || m.kind !== 'crprint') return;
+    const D = derive(), R = claimState(D).round, s = m.s, want = new Set(m.cars);
+    const cover = m.cover ? crPrintSpec(D, R, s) : null;
+    const apps = crCars(D, R, s).filter(a => want.has(a.id)).map(a => ({ title: 'ใบอนุมัติการขาย', onePage: true, blocks: [], paint: saleAppPaint(saleAppData(a, D)) }));
+    const parts = [...(cover ? [cover] : []), ...apps]; if (!parts.length) return;
+    const first = String(s).split(/\s+/)[0];
+    if (parts.length === 1 && cover) { openDoc(cover, docName('ค่าคอม', first, R)); return; }
+    const what = [cover ? 'ใบปะหน้า' : '', apps.length ? `ใบอนุมัติขาย ${apps.length} คัน` : ''].filter(Boolean).join(' + ');
+    openDoc({ title: `ชุดเบิกค่าคอม รอบ ${fmtM(R)} · ${what}`, blocks: [], multi: parts }, docName(cover ? 'ชุดเบิกค่าคอม' : 'ใบอนุมัติขาย', first, R));
   },
   'cr-print'(el) { const D = derive(), st = claimState(D), s = isSales() ? crMySeller(D) : (el.dataset.s || st.crS); if (s) crPrint(D, st.round, s); },
   async 'cr-send'(el) {
