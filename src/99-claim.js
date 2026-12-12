@@ -252,9 +252,9 @@ Object.assign(ACTIONS, {
   },
   // 11/12: the manager sets the commission set to the accounting set (the sale terms' campaign and privileges)
   async 'cl-com-acct'(el) {
-    if (!claimApprover()) return; const a = atById(el.dataset.id), c = a && claimOf(a); if (!a || !c || c.status !== 'sent' || !claimScopeOk(a)) return;
+    const a = atById(el.dataset.id), c = a && claimOf(a); if (!a || !c || !dealComMgr(a)) return;   // the manager on a sent car, or the executive fixing an approved sheet
     const d = a.rec.deal || {}; el.disabled = true;
-    const com = { campaign_id: d.campaign_id || 'pending', ...Object.fromEntries(COM_PRIV.map(k => [k, d[k] ?? null])), priv_custom: comTypedPriv(termsCtxAt(a, derive()), d), ...actor(), src: 'ผจก. แก้ให้ตรงกับบัญชี' };
+    const com = { campaign_id: d.campaign_id || 'pending', ...Object.fromEntries(COM_PRIV.map(k => [k, d[k] ?? null])), priv_custom: comTypedPriv(termsCtxAt(a, derive()), d), ...actor(), src: S.role.role === 'exec' ? 'ผู้บริหารแก้ให้ตรงกับบัญชี' : 'ผจก. แก้ให้ตรงกับบัญชี' };
     if (await saveFlow(a, { deal: { ...d, com, com_hist: [...(d.com_hist || []), d.com || { ...dealComPick(d, a), at: null }].slice(-20) } }, 'ผจก. แก้แคมเปญค่าคอมให้ตรงกับบัญชี')) toast('แก้ให้ตรงกับบัญชีแล้ว · กดยืนยันคันนี้ต่อได้', 'good');
     render();
   },

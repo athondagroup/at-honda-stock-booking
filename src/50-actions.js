@@ -43,6 +43,7 @@ function renderModal(D) {
   else if (m.kind === 'crmove') body = crMoveModal(m, D);
   else if (m.kind === 'crback') body = crBackModal(m, D);
   else if (m.kind === 'crprint') body = crPrintModal(m, D);
+  else if (m.kind === 'crxedit') body = crXEditModal(m, D);
   else if (m.kind === 'catedit') { body = catEditModal(m); wide = true; }
   else if (m.kind === 'stassign') { body = stAssignModal(m, D); wide = true; }
   else if (m.kind === 'dio') { body = dioModal(m); wide = true; }
