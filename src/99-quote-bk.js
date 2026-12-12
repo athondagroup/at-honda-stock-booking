@@ -6,7 +6,7 @@
 // 3. สรุปรถว่างต่อสเปก (ref/avail) ให้หน้าใบเสนอราคาโชว์จำนวนรถในสต็อกตอนเลือกรุ่นและสี (ไม่มีชื่อลูกค้า มีแค่ตัวเลข)
 // Only function declarations / ACTIONS / listeners here.
 function qbkParam(k) { try { return new URLSearchParams(location.search).get(k) || ''; } catch (e) { return ''; } }
-function qbkDropParam() { try { const u = new URL(location.href); ['qbk', 'bk'].forEach(k => u.searchParams.delete(k)); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) { /* old browser */ } }
+function qbkDropParam() { try { const u = new URL(location.href); ['qbk', 'bk', 'lead', 'name', 'tel'].forEach(k => u.searchParams.delete(k)); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) { /* old browser */ } }
 async function qbkFetch(id) {
   if (window.__WEB && window.__WEB.quoteDoc) return window.__WEB.quoteDoc(id);
   if (DB) { const s = await DB.collection('quotes').doc(id).get(); return s.exists ? s.data() : null; }
@@ -124,7 +124,11 @@ function qbkTick() {
   if (!S.qbkDone) {
     S.qbkDone = true;
     const q = qbkParam('qbk'), b = qbkParam('bk');
+    let L = qbkParam('lead'), Ln = qbkParam('name'), Lt = qbkParam('tel');
+    try { const k = JSON.parse(localStorage.getItem('ath-lead') || 'null'); localStorage.removeItem('ath-lead'); if (!L && k && Date.now() - k.at < 30 * 60e3) { L = k.lead; Ln = k.name; Lt = k.tel; } } catch (e) { /* ignore */ }
     if (q) qbkOpen(q);
+    else if (L) { S.leadPre = { id: String(L).trim(), name: String(Ln || '').trim(), tel: String(Lt || '').trim() }; qbkDropParam(); S.view = 'book'; S.sub.book = 'list';
+      if (perms().book && qOk()) { S.modal = { kind: 'bkpick', v: 'quote' }; render(); } else leadOpenForm(); }
     else if (b) { qbkDropParam(); S.view = 'book'; S.sub.book = 'list'; S.modal = { kind: 'at', id: b }; render(); }
   }
   qbkPublish();
@@ -149,7 +153,9 @@ function withOwnBr(fn) {
 function qbkPickModal(m) {
   const v = m.v || 'quote', o = (id, t, d, tag) => `<label class="flex gap-3 items-start p-3 rounded-lg border cursor-pointer" style="border-color:${v === id ? 'var(--red)' : 'var(--line)'};${v === id ? 'box-shadow:0 0 0 3px var(--red-soft, #fbe7e7)' : ''}">
     <input type="radio" name="bkpick" value="${id}" data-bkpick ${v === id ? 'checked' : ''} class="mt-1"><span><b class="font-head">${t}</b>${tag ? ' <span class="chip" style="background:var(--red);color:#fff">แนะนำ</span>' : ''}<span class="block text-sm text-muted mt-0.5">${d}</span></span></label>`;
+  const L = S.leadPre;
   return `<div class="flex items-start justify-between gap-3 mb-3"><h2 class="font-head text-xl font-semibold">ลงใบจองใหม่</h2><button class="btn btn-ghost btn-sm" data-act="close">ปิด</button></div>
+    ${L ? `<div class="p-3 rounded-lg text-sm mb-3" style="background:var(--surface-2)"><b>จาก Lead Bot</b> · ${esc(L.id)}${L.name ? ' · ' + esc(L.name) : ''}${L.tel ? ' · ' + esc(L.tel) : ''}<span class="block text-xs text-muted mt-0.5">แหล่งที่มา Lead ID ชื่อ และเบอร์ลูกค้า ใส่ให้แล้วทั้ง 2 ทาง</span></div>` : ''}
     <div class="flex flex-col gap-3">
       ${o('quote', 'ทำจากใบเสนอราคา', 'เลือกรุ่น สี ไฟแนนซ์ ของแถม แหล่งที่มา รถเทิร์น → สร้างใบจอง → ส่งกลับมาแนบสลิป · ของแถมไปใบสั่งแต่งรถเอง', true)}
       ${o('old', 'ลงใบจองแบบเดิม', 'แนบรูปใบจองกระดาษกับสลิป แล้วกรอกข้อมูลเองทุกช่อง · ใช้เมื่อไม่ได้ทำใบเสนอราคา', false)}
@@ -160,10 +166,20 @@ Object.assign(ACTIONS, {
   'bk-pick'() { S.modal = { kind: 'bkpick', v: 'quote' }; render(); },
   'bk-pick-go'() {
     const v = (S.modal && S.modal.v) || 'quote';
-    if (v === 'quote') { if (window.__WEB) location.href = qUrl(); else window.open(qUrl(), '_blank'); return; }
+    const L = S.leadPre, u = qUrl() + (L ? '?' + new URLSearchParams({ lead: L.id, name: L.name || '', tel: L.tel || '' }).toString() : '');
+    if (v === 'quote') { if (window.__WEB) location.href = u; else window.open(u, '_blank'); return; }
+    if (L) { leadOpenForm(); return; }
     S.modal = null; S.sub.book = 'new'; setHash(); render();
   }
 });
+// 12/12: the Lead Bot's "จอง" button in Telegram opens the web (?lead=LD-…&name=…&tel=…) instead of the Google Form
+function leadOpenForm() {
+  const L = S.leadPre; S.modal = null; S.view = 'book'; S.sub.book = 'new';
+  if (!perms().book) { toast('บัญชีนี้ลงใบจองไม่ได้', 'bad'); render(); return; }
+  resetBooking();
+  if (L) { const d = S.draft.booking; d.source = 'Lead Bot — รับเคสผ่าน Telegram'; d.lead_id = L.id; if (L.name) d.customer = L.name; if (L.tel) d.phone = L.tel; }
+  setHash(); render(); window.scrollTo(0, 0);
+}
 document.addEventListener('change', ev => { const t = ev.target; if (t && t.dataset && t.dataset.bkpick !== undefined && S.modal && S.modal.kind === 'bkpick') { S.modal.v = t.value; render(); } });
 // ---- รหัสอะไหล่ของแถมที่เซลล์พิมพ์เองในใบเสนอราคา (4/12): ชื่อไม่ตรงรายการ FOC ทุกตัวอักษร จึงไม่มีรหัส
 // เทียบด้วยคำสำคัญในรุ่นนั้น ถ้าเจอหลายตัวใช้ทุนที่ใส่ตัดสิน · "… H" = ของแท้ชุด DVP ของรุ่น · สายลากจูง / สายพ่วงแบต = SAFETY SET
