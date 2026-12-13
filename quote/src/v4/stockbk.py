@@ -589,7 +589,7 @@ rep("        const atStdFor = (mk) => AT_STD_BY_MODEL[AT_MKEY[mk] || ''] || null
     "        const atStdFor = (mk) => AT_STD_BY_MODEL[AT_MKEY[mk] || ''] || null;\n        const atIsStd = (name) => { const n = String(name || '').trim(); return atStdGifts().some(t => t.l === n) || Object.values(AT_STD_BY_MODEL).some(l => l.some(t => t.l === n)); };")
 rep("!atStdGifts().some(t => t.l === x.g)", "!atIsStd(x.g)")
 rep("!atStdGifts().some(t => t.l === r.name.trim())", "!atIsStd(r.name)")
-rep("const std = atStdGifts().some(t => t.l === x.g);", "const std = atIsStd(x.g);")
+# (14/12 ย้ายไป qfoc.jsx แล้ว) rep("const std = atStdGifts().some(t => t.l === x.g);", "const std = atIsStd(x.g);")
 rep("{giftRows.some(r => !String(r.cost || '').trim()) && <p className=\"text-[10px] text-amber-700\">ยังไม่มีทุน {giftRows.filter(r => !String(r.cost || '').trim()).length} รายการ",
     "{giftRows.some(r => !String(r.cost || '').trim() && !giftAutoKind(r.name)) && <p className=\"text-[10px] text-amber-700\">ยังไม่มีทุน {giftRows.filter(r => !String(r.cost || '').trim() && !giftAutoKind(r.name)).length} รายการ")
 

@@ -581,3 +581,28 @@ rep("""            const [form, setForm] = useState({
 rep("""                dspSelection: 'balloon' 
             });""", """                dspSelection: 'balloon' 
             }; });""")
+
+# 14/12 Margin / FOC: ใบสรุปการขาย กับรายงานใช้ตัวคำนวณเดียวกัน (qFocCalc) · บันทึกรูป/ข้อมูล/ใบจองเก็บ marginTotal / focGift / marginLeft ลงรายงาน
+rep("            const quoteSummary = () => ({\n", rd('qfoc.jsx') + """            const qMarginOut = () => {
+                try { const f = qFocCalc(); return { marginTotal: Math.round(totalMarginSum) || 0, focGift: Math.round(totalGiftValue) || 0, focUsed: Math.round(f.focUsed) || 0, marginLeft: Math.round(f.left) || 0 }; }
+                catch (e) { return {}; }
+            };
+            const quoteSummary = () => ({
+                ...qMarginOut(),
+""")
+rep("""                                                    <th className="py-2 px-3 text-right font-bold">รวมจ่ายวันรับรถ</th>
+                                                    <th className="py-2 px-3"></th>""",
+"""                                                    <th className="py-2 px-3 text-right font-bold">รวมจ่ายวันรับรถ</th>
+                                                    <th className="py-2 px-3 text-right font-bold">Margin</th>
+                                                    <th className="py-2 px-3 text-right font-bold">FOC</th>
+                                                    <th className="py-2 px-3"></th>""")
+rep("""{formatCurrency(e.totalOnDelivery)}</td>
+                                                        <td className="py-2 px-3 text-right whitespace-nowrap">""",
+"""{formatCurrency(e.totalOnDelivery)}</td>
+                                                        <td className="py-2 px-3 text-right whitespace-nowrap" style={{ fontVariantNumeric: 'tabular-nums' }}>{e.marginTotal === undefined ? <span className="text-gray-300" title="ใบที่บันทึกก่อน 14 ธ.ค. ไม่ได้เก็บ Margin ไว้ · กดเปิดเพื่อดู">–</span> : <><div className="font-bold text-gray-900">{formatCurrency(e.marginTotal)}</div><div className={`text-[10px] ${e.marginLeft < 0 ? 'text-red-600 font-bold' : 'text-gray-400'}`}>คงเหลือ {e.marginLeft < 0 ? '(' + formatCurrency(-e.marginLeft) + ')' : formatCurrency(e.marginLeft)}</div></>}</td>
+                                                        <td className="py-2 px-3 text-right whitespace-nowrap font-bold text-red-600" style={{ fontVariantNumeric: 'tabular-nums' }}>{e.focGift === undefined ? <span className="text-gray-300">–</span> : formatCurrency(e.focGift)}</td>
+                                                        <td className="py-2 px-3 text-right whitespace-nowrap">""")
+rep("'รวมจ่ายวันรับรถ', 'ค่างวด']", "'รวมจ่ายวันรับรถ', 'ค่างวด', 'Margin', 'Margin คงเหลือ', 'FOC']")
+rep("                        (e.installments || []).filter(x => x.m).map(x => `${x.t} งวด ${x.m}`).join(' / ')\n                    ].map(esc)",
+    "                        (e.installments || []).filter(x => x.m).map(x => `${x.t} งวด ${x.m}`).join(' / '),\n                        e.marginTotal === undefined ? '' : e.marginTotal, e.marginLeft === undefined ? '' : e.marginLeft, e.focGift === undefined ? '' : e.focGift\n                    ].map(esc)")
+rep('<table className="w-full text-sm min-w-[880px]">', '<table className="w-full text-sm min-w-[1060px]">')

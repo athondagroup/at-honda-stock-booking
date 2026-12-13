@@ -319,9 +319,9 @@
         if (error) throw err(error);
         const out = {}; (data || []).forEach(r => { if (r.q && (!out[r.q] || r.st !== 'cancelled')) out[r.q] = { id: r.id, no: r.no || '', receipt: r.rc || '', cancelled: r.st === 'cancelled' }; }); return out;
       },
-      // สรุปเซลล์: ใบจองในเว็บ AT stock ตั้งแต่วันที่ (ไม่รวมข้อมูลลูกค้า)
+      // สรุปยอด (ผู้ดูแล): ใบจองในเว็บ AT stock ตั้งแต่วันที่ + ชื่อลูกค้า เงื่อนไข ทางเลือก Margin FOC สำหรับรายการใบจอง (ไม่ดึงเบอร์โทร)
       bookingsSince: async from => {
-        const { data, error } = await sb.from('docs').select('id,sales:data->>sales,br:data->>br,model:data->>model,grade:data->>grade,color:data->>color,bd:data->>booking_date,at:data->>created_at,st:data->>status,q:data->>quote_id').eq('col', 'bookings').gte('data->>created_at', from).limit(5000);
+        const { data, error } = await sb.from('docs').select('id,sales:data->>sales,br:data->>br,model:data->>model,grade:data->>grade,color:data->>color,bd:data->>booking_date,at:data->>created_at,st:data->>status,q:data->>quote_id,no:data->>booking_no,cust:data->>customer,buy:data->>purchase,fin:data->>finance,disc:data->>discount,foc:data->>foc_total,camp:data->deal->>campaign,mg:data->deal->>margin,rate:data->deal->>rate,term:data->deal->>term').eq('col', 'bookings').gte('data->>created_at', from).limit(5000);
         if (error) throw err(error); return data || [];
       },
       members: async () => { const { data, error } = await sb.from('members').select('email,name,role,branch,sales_name,active'); if (error) throw err(error); return data || []; } };

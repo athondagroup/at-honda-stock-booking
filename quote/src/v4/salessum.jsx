@@ -88,7 +88,70 @@
                 </div>
             );
         };
+        // 14/12 กดการ์ดใบจอง → รายการใบจอง (เซลล์ ลูกค้า รุ่น เกรด สี สด/ไฟแนนซ์ ทางเลือก Margin FOC)
+        const Q_BK_VIEWS = { all: 'ใบจองทั้งหมด', via: 'จองที่มีใบเสนอราคา', none: 'จองโดยไม่มีใบเสนอราคา' };
+        const qBkOpt = (t) => { const m = String(t || '').match(/ทางเลือก[^·]*$/); return m ? m[0].trim() : String(t || '').replace(/^แคมเปญ[^·]*·[^·]*·\s*/, '').trim(); };
+        const qNum = (v) => (v === null || v === undefined || v === '') ? null : Number(v);
+        const QBookingList = ({ list, title, onClose }) => {
+            const fc = (v) => v === null || isNaN(v) ? '–' : Math.round(v).toLocaleString('en-US');
+            const sorted = [...list].sort((a, b) => String(b.bd || b.at || '').localeCompare(String(a.bd || a.at || '')));
+            const sum = (k) => sorted.reduce((a, b) => a + (qNum(b[k]) || 0), 0);
+            const noDeal = sorted.filter(b => qNum(b.mg) === null).length;
+            return (
+                <div id="ss-bklist" className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+                    <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between gap-2">
+                        <div className="font-bold text-gray-800 text-sm">{title} ({sorted.length})</div>
+                        <button type="button" id="ss-bk-close" onClick={onClose} className="w-7 h-7 rounded-full bg-gray-50 text-gray-500" aria-label="ปิดรายการ"><i className="fa-solid fa-xmark text-xs"></i></button>
+                    </div>
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-xs min-w-[980px]">
+                            <thead className="bg-gray-50 text-gray-500">
+                                <tr>
+                                    <th className="text-left py-2 px-3">วันที่จอง</th>
+                                    <th className="text-left py-2 px-2">ที่ปรึกษาการขาย</th>
+                                    <th className="text-left py-2 px-2">ลูกค้า</th>
+                                    <th className="text-left py-2 px-2">รุ่น / เกรด / สี</th>
+                                    <th className="text-left py-2 px-2">สด / ไฟแนนซ์</th>
+                                    <th className="text-left py-2 px-2">ทางเลือก</th>
+                                    <th className="text-right py-2 px-2">Margin</th>
+                                    <th className="text-right py-2 px-3">FOC</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {sorted.map(b => {
+                                    const f = qFam(b.model), ci = qColorInfo(f, b.color), cash = /สด/.test(b.buy || '');
+                                    const d = b.bd || String(b.at || '').slice(0, 10);
+                                    return (
+                                        <tr key={b.id} className="border-t border-gray-100 align-top">
+                                            <td className="py-2 px-3 whitespace-nowrap text-gray-600">{d ? new Date(d + 'T00:00:00+07:00').toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }) : '-'}{b.no ? <div className="text-[10px] text-gray-400">{b.no}</div> : null}</td>
+                                            <td className="py-2 px-2 whitespace-nowrap"><div className="font-bold text-gray-900">{b.sales || '-'}</div><div className="text-[10px] text-gray-400">{b.br || ''}</div></td>
+                                            <td className="py-2 px-2 text-gray-800">{b.cust || '-'}{b.via ? <div><span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-600">มีใบเสนอราคา</span></div> : null}</td>
+                                            <td className="py-2 px-2"><div className="font-bold text-gray-900">{f} <span className="text-red-600">{b.grade || ''}</span></div><div className="text-[10px] text-gray-500 flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-full border border-gray-300" style={{ background: ci.hex || '#fff' }}></span>{ci.name}</div></td>
+                                            <td className="py-2 px-2 whitespace-nowrap"><div className={`font-bold ${cash ? 'text-emerald-700' : 'text-gray-800'}`}>{b.buy || '-'}</div>{!cash && <div className="text-[10px] text-gray-400">{[b.fin, b.rate && Number(b.rate) ? b.rate + '%' : '', b.term ? b.term + ' งวด' : ''].filter(Boolean).join(' · ')}</div>}</td>
+                                            <td className="py-2 px-2 text-gray-600" title={b.camp || ''}><div className="w-[220px] whitespace-normal leading-snug">{b.camp ? qBkOpt(b.camp) : '-'}</div></td>
+                                            <td className="py-2 px-2 text-right font-bold text-gray-900 whitespace-nowrap" style={{ fontVariantNumeric: 'tabular-nums' }}>{fc(qNum(b.mg))}</td>
+                                            <td className="py-2 px-3 text-right whitespace-nowrap" style={{ fontVariantNumeric: 'tabular-nums' }}><div className="font-bold text-red-600">{fc(qNum(b.foc))}</div>{qNum(b.disc) ? <div className="text-[10px] text-gray-400">ส่วนลด {fc(qNum(b.disc))}</div> : null}</td>
+                                        </tr>
+                                    );
+                                })}
+                                {!sorted.length && <tr><td colSpan={8} className="py-8 text-center text-gray-400">ไม่มีใบจอง</td></tr>}
+                            </tbody>
+                            {sorted.length > 0 && (
+                                <tfoot className="bg-gray-50 font-bold border-t border-gray-200">
+                                    <tr>
+                                        <td colSpan={6} className="py-2 px-3">รวม {sorted.length} ใบ{noDeal ? <span className="font-normal text-[10px] text-gray-400"> · {noDeal} ใบยังไม่มี Margin (นำเข้าจากฟอร์มเก่า)</span> : null}</td>
+                                        <td className="py-2 px-2 text-right" style={{ fontVariantNumeric: 'tabular-nums' }}>{fc(sum('mg'))}</td>
+                                        <td className="py-2 px-3 text-right text-red-600" style={{ fontVariantNumeric: 'tabular-nums' }}>{fc(sum('foc'))}</td>
+                                    </tr>
+                                </tfoot>
+                            )}
+                        </table>
+                    </div>
+                </div>
+            );
+        };
         const QSalesSummary = ({ entries, roster, fmtMonth, onJump }) => {
+            const [bkView, setBkView] = useState('');
             const ymNow = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 7);
             const [ym, setYm] = useState(ymNow);
             const [br, setBr] = useState('all');
@@ -111,7 +174,7 @@
                 const inM = qs.filter(e => tz(e.at || '').slice(0, 7) === ym);
                 const bkAll = (bks || []).filter(b => b.st !== 'cancelled');
                 const bkM = bkAll.filter(b => (b.bd || tz(b.at || '')).slice(0, 7) === ym);
-                const S = {}, M = {};
+                const S = {}, M = {}, bkRows = [];
                 const row = (n) => S[n] || (S[n] = { name: n, br: brOf[n] || '', imgs: 0, deals: new Set(), cust: new Set(), fam: {}, bk: 0, via: 0, link: 0, bkFam: {}, mods: {}, last: '' });
                 const mrow = (f) => M[f] || (M[f] = qMx(f));
                 const rmod = (r, f) => r.mods[f] || (r.mods[f] = qMx(f));
@@ -135,6 +198,7 @@
                     const near = linked || qs.some(e => (e.consultantName || '').trim() === n && qFam(e.uiModel || e.modelKey) === f && Date.parse(e.at) <= t + 36e5 && Date.parse(e.at) >= t - 30 * 864e5);
                     if (linked) r.link++;
                     if (near) r.via++;
+                    bkRows.push({ ...b, via: near });
                     qMxAdd(mrow(f), b.grade, b.color, true, near); qMxAdd(rmod(r, f), b.grade, b.color, true, near);
                 });
                 let rows = Object.values(S).map(r => ({ ...r, deals: r.deals.size, cust: r.cust.size }));
@@ -146,11 +210,24 @@
                 if (br === 'all') models = Object.values(M);
                 else { const T = {}; rows.forEach(r => Object.values(r.mods).forEach(m => { const t = T[m.fam] || (T[m.fam] = qMx(m.fam)); t.deals += m.deals; t.bk += m.bk; t.via += m.via; Object.values(m.g).forEach(x => { const g = t.g[x.name] || (t.g[x.name] = { name: x.name, q: 0, b: 0 }); g.q += x.q; g.b += x.b; }); Object.values(m.c).forEach(x => { const c = t.c[x.code] || (t.c[x.code] = { code: x.code, q: 0, b: 0 }); c.q += x.q; c.b += x.b; }); })); models = Object.values(T); }
                 models.sort((a, b) => (b.deals - a.deals) || (b.bk - a.bk));
-                return { rows, tot, brs, models };
+                const bkList = br === 'all' ? bkRows : bkRows.filter(b => (S[(b.sales || '-').trim()] || {}).br === br);
+                return { rows, tot, brs, models, bkList };
             }, [entries, bks, ym, br, brOf]);
             const pct = (a, b) => b ? Math.round(a * 100 / b) + '%' : '–';
             const famTxt = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(' · ');
-            const { rows, tot, brs, models } = data;
+            const { rows, tot, brs, models, bkList } = data;
+            useEffect(() => { setBkView(''); }, [ym, br, sel]);
+            const bkPick = (who) => (v) => who ? bkList.filter(b => (b.sales || '-').trim() === who && (v === 'all' || (v === 'via') === !!b.via)) : bkList.filter(b => v === 'all' || (v === 'via') === !!b.via);
+            const bkCard = (key, l, v, s, c) => {
+                const on = key && ready;
+                return (
+                    <button type="button" key={l} disabled={!on} data-bk={key || ''} onClick={() => on && setBkView(bkView === key ? '' : key)} className={`text-left bg-white rounded-2xl border shadow-sm p-3 ${bkView && bkView === key ? 'border-red-400 ring-2 ring-red-100' : 'border-gray-100'} ${on ? 'hover:border-red-200 cursor-pointer' : 'cursor-default'}`}>
+                        <div className="text-[10px] font-bold text-gray-500">{l}{on && <i className="fa-solid fa-list-ul text-[9px] text-gray-300 ml-1"></i>}</div>
+                        <div className={`text-2xl font-black ${c}`}>{v}</div>
+                        <div className="text-[10px] text-gray-400">{s}</div>
+                    </button>
+                );
+            };
             const ready = !!bks;
             const cur = sel ? rows.find(r => r.name === sel) : null;
             const filters = (
@@ -182,14 +259,9 @@
                             {filters}
                         </div>
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-                            {[['ดีลที่เสนอราคา', r.deals, `${r.imgs} รูปที่ส่ง`, 'text-gray-900'], ['ลูกค้าที่มีชื่อ', r.cust, 'ในใบเสนอราคา', 'text-gray-900'], ['ใบจอง', ready ? r.bk : '…', ready ? `มีใบเสนอราคา ${r.via}` : '', 'text-emerald-600'], ['เปลี่ยนเป็นจอง', ready ? pct(r.via, r.deals) : '…', 'จองที่มีใบเสนอราคา ÷ ดีล', 'text-red-600']].map(([l, v, s, c]) => (
-                                <div key={l} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-3">
-                                    <div className="text-[10px] font-bold text-gray-500">{l}</div>
-                                    <div className={`text-2xl font-black ${c}`}>{v}</div>
-                                    <div className="text-[10px] text-gray-400">{s}</div>
-                                </div>
-                            ))}
+                            {[['', 'ดีลที่เสนอราคา', r.deals, `${r.imgs} รูปที่ส่ง`, 'text-gray-900'], ['', 'ลูกค้าที่มีชื่อ', r.cust, 'ในใบเสนอราคา', 'text-gray-900'], ['all', 'ใบจอง', ready ? r.bk : '…', ready ? `มีใบเสนอราคา ${r.via} · กดดูรายการ` : '', 'text-emerald-600'], ['', 'เปลี่ยนเป็นจอง', ready ? pct(r.via, r.deals) : '…', 'จองที่มีใบเสนอราคา ÷ ดีล', 'text-red-600']].map(([k, l, v, s, c]) => bkCard(k, l, v, s, c))}
                         </div>
+                        {bkView && <QBookingList list={bkPick(r.name)(bkView)} title={'ใบจองของ ' + r.name} onClose={() => setBkView('')} />}
                         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
                             <div className="flex justify-between items-center mb-2">
                                 <div className="font-bold text-gray-800 text-sm">แยกตามรุ่น</div>
@@ -210,14 +282,9 @@
                         {filters}
                     </div>
                     <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
-                        {[['ดีลที่เสนอราคา', tot.deals, `${tot.imgs} รูปที่ส่ง`, 'text-gray-900'], ['ใบจองทั้งหมด', ready ? tot.bk : '…', 'จากเว็บ AT stock', 'text-emerald-600'], ['จองที่มีใบเสนอราคา', ready ? tot.via : '…', `ส่งจากใบเสนอราคา ${tot.link}`, 'text-blue-600'], ['เปลี่ยนเป็นจอง', ready ? pct(tot.via, tot.deals) : '…', 'จองที่มีใบเสนอราคา ÷ ดีล', 'text-red-600'], ['จองโดยไม่มีใบเสนอราคา', ready ? tot.bk - tot.via : '…', 'ยังไม่ได้ใช้หน้าเสนอราคา', 'text-amber-600']].map(([l, v, s, c]) => (
-                            <div key={l} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-3">
-                                <div className="text-[10px] font-bold text-gray-500">{l}</div>
-                                <div className={`text-2xl font-black ${c}`}>{v}</div>
-                                <div className="text-[10px] text-gray-400">{s}</div>
-                            </div>
-                        ))}
+                        {[['', 'ดีลที่เสนอราคา', tot.deals, `${tot.imgs} รูปที่ส่ง`, 'text-gray-900'], ['all', 'ใบจองทั้งหมด', ready ? tot.bk : '…', 'จากเว็บ AT stock · กดดูรายการ', 'text-emerald-600'], ['via', 'จองที่มีใบเสนอราคา', ready ? tot.via : '…', `ส่งจากใบเสนอราคา ${tot.link}`, 'text-blue-600'], ['', 'เปลี่ยนเป็นจอง', ready ? pct(tot.via, tot.deals) : '…', 'จองที่มีใบเสนอราคา ÷ ดีล', 'text-red-600'], ['none', 'จองโดยไม่มีใบเสนอราคา', ready ? tot.bk - tot.via : '…', 'ยังไม่ได้ใช้หน้าเสนอราคา', 'text-amber-600']].map(([k, l, v, s, c]) => bkCard(k, l, v, s, c))}
                     </div>
+                    {bkView && <QBookingList list={bkPick('')(bkView)} title={Q_BK_VIEWS[bkView] + (br !== 'all' ? ' · สาขา ' + br : '')} onClose={() => setBkView('')} />}
                     <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 items-start">
                         <div className="lg:col-span-3 bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
                             <div className="px-4 py-3 border-b border-gray-100 font-bold text-gray-800 text-sm">รายเซลล์ ({rows.length}) <span className="text-[10px] font-normal text-gray-400">กดชื่อเพื่อดูรายรุ่น</span></div>
