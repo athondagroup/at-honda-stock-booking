@@ -23,7 +23,8 @@ function dealWeb(a, D) {
 // who may do what with the terms of this booking
 function dealState(a) {
   // after the manager confirmed for commission the sales cannot change anything; the admin and up still can (23/10)
-  const d = a.rec.deal || {}, fl = a.flow || {}, conf = !!(fl.done && fl.done.confirmed), live = !a.cancelled && perms().write, open = live && !conf;
+  // 14/12: the old manager-confirm step (removed 30/11) no longer locks the seller out; a sent / approved commission claim does (clLock below)
+  const d = a.rec.deal || {}, fl = a.flow || {}, live = !a.cancelled && perms().write, open = live;
   const first = !d.at, admin = live && dealAdmin(a), own = open && canEditBooking(a);
   const reqOpen = !!(d.req && d.req.at);
   const salesWindow = isCash(a.rec) || !!(fl.done && fl.done.fin);
