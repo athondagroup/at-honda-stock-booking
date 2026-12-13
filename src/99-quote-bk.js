@@ -163,21 +163,31 @@ function qbkPickModal(m) {
     <div class="flex flex-wrap gap-2 mt-4"><button class="btn btn-red" data-act="bk-pick-go">${v === 'quote' ? 'ไปหน้าใบเสนอราคา' : 'เปิดฟอร์มใบจอง'}</button><button class="btn btn-ghost" data-act="close">ยกเลิก</button></div>`;
 }
 Object.assign(ACTIONS, {
-  'bk-pick'() { S.modal = { kind: 'bkpick', v: 'quote' }; render(); },
+  'bk-pick'() { S.leadPre = null; S.modal = { kind: 'bkpick', v: 'quote' }; render(); },
   'bk-pick-go'() {
     const v = (S.modal && S.modal.v) || 'quote';
     const L = S.leadPre, u = qUrl() + (L ? '?' + new URLSearchParams({ lead: L.id, name: L.name || '', tel: L.tel || '' }).toString() : '');
+    S.leadPre = null; // 13/12: one lead link fills one booking only, never a later one
     if (v === 'quote') { if (window.__WEB) location.href = u; else window.open(u, '_blank'); return; }
-    if (L) { leadOpenForm(); return; }
+    if (L) { leadOpenForm(L); return; }
+    if (S.draft.booking && S.draft.booking.from_lead) resetBooking(); // an unsaved form opened from a lead link is not carried into a new booking
     S.modal = null; S.sub.book = 'new'; setHash(); render();
   }
 });
+// 13/12: any other way into a new booking form (+ ใบจอง for admins, the summary page link) also drops an unsaved form
+// that was filled from a lead link, so another customer's booking never starts with that lead's name and phone
+(function () {
+  const dropLead = el => { if (el && el.dataset && el.dataset.sub === 'new' && (el.dataset.key === 'book' || el.dataset.view === 'book') && S.draft.booking && S.draft.booking.from_lead) resetBooking(); };
+  const g = ACTIONS.go, sb = ACTIONS.sub;
+  ACTIONS.go = function (el) { dropLead(el); return g.apply(this, arguments); };
+  ACTIONS.sub = function (el) { dropLead(el); return sb.apply(this, arguments); };
+})();
 // 12/12: the Lead Bot's "จอง" button in Telegram opens the web (?lead=LD-…&name=…&tel=…) instead of the Google Form
-function leadOpenForm() {
-  const L = S.leadPre; S.modal = null; S.view = 'book'; S.sub.book = 'new';
+function leadOpenForm(L0) {
+  const L = L0 || S.leadPre; S.leadPre = null; S.modal = null; S.view = 'book'; S.sub.book = 'new';
   if (!perms().book) { toast('บัญชีนี้ลงใบจองไม่ได้', 'bad'); render(); return; }
   resetBooking();
-  if (L) { const d = S.draft.booking; d.source = 'Lead Bot — รับเคสผ่าน Telegram'; d.lead_id = L.id; if (L.name) d.customer = L.name; if (L.tel) d.phone = L.tel; }
+  if (L) { const d = S.draft.booking; d.source = 'Lead Bot — รับเคสผ่าน Telegram'; d.lead_id = L.id; d.from_lead = L.id; if (L.name) d.customer = L.name; if (L.tel) d.phone = L.tel; }
   setHash(); render(); window.scrollTo(0, 0);
 }
 document.addEventListener('change', ev => { const t = ev.target; if (t && t.dataset && t.dataset.bkpick !== undefined && S.modal && S.modal.kind === 'bkpick') { S.modal.v = t.value; render(); } });

@@ -558,7 +558,10 @@ s = s[:_h] + _t + s[_h + 3000:]
 
 # ---------- 12/12: ปุ่มจองจาก Lead Bot (Telegram) เปิดเว็บ ?lead=LD-…&name=…&tel=… → ฟอร์มสร้างใบจองใส่ แหล่งที่มา Lead Bot · Lead ID · ชื่อ · เบอร์ ให้แล้ว
 rep("        const BookingFormModal = ({ initialData, onConfirm, onClose, isDSP, currentInstallments, extensionInterest }) => {",
-    """        const QLEAD = (() => { try { const p = new URLSearchParams(location.search); let id = String(p.get('lead') || '').trim(), name = p.get('name') || '', tel = p.get('tel') || ''; const k = JSON.parse(localStorage.getItem('ath-lead') || 'null'); localStorage.removeItem('ath-lead'); if (!id && k && Date.now() - k.at < 30 * 60e3) { id = String(k.lead || '').trim(); name = k.name; tel = k.tel; } return id ? { id, name: String(name || '').trim(), tel: String(tel || '').trim() } : null; } catch (e) { return null; } })();
+    """        // 13/12: the lead is used by the first booking form only, then forgotten (and the URL is cleaned), so a later booking
+        // on the same page never starts with the earlier lead's customer
+        const QLEAD_BOX = { v: (() => { try { const p = new URLSearchParams(location.search); let id = String(p.get('lead') || '').trim(), name = p.get('name') || '', tel = p.get('tel') || ''; const k = JSON.parse(localStorage.getItem('ath-lead') || 'null'); localStorage.removeItem('ath-lead'); if (!id && k && Date.now() - k.at < 30 * 60e3) { id = String(k.lead || '').trim(); name = k.name; tel = k.tel; } if (p.get('lead')) { ['lead', 'name', 'tel'].forEach(x => p.delete(x)); const q = p.toString(); history.replaceState(null, '', location.pathname + (q ? '?' + q : '') + location.hash); } return id ? { id, name: String(name || '').trim(), tel: String(tel || '').trim() } : null; } catch (e) { return null; } })() };
+        const qTakeLead = () => { const v = QLEAD_BOX.v; QLEAD_BOX.v = null; return v; };
         const BookingFormModal = ({ initialData, onConfirm, onClose, isDSP, currentInstallments, extensionInterest }) => {""")
 rep("""                customerName: initialData.customerName || '',
                 customerPhone: initialData.customerPhone || '',
@@ -570,3 +573,11 @@ rep("""                source: '',
                 trade: 'no',""", """                source: QLEAD ? 'Lead Bot — รับเคสผ่าน Telegram' : '',
                 leadId: QLEAD ? QLEAD.id : '',
                 trade: 'no',""")
+
+# ---------- 13/12: ข้อมูล Lead ใช้กับฟอร์มใบจองแรกเท่านั้น ใบต่อไปเริ่มว่าง
+rep("""            const [form, setForm] = useState({
+                customerName: initialData.customerName || (QLEAD && QLEAD.name) || '',""", """            const [form, setForm] = useState(() => { const QLEAD = qTakeLead(); return {
+                customerName: initialData.customerName || (QLEAD && QLEAD.name) || '',""")
+rep("""                dspSelection: 'balloon' 
+            });""", """                dspSelection: 'balloon' 
+            }; });""")
