@@ -606,3 +606,55 @@ rep("'รวมจ่ายวันรับรถ', 'ค่างวด']", "'
 rep("                        (e.installments || []).filter(x => x.m).map(x => `${x.t} งวด ${x.m}`).join(' / ')\n                    ].map(esc)",
     "                        (e.installments || []).filter(x => x.m).map(x => `${x.t} งวด ${x.m}`).join(' / '),\n                        e.marginTotal === undefined ? '' : e.marginTotal, e.marginLeft === undefined ? '' : e.marginLeft, e.focGift === undefined ? '' : e.focGift\n                    ].map(esc)")
 rep('<table className="w-full text-sm min-w-[880px]">', '<table className="w-full text-sm min-w-[1060px]">')
+
+# 14/12 ปุ่มผู้ดูแล "คำนวณ Margin ย้อนหลัง": เปิดแต่ละใบเข้าเครื่องคิดเลข (ตามแคมเปญ/Margin ในหลังบ้านตอนนี้) แล้วเก็บ Margin/FOC ลงใบเดิม
+rep("            const quoteSummary = () => ({\n                ...qMarginOut(),\n", """            const qMarginRef = useRef(null); qMarginRef.current = qMarginOut;
+            const qPickRef = useRef(null); qPickRef.current = { uiModel, grade: (grade && grade.name) || '' };
+            const [mgFill, setMgFill] = useState(null);
+            const mgStop = useRef(false);
+            const qBackfillMargin = async () => {
+                const W = window.__QWEB; if (!W || !W.quotesNeedMargin || !W.quoteMarginSave) return;
+                mgStop.current = false; setMgFill({ i: 0, n: 0, ok: 0, bad: 0, run: true, msg: 'กำลังโหลดรายการ…' });
+                let list = [];
+                try { list = await W.quotesNeedMargin(); } catch (e) { setMgFill({ i: 0, n: 0, ok: 0, bad: 0, run: false, msg: 'โหลดรายการไม่ได้: ' + (e.message || e) }); return; }
+                const keep = collectState(); const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+                let ok = 0, bad = 0;
+                for (let i = 0; i < list.length; i++) {
+                    if (mgStop.current) break;
+                    const e = list[i]; setMgFill({ i: i + 1, n: list.length, ok, bad, run: true, msg: '' });
+                    try {
+                        handleLoad({ data: e.data }); await sleep(650);
+                        const want = normalizeUiModelName(e.data.uiModel), cur = qPickRef.current;
+                        const gName = (e.data.grade && e.data.grade.name) || '';
+                        if (cur.uiModel !== want || (gName && cur.grade !== gName)) { await sleep(500); }
+                        const c2 = qPickRef.current;
+                        if (c2.uiModel !== want || (gName && c2.grade !== gName)) { await W.quoteMarginSave(e.id, { marginErr: 'รุ่น/เกรดนี้ไม่มีในหลังบ้านแล้ว' }); bad++; continue; }
+                        const m = qMarginRef.current();
+                        if (m.marginTotal === undefined) { bad++; continue; }
+                        await W.quoteMarginSave(e.id, { ...m, marginCalc: 'ย้อนหลัง ' + new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10) }); ok++;
+                    } catch (x) { bad++; }
+                }
+                handleLoad({ data: keep }); await sleep(500); setViewMode('report');
+                setMgFill({ i: list.length, n: list.length, ok, bad, run: false, msg: mgStop.current ? 'หยุดแล้ว กดอีกครั้งเพื่อทำต่อ' : 'เสร็จแล้ว' });
+            };
+            const quoteSummary = () => ({
+                ...qMarginOut(),
+""")
+rep("""                                <button type="button" onClick={exportReportCsv} disabled={!reportFiltered.length}""",
+"""                                {atCfg.isAdmin && window.__QWEB && window.__QWEB.quotesNeedMargin && <button type="button" id="mg-fill" onClick={qBackfillMargin} disabled={mgFill && mgFill.run} className="px-3 py-2 rounded-xl bg-white border border-gray-200 text-gray-700 text-xs font-bold mr-2 disabled:opacity-40"><i className="fa-solid fa-calculator mr-1"></i>คำนวณ Margin ย้อนหลัง</button>}
+                                <button type="button" onClick={exportReportCsv} disabled={!reportFiltered.length}""")
+rep("                    {viewLog && <QuoteViewModal", """                    {mgFill && (
+                        <div className="fixed inset-0 z-[95] bg-black/50 flex items-center justify-center p-4">
+                            <div className="bg-white rounded-2xl p-5 w-full max-w-sm text-center space-y-3">
+                                <div className="font-bold text-gray-900">คำนวณ Margin / FOC ย้อนหลัง</div>
+                                {mgFill.n > 0 && <><div className="h-2 bg-gray-100 rounded-full overflow-hidden"><div className="h-full bg-red-600" style={{ width: (mgFill.i * 100 / mgFill.n) + '%' }}></div></div>
+                                <div id="mg-prog" className="text-sm text-gray-700" style={{ fontVariantNumeric: 'tabular-nums' }}>{mgFill.i} / {mgFill.n} ใบ · สำเร็จ {mgFill.ok}{mgFill.bad ? ` · ข้าม ${mgFill.bad}` : ''}</div></>}
+                                {mgFill.msg && <div id="mg-msg" className="text-xs text-gray-500">{mgFill.msg}{!mgFill.run && mgFill.n === 0 && mgFill.msg === 'เสร็จแล้ว' ? ' · ไม่มีใบที่ต้องคำนวณ' : ''}</div>}
+                                {mgFill.run ? <><p className="text-[11px] text-gray-400">ระหว่างนี้อย่าปิดหน้าเว็บ หรือพักหน้าจอ · ใช้แคมเปญ / Margin ในหลังบ้านตอนนี้</p><button type="button" onClick={() => { mgStop.current = true; }} className="px-4 py-2 rounded-xl bg-gray-100 text-gray-700 text-xs font-bold">หยุด</button></>
+                                    : <button type="button" id="mg-close" onClick={() => setMgFill(null)} className="px-4 py-2 rounded-xl bg-gray-900 text-white text-xs font-bold">ปิด</button>}
+                            </div>
+                        </div>
+                    )}
+                    {viewLog && <QuoteViewModal""")
+rep('<span className="text-gray-300" title="ใบที่บันทึกก่อน 14 ธ.ค. ไม่ได้เก็บ Margin ไว้ · กดเปิดเพื่อดู">–</span> : <><div className="font-bold text-gray-900">{formatCurrency(e.marginTotal)}</div>',
+    '<span className="text-gray-300" title={e.marginErr || "ใบที่บันทึกก่อน 14 ธ.ค. ไม่ได้เก็บ Margin ไว้ · กดเปิดเพื่อดู"}>–</span> : <><div className="font-bold text-gray-900" title={e.marginCalc ? "คำนวณ" + e.marginCalc + " ตามแคมเปญ/Margin ในหลังบ้านวันนั้น" : ""}>{formatCurrency(e.marginTotal)}{e.marginCalc ? <sup className="text-gray-400">*</sup> : null}</div>')

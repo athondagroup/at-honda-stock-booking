@@ -324,6 +324,21 @@
         const { data, error } = await sb.from('docs').select('id,sales:data->>sales,br:data->>br,model:data->>model,grade:data->>grade,color:data->>color,bd:data->>booking_date,at:data->>created_at,st:data->>status,q:data->>quote_id,no:data->>booking_no,cust:data->>customer,buy:data->>purchase,fin:data->>finance,disc:data->>discount,foc:data->>foc_total,camp:data->deal->>campaign,mg:data->deal->>margin,rate:data->deal->>rate,term:data->deal->>term').eq('col', 'bookings').gte('data->>created_at', from).limit(5000);
         if (error) throw err(error); return data || [];
       },
+      // 14/12 คำนวณ Margin / FOC ย้อนหลัง (ผู้ดูแล): ใบที่ยังไม่มี marginTotal · บันทึกเฉพาะช่อง Margin/FOC ลงใบเดิม
+      quotesNeedMargin: async () => {
+        const out = [];
+        for (let from = 0; ; from += 500) {
+          const { data, error } = await sb.from('docs').select('id,data').eq('col', 'quotes').in('data->>kind', ['image', 'saved', 'booking']).is('data->>marginTotal', null).is('data->>marginErr', null).not('data->data', 'is', null).order('id').range(from, from + 499);
+          if (error) throw err(error); out.push(...(data || [])); if (!data || data.length < 500) break;
+        }
+        return out.map(r => ({ id: r.id, ...r.data }));
+      },
+      quoteMarginSave: async (id, fields) => {
+        const { data, error } = await sb.from('docs').select('data').eq('col', 'quotes').eq('id', id).maybeSingle();
+        if (error) throw err(error); if (!data || !data.data) return false;
+        const { error: e2 } = await sb.from('docs').update({ data: { ...data.data, ...fields } }).eq('col', 'quotes').eq('id', id);
+        if (e2) throw err(e2); return true;
+      },
       members: async () => { const { data, error } = await sb.from('members').select('email,name,role,branch,sales_name,active'); if (error) throw err(error); return data || []; } };
     const user = { async me() { return me; }, async id() { return me.id; }, isOwner: () => isExec, canEdit: () => isExec };
     const caps = { db, user, downloads, mcp };
