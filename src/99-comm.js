@@ -244,7 +244,7 @@ function termsFields(x, v, f) {
     ${warns.map(w => `<span class="text-xs" style="color:var(--warn)">${esc(w)}</span>`).join('')}
     ${!x.inv && !x.adv ? '<span class="text-xs text-muted">เลือกได้: แคมเปญเดือนจอง (ถ้ารับรถทันกำหนดของแคมเปญนั้น) หรือแคมเปญเดือนที่ปล่อยรถ · ยังไม่ออกใบกำกับ = แคมเปญเดือนปัจจุบัน</span>' : ''}</div>
     ${(() => { const can = !f.ro && !isSales(); if (!can && !o.camp_special) return ''; return `<div class="field sm:col-span-3"><label class="tf-chk"><input type="checkbox" ${f.attr}="${f.pre}.camp_special" ${o.camp_special ? 'checked' : ''} ${can ? '' : 'disabled'}> <b>เคสพิเศษ: ได้รับอนุมัติให้ใช้แคมเปญย้อนหลัง (มีจดหมายขออนุมัติ)</b></label>${can ? '' : '<span class="text-xs text-muted">แอดมิน ผู้จัดการ หรือผู้บริหารเป็นคนตั้ง</span>'}
-      ${o.camp_special ? `<label for="${f.idp}-cl" class="req mt-1">เลขที่ / รายละเอียดจดหมายอนุมัติ</label><input id="${f.idp}-cl" ${f.attr}="${f.pre}.camp_letter" value="${esc(o.camp_letter ?? '')}" ${can ? '' : 'disabled'} autocomplete="off" placeholder="เช่น จดหมายเลขที่ … · Honda อนุมัติวันที่ …"><span class="text-xs text-muted">แคมเปญที่เลยกำหนดเลือกได้ · ขึ้นว่า "อนุมัติพิเศษ" ในเงื่อนไขการขายและใบอนุมัติการขาย</span>` : ''}</div>`; })()}
+      ${o.camp_special ? `<label for="${f.idp}-cl" class="mt-1">เลขที่ / รายละเอียดจดหมายอนุมัติ <span class="text-muted">(ยังไม่มี เว้นว่างได้ = รอจดหมาย)</span></label><input id="${f.idp}-cl" ${f.attr}="${f.pre}.camp_letter" value="${esc(o.camp_letter ?? '')}" ${can ? '' : 'disabled'} autocomplete="off" placeholder="เช่น จดหมายเลขที่ … · Honda อนุมัติวันที่ …"><span class="text-xs text-muted">แคมเปญที่เลยกำหนดเลือกได้ · ขึ้นว่า "อนุมัติพิเศษ" ในเงื่อนไขการขายและใบอนุมัติการขาย</span>` : ''}</div>`; })()}
     ${o.campaign_id === 'other' ? `<div class="field sm:col-span-3"><label for="${f.idp}-ct">ชื่อแคมเปญ</label><input id="${f.idp}-ct" ${f.attr}="${f.pre}.campaign_text" value="${esc(o.campaign_text ?? '')}" ${dis} autocomplete="off"></div>` : ''}`;
   const step = x.cash ? '' : `<div class="field"><label for="${f.idp}-step">AT แคมเปญ (ช่อง Step)</label><select id="${f.idp}-step" ${f.attr}="${f.pre}.at_step" ${dis}>
     <option value="" ${!o.at_step ? 'selected' : ''}>ไม่มี</option><option value="1" ${o.at_step === '1' ? 'selected' : ''}>Step ช่อง 1 · +${money(st.step1)}</option><option value="2" ${o.at_step === '2' ? 'selected' : ''}>Step ช่อง 2 · +${money(st.step2)}</option></select></div>`;
@@ -284,7 +284,7 @@ function termsRecord(x, v, paint) {
 }
 function termsCheck(x, v) {
   x = termsSp(x, v);
-  if (v.camp_special && !String(v.camp_letter || '').trim()) return { err: 'ใส่เลขที่หรือรายละเอียดจดหมายอนุมัติ', id: 'cl' };
+  // 13/12: the letter number may come later (status รอจดหมาย)
   if (termEmpty(v.price) || !num(v.price)) return { err: 'ใส่ราคารถ', id: 'price' };
   if (num(v.disc) > num(v.price)) return { err: 'ส่วนลดมากกว่าราคารถ', id: 'disc' };
   if (!x.cash) {
