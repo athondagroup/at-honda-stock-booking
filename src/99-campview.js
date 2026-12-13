@@ -71,6 +71,8 @@ function ccCountTable(C) {
 }
 // the cars behind a number (frame numbers, open one for its details)
 const ccReNote = x => (x.re === 'same' ? 'Advance มีลูกค้า รอส่งมอบ (ลูกค้าคนเดิม)' : x.re === 'new' ? 'เคยเป็น Advance ไม่มีลูกค้า → ลูกค้าคนใหม่' : 'ออกใหม่ · เทียบลูกค้าไม่ได้ ตรวจเอง') + ` · ไฟล์เดือน ${x.reFrom}` + (x.row && x.row.opt ? ' · ทางเลือกเดือนเก่า: ' + String(x.row.opt).slice(0, 40) : '');
+// 13/12: what accounting needs for a letter case: the campaign really chosen and the campaign letter's number
+function ccSpNote(x) { return `เลือกจริง: ${(x.a && x.a.rec.deal && x.a.rec.deal.campaign) || '–'} · จดหมายแคมเปญเลขที่ ${x.spLetter || 'ยังไม่ใส่'}${x.spWait ? ' · รอ Honda ปรับตามจดหมาย' : ''}`; }
 function ccDrillItems(C, k) {
   const fk = r => rptKinds(r), inFile = new Set(C.fileRows.map(r => r.vin)), inWeb = new Set(C.list.map(x => x.vin));
   const L = C.list, lm = new Map(L.map(x => [x.vin, x])), d10 = v => v ? String(v).slice(0, 10) : '';
@@ -102,8 +104,8 @@ function ccDrillItems(C, k) {
     admin: ['แอดมินเลือกแคมเปญแล้ว', L.filter(x => x.src === 'admin').map(x => fromX(x, ''))],
     file: ['จับคู่แคมเปญจากไฟล์แล้ว', L.filter(x => x.src === 'file').map(x => fromX(x, ''))],
     pend: ['รอเลือกแคมเปญ', L.filter(x => x.pend).map(x => fromX(x, ''))],
-    spwait: ['เคสพิเศษ · รอจดหมาย', L.filter(x => x.sp === 'wait').map(x => fromX(x, 'ขอจดหมายใช้แคมเปญเก่า'))],
-    spletter: ['เคสพิเศษ · มีจดหมายแล้ว', L.filter(x => x.sp === 'letter').map(x => fromX(x, 'จดหมาย: ' + x.spLetter + (x.spWait ? ' · รอ Honda ปรับตามจดหมาย' : '')))],
+    sp: ['เคสพิเศษ · ทำจดหมาย', L.filter(x => x.sp).map(x => fromX(x, ccSpNote(x)))],
+    spnone: ['เคสพิเศษ · ยังไม่ใส่เลขจดหมาย', L.filter(x => x.sp === 'wait').map(x => fromX(x, ccSpNote(x)))],
     none: ['ยังไม่เลือกแคมเปญ', L.filter(x => x.nochoose).map(x => fromX(x, ''))],
     advdone: ['Advance ที่ส่งมอบแล้ว', L.filter(x => x.delivered && x.row.hasDir && (rptKinds(x.row) === 'adv' || x.row.toDel)).map(x => fromX(x, 'ไฟล์เคยเป็น Allocated'))],
     advnot: ['Advance ที่ยังไม่ส่งมอบ', L.filter(x => x.adv).map(x => fromX(x, ''))]
@@ -120,8 +122,8 @@ function ccCarsTable(C, D) {
   const chips = [['', 'ทั้งหมด', L.length], ['chosen', 'เลือกแคมเปญแล้ว', n(x => !!x.src)], ['pend', 'รอเลือกแคมเปญ', n(x => x.pend)], ['nochoose', 'ยังไม่เลือกแคมเปญ', n(x => x.nochoose)], ['adv', 'Advanced', n(x => x.adv)], ['mism', 'เว็บไม่ตรงไฟล์', n(x => x.mism)], ['sp', 'เคสพิเศษ', n(x => !!x.sp)], ['re', 'ออกใหม่ ไฟล์เดือนเก่า', n(x => !!x.re)], ['miss', 'ไม่มีในรายงาน Honda', n(x => x.miss)], ['prov', 'ชั่วคราว รอไฟล์', n(x => x.prov)], ['extra', 'มีในไฟล์ ยังไม่ออกใบกำกับ', C.extra.length]];
   const base = F === 'extra' ? C.extra : F === '' ? [...L, ...C.extra] : L.filter(x => F === 'chosen' ? !!x.src : F === 'pend' ? x.pend : F === 'nochoose' ? x.nochoose : F === 'adv' ? x.adv : F === 're' ? !!x.re : F === 'miss' ? x.miss : F === 'prov' ? x.prov : F === 'sp' ? !!x.sp : x.mism);
   const show = base, canSug = show.filter(x => x.sug), nSel = Object.keys(sel).filter(v => sel[v] && L.some(x => x.vin === v && x.sug)).length;
-  const srcChip0 = x => x.extra ? chip('มีในไฟล์ ไม่มีใบกำกับในช่วงนี้', 'warn') : x.mism ? chip('เว็บไม่ตรงไฟล์', 'bad') : x.sp ? chip(x.sp === 'letter' ? 'เคสพิเศษ · มีจดหมายแล้ว' : 'เคสพิเศษ · รอจดหมาย', 'warn') : x.src === 'admin' ? chip('แอดมินเลือก', 'neutral') : x.re ? chip('ออกใหม่ · ไฟล์เดือน ' + x.reFrom, x.re === 'new' ? 'neutral' : 'good') : x.miss ? chip('ไม่มีในรายงาน Honda', 'bad') : x.prov ? chip('ชั่วคราว รอไฟล์', 'warn') : x.src === 'nouse' ? chip('ไม่ใช้แคมเปญ', 'neutral') : x.src === 'file' ? chip('จับคู่จากไฟล์', 'good') : x.pend ? chip('รอเลือกแคมเปญ', 'warn') : chip('ยังไม่เลือก', 'muted') + (x.why ? `<div class="text-xs text-muted">${esc(x.why)}</div>` : '');
-  const srcChip = x => srcChip0(x) + (x.nb ? `<div class="text-xs text-muted">ไม่มีใบจอง · ${esc(x.nb)}</div>` : '') + (x.re ? `<div class="text-xs text-muted">${esc(ccReNote(x))}</div>` : x.miss ? `<div class="text-xs" style="color:var(--bad)">${esc(x.missWhy.join(' / '))}</div>` : '');
+  const srcChip0 = x => x.extra ? chip('มีในไฟล์ ไม่มีใบกำกับในช่วงนี้', 'warn') : x.mism ? chip('เว็บไม่ตรงไฟล์', 'bad') : x.sp ? chip('เคสพิเศษ · ทำจดหมาย', 'warn') : x.src === 'admin' ? chip('แอดมินเลือก', 'neutral') : x.re ? chip('ออกใหม่ · ไฟล์เดือน ' + x.reFrom, x.re === 'new' ? 'neutral' : 'good') : x.miss ? chip('ไม่มีในรายงาน Honda', 'bad') : x.prov ? chip('ชั่วคราว รอไฟล์', 'warn') : x.src === 'nouse' ? chip('ไม่ใช้แคมเปญ', 'neutral') : x.src === 'file' ? chip('จับคู่จากไฟล์', 'good') : x.pend ? chip('รอเลือกแคมเปญ', 'warn') : chip('ยังไม่เลือก', 'muted') + (x.why ? `<div class="text-xs text-muted">${esc(x.why)}</div>` : '');
+  const srcChip = x => srcChip0(x) + (x.sp ? `<div class="text-xs" style="color:var(--warn)">${esc(ccSpNote(x))}</div>` : '') + (x.nb ? `<div class="text-xs text-muted">ไม่มีใบจอง · ${esc(x.nb)}</div>` : '') + (x.re ? `<div class="text-xs text-muted">${esc(ccReNote(x))}</div>` : x.miss ? `<div class="text-xs" style="color:var(--bad)">${esc(x.missWhy.join(' / '))}</div>` : '');
   const SUG = /<button[^>]*data-act="(?:rpt-pick-use|rpt-confirm)"[^>]*>[^<]*<\/button>/;
   const body = show.map(x => { const r = x.row;
     // the "use the suggested" button goes on the same line as แก้ไข / เงิน Honda
@@ -159,7 +161,7 @@ function viewCampSum(D) {
   <div class="grid lg:grid-cols-3 gap-4 mb-4">
     ${box('1. ใบกำกับภาษี: ไฟล์ Honda vs เว็บ', ccCountTable(C))}
     ${box('2. เงินรางวัลรวม', `<div class="num text-3xl font-semibold">${money(sumBy(rows, r => r.tot))} <span class="text-sm font-normal text-muted">บาท</span></div><div class="text-xs text-muted mt-1">ทางเลือก ${money(sumBy(rows, r => r.pay + r.est))} · พิเศษ ${money(sumBy(rows, r => r.actAmt))}</div><div class="text-xs mt-2">แอดมินเลือก ${ccNum(nSrc('admin'), 'admin')} · จับคู่จากไฟล์ ${ccNum(nSrc('file'), 'file')}${nPend ? ` · รอเลือก ${ccNum(nPend, 'pend')}` : ''} · <span style="color:var(--bad)">ยังไม่เลือก ${ccNum(nNone, 'none')}</span></div>${C.extra.length ? `<div class="text-xs text-muted mt-1">ไม่รวมคันที่อยู่ในไฟล์แต่ยังไม่ออกใบกำกับ ${C.extra.length} คัน (${money(exMoney)})</div>` : ''}`)}
-    ${C.list.some(x => x.sp) ? box('เคสพิเศษ (ขอจดหมายใช้แคมเปญเก่า)', `<div class="flex gap-3"><div><div class="text-xs text-muted">รอจดหมาย</div><div class="num text-3xl font-semibold">${ccNum(C.list.filter(x => x.sp === 'wait').length, 'spwait')}</div></div><div><div class="text-xs text-muted">มีจดหมายแล้ว</div><div class="num text-3xl font-semibold">${ccNum(C.list.filter(x => x.sp === 'letter').length, 'spletter')}</div></div></div>`) : ''}
+    ${C.list.some(x => x.sp) ? box('เคสพิเศษ · ทำจดหมาย', `<div class="flex gap-3"><div><div class="text-xs text-muted">ทั้งหมด</div><div class="num text-3xl font-semibold">${ccNum(C.list.filter(x => x.sp).length, 'sp')}</div></div><div><div class="text-xs text-muted">ยังไม่ใส่เลขจดหมาย</div><div class="num text-3xl font-semibold">${ccNum(C.list.filter(x => x.sp === 'wait').length, 'spnone')}</div></div></div><div class="text-xs text-muted mt-1">ไฟล์ Honda อาจยังเป็นรอเลือกแคมเปญ · ดูแคมเปญที่เลือกจริงและเลขจดหมายรายคัน</div>`) : ''}
     ${box('3. Advance', `<div class="flex gap-3"><div><div class="text-xs text-muted">ส่งมอบแล้ว</div><div class="num text-3xl font-semibold">${ccNum(advDone, 'advdone')}</div></div><div><div class="text-xs text-muted">ยังไม่ส่งมอบ</div><div class="num text-3xl font-semibold">${ccNum(nAdv, 'advnot')}</div></div></div><div class="text-xs text-muted mt-1">Advance = ออกใบกำกับแล้วแต่ยังไม่ส่งมอบ (ไฟล์ Honda เรียก ALLOCATED)</div>`)}
   </div>
   ${ccDrillPanel(C)}

@@ -116,10 +116,14 @@ function campUpVinRow(r, D) {
   const can = campUpCan(), canEdit = a && d && dealAdmin(a);
   const tone = state === 'ok' ? 'good' : state === 'diff' || state === 'special' ? 'warn' : 'muted';
   const letter = d && String(d.camp_letter || '').trim();
-  const label = state === 'ok' ? 'ตรง' : state === 'diff' ? 'ไม่ตรง' : state === 'pend' ? 'Honda ยังไม่เลือก' : state === 'special' ? (letter ? 'เคสพิเศษ · มีจดหมายแล้ว' : 'เคสพิเศษ · รอจดหมาย') : 'ยังไม่มีข้อมูลในเว็บ';
+  const label = state === 'ok' ? 'ตรง' : state === 'diff' ? 'ไม่ตรง' : state === 'pend' ? 'Honda ยังไม่เลือก' : state === 'special' ? 'เคสพิเศษ · ทำจดหมาย' : 'ยังไม่มีข้อมูลในเว็บ';
   const pendFile = !campFeats(it.opt) || /รอเลือก/.test(it.opt || '');
   const spBtn = canEdit && (state === 'diff' || state === 'pend') ? `<button type="button" class="btn btn-ghost btn-sm" data-act="campup-sp-open" data-id="${esc(a.id)}">เคสพิเศษ (ขอจดหมายใช้แคมเปญเก่า)…</button>` : '';
-  const spBox = state === 'special' ? `<div class="p-2 rounded-lg text-sm flex flex-wrap items-center gap-2" style="background:var(--warn-soft);color:var(--warn)"><span class="flex-1 min-w-[200px]"><b>เคสพิเศษ: ใช้แคมเปญเก่าตามจดหมาย</b> · ${letter ? 'จดหมาย ' + esc(letter) : 'ยังไม่มีเลขจดหมาย (รอจดหมาย)'} · ${pendFile ? 'Honda ยังไม่เลือกในไฟล์' : 'รอ Honda ปรับตามจดหมาย'}</span>${canEdit ? `<button type="button" class="btn btn-ghost btn-sm" data-act="campup-sp-open" data-id="${esc(a.id)}">${letter ? 'แก้เลขจดหมาย' : 'ใส่เลขจดหมาย'}</button>` : ''}</div>`
+  // 13/12 (user): tells accounting which campaign was really chosen even though Honda's file says otherwise, and the campaign letter's number
+  const spBox = state === 'special' ? `<div class="p-2 rounded-lg text-sm flex flex-col gap-1" style="background:var(--warn-soft);color:var(--warn)"><b>เคสพิเศษ · ทำจดหมาย</b>
+      <div>แคมเปญที่เลือกจริง: <b>${esc(d.campaign || '–')}</b></div>
+      <div>จดหมายแคมเปญเลขที่: <b>${letter ? esc(letter) : 'ยังไม่ใส่'}</b> · ไฟล์ Honda: ${esc(it.opt || '–')}${pendFile ? '' : ' (รอ Honda ปรับตามจดหมาย)'}</div>
+      ${canEdit ? `<div class="flex flex-wrap gap-2 mt-1"><button type="button" class="btn btn-ghost btn-sm" data-act="campup-sp-open" data-id="${esc(a.id)}">${letter ? 'แก้เลขจดหมายแคมเปญ' : 'ใส่เลขจดหมายแคมเปญ'}</button><button type="button" class="btn btn-ghost btn-sm" data-act="campup-sp-off" data-id="${esc(a.id)}">ยกเลิกเคสพิเศษ</button></div>` : ''}</div>`
     : state === 'pend' ? `<div class="text-xs text-muted">ไฟล์ Honda ยังไม่ระบุทางเลือก ไม่ต้องแก้ในเว็บ · ถ้าเป็นเคสขอใช้แคมเปญเก่า กด "เคสพิเศษ"</div>` : '';
   const fix = state !== 'diff' ? '' : !canEdit ? `<span class="text-xs text-muted">${a && poLocked(a) ? 'ส่งมอบแล้ว แก้เงื่อนไขในเว็บไม่ได้' : 'แก้ได้เฉพาะแอดมิน/ผู้จัดการสาขา ' + esc(a ? a.br : '')}</span>` : `<div class="flex flex-col gap-2">
       ${found.map(h => `<div class="flex flex-wrap items-center gap-2"><span class="text-sm flex-1 min-w-[180px]">เปลี่ยนในเว็บเป็น: ${esc(campFull(h.opt))}</span><button type="button" class="btn btn-dark btn-sm" data-act="campup-use" data-id="${esc(a.id)}" data-cid="${esc(h.opt.value)}">ใช้ตามไฟล์</button></div>`).join('')}
@@ -286,13 +290,14 @@ Object.assign(ACTIONS, {
   },
   'campup-clear'() { S.campUp = { pay: null, items: null, text: '', file: '', busy: false, msg: '', pick: {} }; render(); },
   // 13/12: mark a car as a letter case (ขอจดหมายใช้แคมเปญเก่า) straight from the upload page; the letter number may come later
+  'campup-sp-off'(el) { const a = atById(el.dataset.id), d = a && a.rec.deal; if (!d || !dealAdmin(a)) return; S.modal = { kind: 'campsp', id: a.id, letter: d.camp_letter || '', on: true, off: true }; render(); },
   'campup-sp-open'(el) { const a = atById(el.dataset.id), d = a && a.rec.deal; if (!d || !dealAdmin(a)) return; S.modal = { kind: 'campsp', id: a.id, letter: d.camp_letter || '', on: !!d.camp_special }; render(); },
   async 'campup-sp-save'(el) {
     const m = S.modal; if (!m || m.kind !== 'campsp') return; const a = atById(m.id), d = a && a.rec.deal; if (!d || !dealAdmin(a)) return;
     const off = el.dataset.off === '1', letter = off ? null : String((document.getElementById('campsp-l') || {}).value || '').trim() || null;
     el.disabled = true;
     const rec = { ...d, camp_special: off ? null : true, camp_letter: letter, ...actor(), how: off ? 'แอดมินยกเลิกเคสพิเศษ (อัปเดตรายงานแคมเปญ)' : 'แอดมินทำเป็นเคสพิเศษ ขอจดหมายใช้แคมเปญเก่า (อัปเดตรายงานแคมเปญ)', hist: [...(d.hist || []), dealOld(d)] };
-    if (await saveFlow(a, { deal: rec }, off ? 'ยกเลิกเคสพิเศษแล้ว' : letter ? 'บันทึกเคสพิเศษ · จดหมาย ' + letter : 'บันทึกเคสพิเศษ · รอจดหมาย')) { S.modal = null; render(); } else el.disabled = false;
+    if (await saveFlow(a, { deal: rec }, off ? 'ยกเลิกเคสพิเศษแล้ว' : letter ? 'บันทึกเคสพิเศษ · จดหมายแคมเปญเลขที่ ' + letter : 'บันทึกเคสพิเศษ · ทำจดหมาย')) { S.modal = null; render(); } else el.disabled = false;
   },
   async 'campup-use'(el) {
     const a = atById(el.dataset.id), cid = el.dataset.cid, U = S.campUp; if (!a || !cid) return;
@@ -309,11 +314,13 @@ Object.assign(ACTIONS, {
 
 function campSpModal(m, D) {
   const a = atById(m.id), d = (a && a.rec.deal) || {};
-  return `<h2 class="font-head text-xl font-semibold mb-1">เคสพิเศษ: ขอจดหมายใช้แคมเปญเก่า</h2><p class="text-sm text-muted mb-3">${esc(a ? a.cust : '')} · ${esc(a ? a.model : '')} · ${esc(String(atVin(a) || ''))}</p>
-    <div class="text-sm mb-3">แคมเปญในเว็บ: <b>${esc(d.campaign || '–')}</b></div>
-    <label for="campsp-l" class="text-sm">เลขที่ / รายละเอียดจดหมาย <span class="text-muted">(ยังไม่มี เว้นว่างได้ = รอจดหมาย)</span></label>
-    <input id="campsp-l" class="w-full mt-1" value="${esc(m.letter || '')}" autocomplete="off" placeholder="เช่น จดหมายเลขที่ … · Honda อนุมัติวันที่ …">
-    <p class="text-xs text-muted mt-2">รถคันนี้จะไม่ขึ้นว่า "ไม่ตรง" กับไฟล์ Honda · ใบจองยังใช้แคมเปญเดิม · มีบันทึกประวัติ</p>
+  if (m.off) return `<h2 class="font-head text-xl font-semibold mb-1">ยกเลิกเคสพิเศษ?</h2><p class="text-sm mb-3">${esc(a ? a.cust : '')} · ${esc(String(atVin(a) || ''))}${m.letter ? ' · จดหมายแคมเปญเลขที่ ' + esc(m.letter) : ''}</p><p class="text-sm text-muted">ถ้าไฟล์ Honda ไม่ตรงกับแคมเปญในเว็บ จะกลับไปขึ้นว่า "ไม่ตรง" · มีบันทึกประวัติ</p>
+    <div class="mt-4 flex gap-2 justify-end"><button class="btn btn-ghost" data-act="close">ไม่ยกเลิก</button><button class="btn btn-red" data-act="campup-sp-save" data-off="1">ยกเลิกเคสพิเศษ</button></div>`;
+  return `<h2 class="font-head text-xl font-semibold mb-1">เคสพิเศษ · ทำจดหมาย</h2><p class="text-sm text-muted mb-3">${esc(a ? a.cust : '')} · ${esc(a ? a.model : '')} · ${esc(String(atVin(a) || ''))}</p>
+    <div class="text-sm mb-3">แคมเปญที่เลือกจริง: <b>${esc(d.campaign || '–')}</b></div>
+    <label for="campsp-l" class="text-sm">จดหมายแคมเปญเลขที่ <span class="text-muted">(ยังไม่มี เว้นว่างไว้ก่อนได้)</span></label>
+    <input id="campsp-l" class="w-full mt-1" value="${esc(m.letter || '')}" autocomplete="off" placeholder="เลขที่จดหมายแคมเปญ">
+    <p class="text-xs text-muted mt-2">รถคันนี้จะไม่ขึ้นว่า "ไม่ตรง" กับไฟล์ Honda · บัญชีเห็นแคมเปญที่เลือกจริงและเลขจดหมาย · มีบันทึกประวัติ</p>
     <div class="mt-4 flex gap-2 justify-end">${m.on ? '<button class="btn btn-ghost mr-auto" data-act="campup-sp-save" data-off="1">ยกเลิกเคสพิเศษ</button>' : ''}<button class="btn btn-ghost" data-act="close">ปิด</button><button class="btn btn-red" data-act="campup-sp-save">บันทึก</button></div>`;
 }
 // in the sale-terms form (admin): the campaign Honda's file reports for this VIN, one tap to use it (26/10)
