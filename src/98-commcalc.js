@@ -525,7 +525,7 @@ Object.assign(ACTIONS, {
     const m = S.modal; if (!m || m.kind !== 'crprint') return;
     const D = derive(), R = claimState(D).round, s = m.s, want = new Set(m.cars);
     const cover = m.cover ? crPrintSpec(D, R, s) : null;
-    const apps = crCars(D, R, s).filter(a => want.has(a.id)).map(a => ({ title: 'ใบอนุมัติการขาย', onePage: true, blocks: [], paint: saleAppPaint(saleAppData(a, D)) }));
+    const apps = crCars(D, R, s).filter(a => want.has(a.id)).map(a => ({ title: 'ใบอนุมัติการขาย', onePage: true, margin: 38, blocks: [], paint: saleAppPaint(saleAppData(a, D)) }));
     const parts = [...(cover ? [cover] : []), ...apps]; if (!parts.length) return;
     const first = String(s).split(/\s+/)[0];
     if (parts.length === 1 && cover) { openDoc(cover, docName('ค่าคอม', first, R)); return; }

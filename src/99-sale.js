@@ -129,10 +129,13 @@ const thDateS = iso => { if (!iso) return '–'; const [y, m, d] = String(iso).s
 const thMonth = ym => { const [y, m] = String(ym).split('-').map(Number); return m ? `${SA_MON[m - 1]} ${y + 543}` : ym; };
 // draws the sheet on the document canvas (60-docs.js calls spec.paint for the measure pass and the draw pass)
 function saleAppPaint(D0) {
-  return (ctx, draw, FF) => {
-    const PW = 794, M = 28, W = PW - M * 2; let y = 30;   // 11/12: 0.75 cm sides like every form
+  // 14/12: LW / LM = the layout width and side margin docCanvas hands over: a tall sheet is laid out wider so that,
+  // shrunk onto one A4 page, it still fills the width with 1 cm sides (was a fixed 794 px, shrunk into the middle of the page)
+  return (ctx, draw, FF, LW, LM) => {
+    const PW = LW || 794, M = LM ?? 38, W = PW - M * 2; let y = 30;
     const font = (sz, wt = 400) => { ctx.font = `${wt} ${sz}px ${FF}`; };
-    const tx = (t, x, yy, o = {}) => { if (!draw) return; ctx.fillStyle = o.c || '#111'; ctx.textAlign = o.a || 'left'; ctx.textBaseline = 'top'; ctx.fillText(String(t ?? ''), x, yy); };
+    const tx = (t, x, yy, o = {}) => { if (!draw) return; const s = String(t ?? ''); ctx.fillStyle = o.c || '#111'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      const w = o.a === 'right' || o.a === 'center' ? ctx.measureText(s).width : 0; ctx.fillText(s, o.a === 'right' ? x - w : o.a === 'center' ? x - w / 2 : x, yy); };
     const hl = (x1, x2, yy, w = 1, c = '#111') => { if (!draw) return; ctx.save(); ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, yy); ctx.lineTo(x2, yy); ctx.stroke(); ctx.restore(); };
     const vl = (x, y1, y2) => { if (!draw) return; ctx.save(); ctx.strokeStyle = '#999'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y1); ctx.lineTo(x, y2); ctx.stroke(); ctx.restore(); };
     const wrap = (t, w) => docWrap(ctx, t, w);
@@ -207,7 +210,7 @@ function saleAppPaint(D0) {
 }
 function printSaleApp(a, D) {
   const D0 = saleAppData(a, D);
-  const spec = { title: 'ใบอนุมัติการขาย (เบิกค่าคอม)', onePage: true, blocks: [], paint: saleAppPaint(D0) };
+  const spec = { title: 'ใบอนุมัติการขาย (เบิกค่าคอม)', onePage: true, margin: 38, blocks: [], paint: saleAppPaint(D0) };   // 14/12: 1 cm sides
   openDoc(spec, docName('ใบอนุมัติการขาย', a.cust, todayISO()), { kind: 'at', id: a.id });
 }
 Object.assign(ACTIONS, {

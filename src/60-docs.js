@@ -32,7 +32,7 @@ async function docCanvas(spec) {
   const logo = spec.letter && spec.letter.logo ? await docLoadImg(spec.letter.logo) : null;
   // two passes: measure, then draw on a canvas of the right height
   // spec.paint (9/12): a sheet that draws itself (ใบอนุมัติการขาย), measured and drawn the same two passes
-  const run = spec.paint ? (ctx, draw) => spec.paint(ctx, draw, FF) : (ctx, draw) => {
+  const run = spec.paint ? (ctx, draw) => spec.paint(ctx, draw, FF, DOC_W, DOC_M) : (ctx, draw) => {
     const W = DOC_W - DOC_M * 2, LH = spec.compact ? 18 : 20, PAD = spec.compact ? 4 : 6;
     let y = DOC_M;
     const font = (sz, wt = 400) => { ctx.font = `${wt} ${sz + (spec.font ? 2 : 0)}px ${FF}`; };
@@ -161,7 +161,7 @@ async function docCanvas(spec) {
   const M0 = DOC_M;
   let need = Math.ceil(run(probe, false));
   // onePage: the whole form shrinks to fit one A4 sheet (ตกลง 22/10), otherwise a tall form runs onto more pages
-  if (spec.onePage && !spec.paint) for (let i = 0; i < 6 && need * (PW / DOC_W) > DOC_PAGE_H + 1; i++) {
+  if (spec.onePage) for (let i = 0; i < 6 && need * (PW / DOC_W) > DOC_PAGE_H + 1; i++) {
     // ratio of page height to page width the layout must reach; widen it (rows get shorter) and measure again
     const lw = Math.max(DOC_W, Math.sqrt(DOC_W * need * PW / DOC_PAGE_H));
     if (lw - DOC_W < 2) break;
