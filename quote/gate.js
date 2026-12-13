@@ -6,6 +6,8 @@
 //   mcp       → Edge Function "gsheet" (reads the campaign Google Sheet with the company service account)
 (function () {
   'use strict';
+  // 12/12: a Lead Bot link (?lead=…&name=…&tel=…) survives a sign-in redirect (the e-mail link / Google come back without the query)
+  try { const p = new URLSearchParams(location.search); if (p.get('lead')) localStorage.setItem('ath-lead', JSON.stringify({ lead: p.get('lead'), name: p.get('name') || '', tel: p.get('tel') || '', at: Date.now() })); } catch (e) { /* ignore */ }
   const CFG = window.AT_CONFIG;
   const sb = window.supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' } });
   const gate = document.getElementById('gate');
