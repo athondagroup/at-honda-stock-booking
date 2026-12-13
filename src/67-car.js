@@ -26,7 +26,22 @@ function carAny(vin, D) {
 }
 // the car window's own lookup (13/10 → 26/10): cars IDS has dropped (delivered, taken out) never went through the status/age pass in derive,
 // so they are completed here; a VIN known only from a booking or a keyed record still gets a window instead of "not found"
-function carFull(vin, D) {
+// 13/12: a car gone from the Stock file keeps its engine no. / model code from (in order) the car log, a number keyed by hand,
+// the discount receipt (engine), and Honda's campaign file (model code); idsSrc names where each came from
+function carIdsMan() { return (S.ref.get('car_ids') || {}).v || {}; }
+function carIdsFill(o, D) {
+  if (!o || (o.engine && o.mcode)) return o;
+  const vin = String(o.vin || '').toUpperCase(), lg = typeof carlogAll === 'function' ? carlogAll().get(vin) : null, e = (lg && lg.e) || {}, man = carIdsMan()[vin] || {};
+  const a = D.at.find(x => !x.cancelled && atVin(x) === vin), dd = a && a.rec && a.rec.disc_doc, rp = ((S.ref.get('honda_rpt') || {}).v || {})[vin];
+  const r = { ...o, idsSrc: { ...(o.idsSrc || {}) } };
+  const put = (k, v, src) => { if (!r[k] && v) { r[k] = v; r.idsSrc[k] = src; } };
+  put('engine', e.en, 'ประวัติรถ (ไฟล์ Stock เดิม)'); put('mcode', e.mc, 'ประวัติรถ (ไฟล์ Stock เดิม)');
+  put('engine', man.engine, 'พิมพ์เพิ่มโดย ' + (man.by_name || man.role || '')); put('mcode', man.mcode, 'พิมพ์เพิ่มโดย ' + (man.by_name || man.role || ''));
+  put('engine', dd && String(dd.engine || '').trim(), 'ใบสำคัญรับส่วนลด'); put('mcode', rp && rp.mtoc, 'ไฟล์แคมเปญ Honda');
+  return r;
+}
+function carFull(vin, D) { return carIdsFill(carFull0(vin, D), D); }
+function carFull0(vin, D) {
   const kind = D.cars.has(vin) ? '' : D.deliveredOut.some(x => x.vin === vin) ? 'delivered' : D.removed.some(x => x.vin === vin) ? 'removed' : '';
   const c0 = carAny(vin, D);
   if (c0 && !kind) return c0;
@@ -72,11 +87,11 @@ function carModal(m, D) {
   const row = (k, v) => v === null || v === undefined || v === '' ? '' : `<tr><td class="text-muted nowrap">${k}</td><td>${v}</td></tr>`;
   const ls = carLocks(c, D), hist = carHist(c.vin, D);
   // top of the card (9/11): the three numbers a manager sends on to the sales, in one place, copied in one press
-  const idCell = (lab, v) => `<div class="min-w-0"><div class="text-xs text-muted">${lab}</div><div class="code font-semibold text-base break-all">${v ? esc(v) : '<span class="text-muted">–</span>'}</div></div>`;
+  const idCell = (lab, v, src) => `<div class="min-w-0"><div class="text-xs text-muted">${lab}</div><div class="code font-semibold text-base break-all">${v ? esc(v) : '<span class="text-muted">–</span>'}${src ? `<div class="text-xs text-muted font-normal" style="font-family:inherit">จาก${esc(src)}</div>` : ''}</div></div>`;
   return `<div class="rounded-lg p-3 mb-3 border border-line" style="background:var(--surface-2)">
       ${c.invMoved ? `<div class="text-sm mb-2" style="color:var(--warn)">สาขา <b>${esc(c.br)}</b> · ย้ายจาก ${esc(c.invMoved.from)} อัตโนมัติ · ออกใบกำกับที่ ${esc(c.invMoved.to)}${c.invMoved.idate ? ' ' + fmtD(c.invMoved.idate) : ''}</div>` : ''}
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">${idCell('เลขตัวถัง (VIN)', c.vin)}${idCell('เลขเครื่องยนต์', c.engine)}${idCell('Model code', c.mcode)}</div>
-      <div class="mt-3 flex flex-wrap gap-2"><button class="btn btn-red btn-sm" data-act="car-copy" data-vin="${esc(c.vin)}">คัดลอกข้อมูลรถ</button><button class="btn btn-ghost btn-sm" data-act="car-copy" data-vin="${esc(c.vin)}" data-only="vin">คัดลอก VIN</button>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">${idCell('เลขตัวถัง (VIN)', c.vin)}${idCell('เลขเครื่องยนต์', c.engine, c.idsSrc && c.idsSrc.engine)}${idCell('Model code', c.mcode, c.idsSrc && c.idsSrc.mcode)}</div>
+      <div class="mt-3 flex flex-wrap gap-2"><button class="btn btn-red btn-sm" data-act="car-copy" data-vin="${esc(c.vin)}">คัดลอกข้อมูลรถ</button>${!isSales() && perms().write && !D.cars.has(c.vin) && (!c.engine || !c.mcode || (c.idsSrc && /พิมพ์เพิ่ม/.test((c.idsSrc.engine || '') + (c.idsSrc.mcode || '')))) ? `<button class="btn btn-ghost btn-sm" data-act="car-ids-open" data-vin="${esc(c.vin)}">ใส่เลขเครื่อง / Model code</button>` : ''}<button class="btn btn-ghost btn-sm" data-act="car-copy" data-vin="${esc(c.vin)}" data-only="vin">คัดลอก VIN</button>
       ${m.back ? '<button class="btn btn-dark btn-sm" data-act="car-back">← กลับ</button>' : '<button class="btn btn-ghost btn-sm" data-act="close">ปิด</button>'}</div></div>
     <div class="flex items-start justify-between gap-3 mb-2"><div><h2 class="font-head text-xl font-semibold">${specLabel(c.spec)}</h2>
       <div class="mt-1 flex flex-wrap gap-2">${c.status === 'temp' ? chip('ล็อกชั่วคราว (แซงได้)', 'warn') : carStChip(c)}${c.kind ? ' ' + chip(FREE_KINDS[c.kind], c.kind === 'adv' ? 'ink' : 'warn') : ''} ${c.fromInv ? '' : tempChip(c)} ${chip(`${c.br} ${BR[c.br]?.name || ''}`, 'neutral')}</div>${c.fromInv ? '<p class="text-xs text-muted mt-1">รถคันนี้ไม่อยู่ในไฟล์ Stock IDS แล้ว (ออกใบกำกับแล้ว) แสดงข้อมูลจากไฟล์ DL</p>' : ''}</div>
@@ -160,6 +175,27 @@ document.addEventListener('input', e => {
   if (tb) tb.outerHTML = qTableBody(m, D);
   if (c) c.textContent = qCount(m, D);
 }, true);
+function carIdsModal(m, D) {
+  const c = carFull(m.vin, D) || {}, man = carIdsMan()[m.vin] || {};
+  return `<h2 class="font-head text-xl font-semibold mb-1">ใส่เลขเครื่อง / Model code</h2><p class="text-sm text-muted mb-3"><span class="code">${esc(m.vin)}</span> · ${esc(specLabel(c.spec || ''))} · รถไม่อยู่ในไฟล์ Stock IDS แล้ว</p>
+    <div class="field"><label for="ci-en">เลขเครื่องยนต์</label><input id="ci-en" value="${esc(man.engine || (c.idsSrc && c.idsSrc.engine ? '' : c.engine) || '')}" autocomplete="off" placeholder="${esc(c.engine || '')}"></div>
+    <div class="field mt-2"><label for="ci-mc">Model code</label><input id="ci-mc" value="${esc(man.mcode || '')}" autocomplete="off" placeholder="${esc(c.mcode || '')}"></div>
+    <p class="text-xs text-muted mt-2">ใช้เมื่อไม่มีในประวัติรถ · ว่างไว้ = ใช้ค่าจากที่อื่น (ใบสำคัญรับส่วนลด / ไฟล์แคมเปญ Honda) · มีบันทึกว่าใครพิมพ์</p>
+    <div class="mt-4 flex gap-2 justify-end"><button class="btn btn-ghost" data-act="close">ยกเลิก</button><button class="btn btn-red" data-act="car-ids-save">บันทึก</button></div>`;
+}
+Object.assign(ACTIONS, {
+  'car-ids-open'(el) { if (isSales() || !perms().write) return; S.modal = { kind: 'carids', vin: el.dataset.vin, back: S.modal && S.modal.kind === 'car' ? { ...S.modal } : null }; render(); },
+  async 'car-ids-save'(el) {
+    const m = S.modal; if (!m || m.kind !== 'carids' || isSales() || !perms().write) return;
+    const en = String((document.getElementById('ci-en') || {}).value || '').trim().toUpperCase(), mc = String((document.getElementById('ci-mc') || {}).value || '').trim().toUpperCase();
+    el.disabled = true;
+    const cur = JSON.parse(JSON.stringify(S.ref.get('car_ids') || { v: {} })); cur.v = cur.v || {};
+    const old = cur.v[m.vin] || null;
+    if (!en && !mc) delete cur.v[m.vin];
+    else cur.v[m.vin] = { engine: en || null, mcode: mc || null, at: new Date().toISOString(), by_name: S.me.name || '', role: actor().role || '', prev: old ? { engine: old.engine, mcode: old.mcode, at: old.at, by_name: old.by_name } : null };
+    if (await write('ref', 'car_ids', cur)) { toast('บันทึกเลขเครื่อง / Model code แล้ว'); S.modal = m.back || null; render(); } else el.disabled = false;
+  },
+});
 Object.assign(ACTIONS, {
   'qsort'(el) { const m = S.modal; if (!m) return; const c = el.dataset.c, o = m.qs || { c: 'pos', d: 1 }; m.qs = { c, d: o.c === c ? -o.d : 1 }; render(); },
   'specnet'(el) { S.modal = { kind: 'specnet', key: el.dataset.key }; render(); },

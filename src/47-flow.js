@@ -349,7 +349,7 @@ function poEditor(m, a, D) {
   const sale = po.items.reduce((n, x) => n + (Number(x.sale) || 0) * (Number(x.qty) || 1), 0);
   const focBudget = Number(a.rec.foc_total) || 0;
   const ro = poRO(a) || !stepAllowed(a, 'po');
-  const vin = atVin(a), car = vin ? (carAny(vin, D) || {}) : {};
+  const vin = atVin(a), car = vin ? (carIdsFill(carAny(vin, D), D) || {}) : {};
   return `<div class="flex items-start justify-between gap-3 mb-3"><div><h2 class="font-head text-xl font-semibold">ใบสั่งแต่งรถ</h2><p class="text-sm text-muted">${esc(a.cust)} · ${esc(a.model)} ${esc(a.grade)} ${esc(a.color)} · รหัสรุ่นในรายการ FOC: ${codes.slice(0, -2).join(', ') || '–'}</p>
       <p class="text-sm mt-1">หมายเลขตัวถัง <span class="code">${esc(vin || 'ยังไม่จัดสรรรถ')}</span> · หมายเลขเครื่องยนต์ <span class="code">${esc(car.engine || '–')}</span></p>${poWhyNeed(a) ? (ro ? '<p class="text-xs mt-1" style="color:var(--warn)">ส่งมอบแล้ว แอดมินขึ้นไปแก้ได้ เซลล์ดูและพิมพ์ได้อย่างเดียว</p>' : '<p class="text-xs mt-1" style="color:var(--warn)">ส่งมอบแล้ว แก้ได้ ต้องใส่เหตุผลที่แก้ (เก็บในประวัติ)</p>') : ''}</div>
     <button class="btn btn-ghost btn-sm" data-act="po-back">กลับ</button></div>
@@ -392,7 +392,7 @@ function poEditor(m, a, D) {
 // the accessories order for the parts team, saved as a PDF or a picture
 function printPO(a) {
   const po = (S.modal && S.modal.po) || poDraft(a);
-  const vin = atVin(a), car = vin ? (carAny(vin, derive()) || {}) : {};
+  const vin = atVin(a), car = vin ? (carIdsFill(carAny(vin, derive()), derive()) || {}) : {};
   const au = poAuto(a, po).map(x => [x.name + (x.amt ? ` ${money(x.amt)}` : ''), '', '1', x.by]);
   const lines = [...au, ...po.items.map(x => [x.name, poPart(x), String(x.qty), [x.note, poChargeNote(x)].filter(Boolean).join(' · ')])];
   const rows = [...lines.map((l, i) => [String(i + 1), ...l]), ...Array.from({ length: Math.max(0, 15 - lines.length) }, (_, i) => [String(lines.length + i + 1), '', '', '', ''])];

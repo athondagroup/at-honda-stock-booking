@@ -31,7 +31,7 @@ function discPre(a, D) {
   const dl = r.deal || {}, s0 = r.disc_doc || {}, fresh = dl.at && (!s0.at || dl.at > s0.at);
   const s = fresh ? Object.fromEntries(Object.entries(s0).filter(([k]) => !['price', 'body', 'downDisc', 'cashDisc', 'down'].includes(k))) : s0;
   const has = k => dl[k] !== null && dl[k] !== undefined && dl[k] !== '';
-  const c = vin ? (D.cars.get(vin) || carAny(vin, D) || {}) : {};
+  const c = vin ? (carIdsFill(D.cars.get(vin) || carAny(vin, D), D) || {}) : {};
   const cash = isCash(r), fin = (f.fin && f.fin.company) || r.finance || '';
   const total = num(cm.discount) || num(r.discount) || 0;
   return {

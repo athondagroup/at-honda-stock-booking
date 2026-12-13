@@ -10,6 +10,7 @@ function renderModal(D) {
   else if (m.kind === 'quota') body = quotaModal(m, D);
   else if (m.kind === 'rptedit') body = rptEditModal(m, D);
   else if (m.kind === 'campsp') body = campSpModal(m, D);
+  else if (m.kind === 'carids') body = carIdsModal(m, D);
   else if (m.kind === 'cdbedit') body = cdbEditModal(m, D);
   else if (m.kind === 'tgtadj') body = tgtAdjModal(m);
   else if (m.kind === 'note') body = noteModal(m);

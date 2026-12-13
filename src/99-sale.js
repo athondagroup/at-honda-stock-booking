@@ -52,7 +52,7 @@ function saleSumBox(a, D) {
 // gifts grouped Honda / Sub / อื่น ๆ, day-of-collection costs), plus the car's VIN, engine, invoice and delivery dates. The numbers are
 // the sale terms and the accessories order saved here; a sheet not yet confirmed by the manager prints with a yellow box.
 function saleAppData(a, D) {
-  const s = saleSum(a, D), d = s.d, r = a.rec, fl = r.flow || {}, vin = atVin(a) || '', c = vin ? (carAny(vin, D) || {}) : {}, cash = isCash(r);
+  const s = saleSum(a, D), d = s.d, r = a.rec, fl = r.flow || {}, vin = atVin(a) || '', c = vin ? (carIdsFill(carAny(vin, D), D) || {}) : {}, cash = isCash(r);
   const po = fl.po || {}, items = po.at ? (po.items || []) : [], com = s.com && !s.com.same ? s.com : null;
   const conf = !!(a.flow && a.flow.done && a.flow.done.confirmed), cf = fl.confirm || null;
   const st = d.at && typeof marginStdFor === 'function' && typeof termsCtxAt === 'function' ? marginStdFor(termsCtxAt(a, D), d.campaign_id) : null;

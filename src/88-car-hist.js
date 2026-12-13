@@ -35,6 +35,7 @@ async function carlogUpdate(sel) {
         if (!c.vin) continue;
         const e = ent(c.vin, r.br, d);
         e.m = c.model || e.m; e.g = c.grade || e.g; e.c = c.color || e.c; e.p = c.prod || e.p || null; if (c.year) e.y = c.year;
+        if (c.engine) e.en = c.engine; if (c.mcode) e.mc = c.mcode;   // 13/12: kept for when IDS drops the car from Stock
         if (e.br && e.br !== r.br) e.mv = [...(e.mv || []), { d, from: e.br, to: r.br }].slice(-6);
         e.br = r.br;
         if (!e.in || d < e.in) e.in = d;
