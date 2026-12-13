@@ -24,6 +24,8 @@ function claimMonthOf(a, D) {
   const id = id0 && dv ? (dv > id0 ? dv : id0) : id0 && a.flow && a.flow.history ? id0 : null;   // history: delivered before the web
   const old = a.rec.comm_month || (id ? id.slice(0, 7) : null), oldD = id || dv || (old ? old + '-01' : null);
   const pf = payFullDate(a), pm = pf ? pf.slice(0, 7) : null;
+  // 14/12: a car given a round (moved with "ย้ายรอบ", or sent / approved in a round) counts in that round everywhere, reports included
+  const cl = a.rec.claim; if (cl && cl.round && ['draft', 'back', 'sent', 'ok'].includes(cl.status)) return { d: pf || oldD, m: cl.round, pay: true, moved: !!(pm && pm !== cl.round), pm };
   if (pm && pm >= claimFrom()) return { d: pf, m: pm, pay: true };
   if (old && (old < claimFrom() || pm)) return { d: oldD, m: old, pay: false };
   return null;

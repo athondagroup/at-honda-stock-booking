@@ -215,7 +215,7 @@ function commBase(a, D) {
 }
 function commCell(a, D) {
   const cmo = claimMonthOf(a, D), pf = payFullDate(a);
-  if (cmo && cmo.pay) return `<span title="นับตามเดือนที่ลูกค้าชำระครบ">รอบ ${esc(fmtM(cmo.m))} <span class="text-xs text-muted">(ชำระครบ ${fmtD(pf)})</span></span>`;
+  if (cmo && cmo.pay) return `<span title="นับตามเดือนที่ลูกค้าชำระครบ">รอบ ${esc(fmtM(cmo.m))} <span class="text-xs text-muted">(${cmo.moved ? `ย้ายจากรอบ ${esc(fmtM(cmo.pm))} · ` : ''}ชำระครบ ${fmtD(pf)})</span></span>`;
   if (!cmo && !pf && (soldInv(a, D) || (a.flow && a.flow.deliveredDate))) return '<span class="text-xs" style="color:var(--warn)">ลูกค้ายังชำระไม่ครบ</span>';
   const b = commBase(a, D), im = (b.d || D.today).slice(0, 7), cm = a.rec.comm_month || '', dflt = b.inv ? im : '';
   const lab = k => esc(fmtM(k));
