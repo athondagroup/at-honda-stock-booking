@@ -658,3 +658,7 @@ rep("                    {viewLog && <QuoteViewModal", """                    {m
                     {viewLog && <QuoteViewModal""")
 rep('<span className="text-gray-300" title="ใบที่บันทึกก่อน 14 ธ.ค. ไม่ได้เก็บ Margin ไว้ · กดเปิดเพื่อดู">–</span> : <><div className="font-bold text-gray-900">{formatCurrency(e.marginTotal)}</div>',
     '<span className="text-gray-300" title={e.marginErr || "ใบที่บันทึกก่อน 14 ธ.ค. ไม่ได้เก็บ Margin ไว้ · กดเปิดเพื่อดู"}>–</span> : <><div className="font-bold text-gray-900" title={e.marginCalc ? "คำนวณ" + e.marginCalc + " ตามแคมเปญ/Margin ในหลังบ้านวันนั้น" : ""}>{formatCurrency(e.marginTotal)}{e.marginCalc ? <sup className="text-gray-400">*</sup> : null}</div>')
+
+# 14/12 รายงานบนมือถือ: บรรทัด Margin · FOC · คงเหลือ ใต้เงื่อนไขการขาย (ตัวเล็ก หนา)
+rep("parseFloat(Number(e.downPct).toFixed(2))}%` : ''}</div></div>",
+    "parseFloat(Number(e.downPct).toFixed(2))}%` : ''}</div>{e.marginTotal !== undefined && <div className=\"mt-0.5 font-bold text-gray-800\" style={{ fontVariantNumeric: 'tabular-nums' }}>Margin {formatCurrency(e.marginTotal)}{e.marginCalc ? '*' : ''} · <span className=\"text-red-600\">FOC {formatCurrency(e.focGift || 0)}</span> · <span className={e.marginLeft < 0 ? 'text-red-600' : 'text-emerald-700'}>คงเหลือ {e.marginLeft < 0 ? '(' + formatCurrency(-e.marginLeft) + ')' : formatCurrency(e.marginLeft)}</span></div>}</div>")
