@@ -120,6 +120,7 @@ async function feSheetRows(tab, last, max) {
   return out;
 }
 const feBody = (vals, head) => { const i = vals.findIndex(r => String(r[0] ?? '').trim() === head); return i < 0 ? null : vals.slice(i + 1); };
+const FE_SET_CAT = 'ชุดอะไหล่แท้';
 function feFocFromSheet(g, a, d) {
   const S_ = v => String(v ?? '').trim(), out = [], skipped = { n: 0 };
   const put = (on, row) => { if (on) out.push(row); else skipped.n++; };
@@ -133,10 +134,12 @@ function feFocFromSheet(g, a, d) {
   });
   let pack = null;
   const flush = () => { if (!pack) return; const names = pack.pieces.map(p => p.name);
-    put(pack.active, [feModelCode(pack.model), 'DVP Package', pack.part, 'Honda แท้', `ชุด ${pack.code} (${pack.model}): ${names.join(' + ')}`, pack.cost, pack.sale, 'ราคาเดียวทั้งชุด · ' + pack.pieces.map(p => `${p.name} ${Number(p.price).toLocaleString('en-US')}`).join(' / '), pack.pieces.map(p => `${p.name}~${p.part}`).join('|'), `DVP ${pack.code}`]); pack = null; };
+    // column J "ชื่อชุด" (14/12): a named set of genuine parts (e.g. ดิฟฟิวเซอร์หลัง RS) shows that name on the quotation; the work order lists each piece
+    const named = !!pack.title;
+    put(pack.active, [feModelCode(pack.model), named ? FE_SET_CAT : 'DVP Package', pack.part, 'Honda แท้', named ? pack.title : `ชุด ${pack.code} (${pack.model}): ${names.join(' + ')}`, pack.cost, pack.sale, (named ? (pack.note ? pack.note + ' · ' : '') + 'ชุด: ' : 'ราคาเดียวทั้งชุด · ') + pack.pieces.map(p => `${p.name} ${Number(p.price).toLocaleString('en-US')}`).join(' / '), pack.pieces.map(p => `${p.name}~${p.part}`).join('|'), `${named ? 'ชุด' : 'DVP'} ${pack.code}`]); pack = null; };
   (d || []).filter(r => r.some(x => S_(x))).forEach(r => {
-    const [code, partSet, model, focSet, saleSet, partPiece, namePiece, salePiece, active] = r.map(S_);
-    if (!pack || pack.code !== code) { flush(); pack = { code, part: partSet, model, cost: feN(focSet), sale: feN(saleSet), active: feOn(active || 'Y'), pieces: [] }; }
+    const [code, partSet, model, focSet, saleSet, partPiece, namePiece, salePiece, active, title] = r.map(S_);
+    if (!pack || pack.code !== code) { flush(); const [t0, ...tn] = String(title || '').split('|').map(S_); pack = { code, part: partSet, model, cost: feN(focSet), sale: feN(saleSet), active: feOn(active || 'Y'), title: t0, note: tn.join(' · '), pieces: [] }; }
     if (namePiece) pack.pieces.push({ name: namePiece, part: partPiece, price: feN(salePiece) });
   });
   flush();
@@ -171,7 +174,7 @@ async function fePull() {
       if (!mon || !Object.keys(ins).length) throw new Error('empty');
       const fe = feFees(); fe.ins = ins; fe.month = mon; f.note = `ดึงจากชีตแล้ว: เบี้ยเดือนแคมเปญ ${mon} · ${Object.keys(ins).length} รุ่น เปลี่ยน ${n} แผน · ยังไม่บันทึก ตรวจแล้วกด "บันทึกเบี้ยประกัน"`;
     } else {
-      const g = await feSheetRows('อุปกรณ์แท้', 'M', 3000), a = await feSheetRows('อุปกรณ์เทียบเคียง', 'N', 4000), d = await feSheetRows('DVP Package', 'I', 1500);
+      const g = await feSheetRows('อุปกรณ์แท้', 'M', 3000), a = await feSheetRows('อุปกรณ์เทียบเคียง', 'N', 4000), d = await feSheetRows('DVP Package', 'J', 1500);
       const x = feFocFromSheet(feBody(g, 'รหัส'), feBody(a, 'หมายเลขอะไหล่'), feBody(d, 'รหัส'));
       if (!x.rows.length) throw new Error('empty');
       const dd = feFoc(), old = new Set((refStatic('foc') || dd).rows.map(r => JSON.stringify(r.map(y => typeof y === 'number' ? y : String(y ?? ''))))), same = x.rows.filter(r => old.has(JSON.stringify(r.map(y => typeof y === 'number' ? y : String(y ?? ''))))).length;
