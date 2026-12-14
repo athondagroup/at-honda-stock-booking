@@ -284,7 +284,7 @@ function crMonthly(c, edit, supEdit) {
   const ro = v => `<span class="num px-2 py-1 rounded" style="background:var(--surface-2)">${v}</span>`;
   const inp = (k, v, w) => !edit ? ro(crM(v)) : `<input type="number" inputmode="decimal" data-cr="${k}" value="${esc(v ?? '')}" ${dis} placeholder="0" ${crInpS} style="background:var(--surface);width:${w || '6rem'}">`;
   const csiA = c.csiOk ? CommCalc.csiAmount(num(c.csi)) : null, og = crOldGuide(c);
-  const adj = (rn.adj || []).map((x, i) => `<div class="flex gap-2 mb-1"><input class="flex-1 min-w-0 p-1 rounded border border-line" style="background:var(--surface)" data-cra="label" data-i="${i}" value="${esc(x.label || '')}" ${dis}><input type="number" class="p-1 rounded border border-line text-right" style="background:var(--surface);width:7rem" data-cra="amount" data-i="${i}" value="${esc(x.amount ?? '')}" ${dis}>${edit ? `<button class="btn btn-ghost btn-sm" data-act="cr-adj-del" data-i="${i}">ลบ</button>` : ''}</div>`).join('');
+  const adj = (rn.adj || []).map((x, i) => `<div class="flex gap-2 mb-1"><input class="flex-1 min-w-0 p-1 rounded border border-line" style="background:var(--surface)" data-cra="label" data-i="${i}" value="${esc(x.label || '')}" ${dis}><input type="number" class="p-1 rounded border border-line text-right" style="background:var(--surface);width:7rem" data-cra="amount" data-i="${i}" value="${esc(x.amount ?? '')}" ${dis}>${edit ? (S.crAdjAsk === `${crunId(rn.round, rn.seller)}|${i}` ? `<button class="btn btn-sm" style="background:var(--bad);color:#fff" data-act="cr-adj-del" data-i="${i}" data-ok="1" aria-label="ยืนยันลบ ${esc(x.label || '')}">ยืนยันลบ</button><button class="btn btn-ghost btn-sm" data-act="cr-adj-del-no">ไม่ลบ</button>` : `<button class="btn btn-ghost btn-sm" data-act="cr-adj-del" data-i="${i}">ลบ</button>`) : ''}</div>${S.crAdjAsk === `${crunId(rn.round, rn.seller)}|${i}` ? `<div class="text-xs mb-1" style="color:var(--bad)">ลบ "${esc(x.label || '')}" ${esc(fmtAdj(x.amount))} ใช่ไหม · กด ยืนยันลบ อีกครั้ง</div>` : ''}`).join('');
   return `<div class="card p-3 mb-3"><h3 class="font-semibold mb-1">รายเดือน</h3>
     ${row('เงินเดือน', ro(crM(CR_SAL)), 'คงที่')}
     ${row(`Sales support${c.supMgr ? ' (ผจก. แก้)' : ' (อัตโนมัติ)'}`, supEdit ? `<input type="number" data-cr="support_mgr" value="${esc(rn.support_mgr ?? '')}" placeholder="${esc(crM(c.sup.perMonth))}" ${crInpS} style="background:var(--surface);width:6rem">` : ro(crM(c.supV)), esc(c.sup.src) + (supEdit ? ' · เว้นว่าง = ใช้อัตโนมัติ' : ''))}
@@ -461,6 +461,7 @@ function crMoveModal(m, D) {
     <div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr><th class="text-left">ลูกค้า / รถ</th><th class="text-left">ชำระครบ</th><th class="text-left">รอบ</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="flex justify-end gap-2 mt-4"><button class="btn btn-ghost" data-act="close">ยกเลิก</button><button class="btn btn-dark" data-act="cr-move-save" ${n ? '' : 'disabled'}>ย้าย ${n} คัน</button></div>`;
 }
+var fmtAdj = v => { const n = Number(v) || 0; return (n > 0 ? '+' : '') + n.toLocaleString('en-US'); };
 async function crSave(R, seller, fn, act, force) {
   const id = crunId(R, seller), cur = { ...(S.ref.get(id) || {}) };
   if (!force) { const st = crState(derive(), R, seller, cur); if (!crEditable(st)) { toast(st === 'sent' ? 'ส่งใบสรุปแล้ว · กด "ดึงกลับมาแก้" ก่อน' : 'ใบสรุปอนุมัติแล้ว แก้ไม่ได้', 'bad'); render(); return false; } }
@@ -619,7 +620,12 @@ Object.assign(ACTIONS, {
     if (ok) { S.modal = null; toast('ส่งใบสรุปกลับให้เซลล์แก้แล้ว'); } render();
   },
   async 'cr-adj-add'() { const D = derive(), s = crWho(D), ck = s && crChecker(D, claimState(D).round, s); if ((!isSales() && !ck) || !s) return; await crSave(claimState(D).round, s, r => ({ ...r, adj: [...(r.adj || []), { label: 'รายการใหม่', amount: 0 }] }), 'เพิ่มรายการปรับแก้', ck); render(); },
-  async 'cr-adj-del'(el) { const D = derive(), s = crWho(D), i = Number(el.dataset.i), ck = s && crChecker(D, claimState(D).round, s); if ((!isSales() && !ck) || !s) return; await crSave(claimState(D).round, s, r => ({ ...r, adj: (r.adj || []).filter((_, j) => j !== i) }), 'ลบรายการปรับแก้', ck); render(); }
+  // 14/12: delete asks first (a row was lost to a mis-tap on the iPad); the history keeps the deleted row's label and amount
+  async 'cr-adj-del'(el) { const D = derive(), s = crWho(D), i = Number(el.dataset.i), R = claimState(D).round, ck = s && crChecker(D, R, s); if ((!isSales() && !ck) || !s) return;
+    const key = `${crunId(R, s)}|${i}`; if (!el.dataset.ok || S.crAdjAsk !== key) { S.crAdjAsk = key; render(); return; }
+    S.crAdjAsk = null; const x = ((S.ref.get(crunId(R, s)) || {}).adj || [])[i] || {};
+    await crSave(R, s, r => ({ ...r, adj: (r.adj || []).filter((_, j) => j !== i) }), `ลบรายการปรับแก้: ${x.label || '-'} ${fmtAdj(x.amount)}`, ck); render(); },
+  'cr-adj-del-no'() { S.crAdjAsk = null; render(); }
 });
 document.addEventListener('change', async ev => {
   const t = ev.target; if (!t || !t.dataset) return;
@@ -644,6 +650,7 @@ document.addEventListener('change', async ev => {
     if (k === 'ch' && (val === 'S1' || val === 'S2')) { const a = D.at.find(x => x.id === id); if (a && !(await crSetStep(a, D, val === 'S1' ? '1' : '2'))) { render(); return; } }
     await crSave(R, s, r => ({ ...r, cars: { ...(r.cars || {}), [id]: { ...((r.cars || {})[id] || {}), [k]: k === 'ch' ? (val === 'ST' ? 'ST' : '') : val } } }), (xEd ? 'ผู้บริหารแก้หลังอนุมัติ: ' : '') + (k === 'mg' ? (val ? 'ติ๊กเหมา' : 'เอาเหมาออก') : 'แก้รายคัน ' + k), xEd);
   }
-  else { const i = Number(t.dataset.i); await crSave(R, s, r => ({ ...r, adj: (r.adj || []).map((x, j) => j === i ? { ...x, [t.dataset.cra]: t.dataset.cra === 'amount' ? num(v) : v } : x) }), mgrEd ? 'ผจก. แก้รายการปรับแก้' : 'แก้รายการปรับแก้', mgrEd); }
+  else { const i = Number(t.dataset.i), o = ((S.ref.get(crunId(R, s)) || {}).adj || [])[i] || {}, was = t.dataset.cra === 'amount' ? fmtAdj(o.amount) : `"${o.label || ''}"`, now = t.dataset.cra === 'amount' ? fmtAdj(num(v)) : `"${v}"`;
+    await crSave(R, s, r => ({ ...r, adj: (r.adj || []).map((x, j) => j === i ? { ...x, [t.dataset.cra]: t.dataset.cra === 'amount' ? num(v) : v } : x) }), `${mgrEd ? 'ผจก. แก้รายการปรับแก้' : 'แก้รายการปรับแก้'}: ${o.label || 'แถว ' + (i + 1)} · ${was} → ${now}`, mgrEd); }
   render();
 });
