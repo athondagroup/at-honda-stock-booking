@@ -2,7 +2,7 @@
 // The page runs inside claude.ai, where the browser's print dialog is not available. Each form is drawn onto a canvas
 // (A4, with the page's Thai font) and handed to the viewer as a PDF or a PNG through the downloads capability.
 // No outside library: the PDF holds one JPEG per A4 page.
-const DOC_W = 794, DOC_PAGE_H = 1123, DOC_SCALE = 2, DOC_M = 28;   // 11/12: 0.75 cm side margins on every form (was 46)
+const DOC_W = 794, DOC_PAGE_H = 1123, DOC_SCALE = 2, DOC_M = 38;   // 14/12: 1 cm side margins on every form (was 0.75 cm)
 //   // A4 at 96 dpi, drawn at 2× for sharp text
 const DOC_FONT = '"IBM Plex Sans Thai", "Noto Sans Thai", Loma, Tahoma, sans-serif';
 const docSeg = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('th', { granularity: 'word' }) : null;
@@ -25,7 +25,7 @@ async function docCanvas(spec) {
   const PW = spec.landscape ? 1123 : 794, DOC_PAGE_H = spec.landscape ? 794 : 1123;   // landscape A4 (1/12: commission sheet)
   // 11/12: DOC_W / DOC_M = the layout width and side margin (spec.margin, px at 96 dpi); a one-page form shrunk to fit is laid out wider
   // so it still fills the sheet's width, with the margin it asked for
-  let DOC_W = PW, DOC_M = spec.margin ?? 28;
+  let DOC_W = PW, DOC_M = spec.margin ?? 38;
   const FF = spec.font ? `${spec.font}, ${DOC_FONT}` : DOC_FONT;   // an official form can ask for Sarabun (23/10)
   try { await document.fonts.load(`16px ${FF}`); await document.fonts.load(`600 16px ${FF}`); await document.fonts.load(`700 16px ${FF}`); } catch (e) { /* use what is there */ }
   const imgs = await Promise.all(spec.blocks.map(b => b.img && !spec.noImg ? docLoadImg(b.img) : null));
@@ -268,7 +268,7 @@ function docModal(m) {
     <span class="text-xs text-muted ml-1">แนวกระดาษ:</span><button class="btn btn-sm ${!m.lay.land ? 'btn-dark' : 'btn-ghost'}" data-act="doc-lay" data-k="land" data-v="">แนวตั้ง</button><button class="btn btn-sm ${m.lay.land ? 'btn-dark' : 'btn-ghost'}" data-act="doc-lay" data-k="land" data-v="1">แนวนอน</button>` : ''}
     <span class="text-xs text-muted">${m.busy ? '<span class="spin"></span> กำลังจัดหน้า…' : m.err ? '<span style="color:var(--bad)">สร้างเอกสารไม่สำเร็จ ลองอีกครั้ง</span>' : 'บันทึก PDF แล้วเปิดพิมพ์จากไฟล์ หรือส่งรูปทางไลน์ได้'}</span>
   </div>
-  <div class="border border-line rounded-lg overflow-auto" style="max-height:66vh;background:#fff">${m.pngs ? m.pngs.map((u, i) => `<img src="${u}" alt="หน้า ${i + 1}" style="width:100%;max-width:794px;display:block;margin:0 auto 8px;border-bottom:1px solid #ccc">`).join('') : m.png ? `<img src="${m.png}" alt="${esc(m.spec.title)}" style="width:100%;max-width:${m.cv ? Math.round(m.cv.width / DOC_SCALE) : DOC_W}px;display:block;margin:0 auto">` : '<div class="p-10 text-center text-sm" style="color:#555">กำลังเตรียมเอกสาร…</div>'}</div>`;
+  <div class="border border-line rounded-lg overflow-auto" style="max-height:66vh;background:#d4d4d8;padding:10px">${m.pngs ? m.pngs.map((u, i) => `<img src="${u}" alt="หน้า ${i + 1}" style="width:100%;max-width:794px;display:block;margin:0 auto 10px;box-shadow:0 1px 4px rgba(0,0,0,.25)">`).join('') : m.png ? `<img src="${m.png}" alt="${esc(m.spec.title)}" style="width:100%;max-width:${m.cv ? Math.round(m.cv.width / DOC_SCALE) : DOC_W}px;display:block;margin:0 auto;box-shadow:0 1px 4px rgba(0,0,0,.25)">` : '<div class="p-10 text-center text-sm" style="color:#555">กำลังเตรียมเอกสาร…</div>'}</div>`;
 }
 Object.assign(ACTIONS, {
   'doc-lay'(el) { const m = S.modal; if (!m || m.kind !== 'doc' || m.busy) return; m.lay = { ...m.lay, [el.dataset.k]: !!el.dataset.v }; docMake(m); },
