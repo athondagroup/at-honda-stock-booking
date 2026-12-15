@@ -564,6 +564,7 @@ const markUndo = (l, act, from, side) => { l.undo = { act, from, side: side || [
 function setHash() { const s = S.sub[S.view]; const h = '#' + S.view + (s && S.view !== 'stock' ? '/' + s : ''); if (location.hash !== h) history.replaceState(null, '', h); }
 function setBr(b) { S.br = BR[b] ? b : ''; lsSet('ath-br', S.br); }
 const atById = id => derive().at.find(x => x.id === id);
+function poCarGift(model, name) { const m = String(model || ''), n = String(name || ''); return (/พรม/.test(n) && /^(CIVIC|HR-V|CR-V|ACCORD|AVANCIER)/i.test(m)) || (/ผ้ายาง/.test(n) && /^CITY/i.test(m)); }
 async function saveFlow(a, patch, msg) {
   const r = S.bookings.get(a.id); if (!r) return false;
   // 29/11: cars sent for the commission claim are locked for sales and managers (sale terms, accessories order, payments)
@@ -916,6 +917,10 @@ const ACTIONS = {
     const items = po.items.map(x => ({ ...x, name: String(x.name || '').trim(), qty: Math.max(1, parseInt(x.qty, 10) || 1) })).filter(x => x.name);
     const noUlt = items.find(x => poUlt(x) && !x.hon && !(Number(x.cost) > 0)); if (noUlt) { toast('Ultimate Care ที่ AT แถม ต้องใส่มูลค่า (ทุน) · ถ้า Honda แถม ให้ติ๊ก "Honda แถม" แทน', 'bad'); return; }
     items.forEach(x => { if (x.hon) { x.cost = 0; x.sale = 0; if (!/Honda แถม/.test(x.name)) x.name += ' (Honda แถม)'; } });
+    // 15/12: floor mats come with CIVIC / HR-V / CR-V / ACCORD / AVANCIER, rubber mats with every CITY: keyed, they cost no FOC
+    const gifts = items.filter(x => !x.grp && !x.hon && poCarGift(a.model, x.name));
+    gifts.forEach(x => { x.cost = 0; x.gift = true; if (!/แถมมากับรถ/.test(x.rem || '')) x.rem = [x.rem, 'แถมมากับรถ · ไม่คิด FOC'].filter(Boolean).join(' · '); });
+    if (gifts.length) toast(`${gifts.map(x => x.name).join(', ')} แถมมากับรถ · ทุน 0 ไม่คิด FOC`);
     if (!items.length) { toast('ใส่รายการแต่งอย่างน้อย 1 รายการ (ถ้าไม่มีแต่ง ใส่ "ไม่มีรายการแต่ง")', 'bad'); return; }
     const prev = a.rec.flow && a.rec.flow.po;
     const why = poWhyNeed(a) ? String(S.modal.poWhy || '').trim() : '';
