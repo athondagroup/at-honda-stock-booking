@@ -27,7 +27,11 @@ function claimMonthOf(a, D) {
   // 14/12: a car given a round (moved with "ย้ายรอบ", or sent / approved in a round) counts in that round everywhere, reports included
   const cl = a.rec.claim; if (cl && cl.round && ['draft', 'back', 'sent', 'ok'].includes(cl.status)) return { d: pf || oldD, m: cl.round, pay: true, moved: !!(pm && pm !== cl.round), pm };
   if (pm && pm >= claimFrom()) return { d: pf, m: pm, pay: true };
-  if (old && (old < claimFrom() || pm)) return { d: oldD, m: old, pay: false };
+  // 15/12: the claim month is the month the customer paid in full, also before the claim rounds (an advance invoice handed over
+  // months later counts where it was paid); a month chosen by hand still wins; no payment recorded: the invoice month as before
+  if (a.rec.comm_month) return { d: oldD, m: a.rec.comm_month, pay: false };
+  if (pm) return { d: pf, m: pm, pay: false };
+  if (old && old < claimFrom()) return { d: oldD, m: old, pay: false };
   return null;
 }
 function claimOf(a) { return a.rec.claim || null; }
