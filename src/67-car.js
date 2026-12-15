@@ -226,6 +226,10 @@ function invSalesCell(inv) {
   const can = perms().write && canApproveBr(inv.br), cur = inv.sales || '', was = inv.salesIds;
   const note = was ? ` <span class="text-xs text-muted">(แก้ในเว็บ · ใน IDS: ${esc(was)})</span>` : ' <span class="text-xs text-muted">(ตาม IDS)</span>';
   if (!can) return esc(cur || '–') + note;
+  // 15/12: picking a name only asks; the change is saved after "ยืนยัน" (a mis-tap is cancelled)
+  const ask = S.invSalesAsk && S.invSalesAsk.no === String(inv.no) ? S.invSalesAsk : null;
+  if (ask) return `<div class="p-2 rounded text-sm" style="background:var(--warn-soft)">เปลี่ยนเซลล์จาก <b>${esc(cur || '–')}</b> เป็น <b>${esc(ask.v)}</b> ใช่ไหม?
+    <div class="flex flex-wrap gap-2 mt-2"><button class="btn btn-red btn-sm" data-act="invsales-ok">ยืนยันเปลี่ยนเป็น ${esc(ask.v)}</button><button class="btn btn-ghost btn-sm" data-act="invsales-no">ยกเลิก</button></div></div>`;
   return `<select class="text-sm p-1 rounded border border-line" style="background:var(--surface)" data-invsales="${esc(String(inv.no))}" data-was="${esc(cur)}" aria-label="เซลล์เจ้าของเคส">${opt([...new Set([cur, ...salesNames(true)].filter(Boolean))], cur, '–')}</select>${note}
     <div class="text-xs text-muted">ใบจอง IDS ${esc(String(inv.no))} · เปลี่ยนแล้วยอดขาย/รายงานนับให้เซลล์ที่เลือก · ค่าคอมต้องลงใบจองในเว็บ</div>`;
 }
@@ -234,7 +238,16 @@ document.addEventListener('change', async ev => {
   const no = t.dataset.invsales, v = t.value || '', was = t.dataset.was || '';
   const D = derive(), inv = (D.X.inv || []).find(i => String(i.no || '') === no);
   if (!inv || !(perms().write && canApproveBr(inv.br)) || !v || v === was) return;
-  const ids = inv.salesIds || was;
-  const ok = await idsFixWrite(no, x => ({ ...x, set: { ...(x.set || {}), sales: v === ids ? undefined : v } }), 'แก้เซลล์ (ใบกำกับ)', `เซลล์ ${was || '–'} → ${v} · ใบกำกับ ${inv.inv || ''} · ${inv.cust || ''}`);
-  if (ok) { toast(`เปลี่ยนเซลล์ของใบจอง IDS ${no} เป็น ${v} แล้ว`); render(); }
+  S.invSalesAsk = { no, v, was }; render();
+});
+Object.assign(ACTIONS, {
+  'invsales-no'() { S.invSalesAsk = null; render(); },
+  async 'invsales-ok'() {
+    const a = S.invSalesAsk; if (!a) return; S.invSalesAsk = null;
+    const D = derive(), inv = (D.X.inv || []).find(i => String(i.no || '') === a.no);
+    if (!inv || !(perms().write && canApproveBr(inv.br))) { render(); return; }
+    const was = inv.sales || a.was || '', ids = inv.salesIds || was;
+    const ok = await idsFixWrite(a.no, x => ({ ...x, set: { ...(x.set || {}), sales: a.v === ids ? undefined : a.v } }), 'แก้เซลล์ (ใบกำกับ)', `เซลล์ ${was || '–'} → ${a.v} · ใบกำกับ ${inv.inv || ''} · ${inv.cust || ''}`);
+    if (ok) toast(`เปลี่ยนเซลล์ของใบจอง IDS ${a.no} เป็น ${a.v} แล้ว`); render();
+  }
 });
