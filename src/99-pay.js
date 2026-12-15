@@ -45,7 +45,8 @@ function payCostAuto(a) {
     cash, hasDeal: !!d.at,
     main: d.at ? (cash ? num(d.price) - num(d.disc) : num(d.down)) : null,
     insCredit: !cash && d.ins_credit_by === 'pay' ? num(d.ins_credit) : 0,
-    regGift: gift(d.reg_by) ? d.reg_by : null, regDef: gift(d.reg_by) ? 0 : feeReg(a, d.reg_type),
+    // 15/12: ลูกค้าจดเอง = the customer registers the car: nothing charged, no FOC (shown like a gift: the label, no amount)
+    regGift: gift(d.reg_by) || d.reg_by === 'ลูกค้าจดเอง' ? d.reg_by : null, regDef: gift(d.reg_by) || d.reg_by === 'ลูกค้าจดเอง' ? 0 : feeReg(a, d.reg_type),
     insGift: gift(d.ins1_by) ? d.ins1_by : null, insDef: d.ins1_by === 'ลูกค้าซื้อ' ? feeIns(a, 1, d) : 0,
     // VAT keyed under "ลูกค้าชำระเพิ่ม" in the sale terms is paid on collection day (11/11)
     vat: xpArr(d.extra_pay).filter(y => y && num(y.v) && /vat|แวต|ภาษีมูลค่าเพิ่ม/i.test(String(y.l || ''))).map(y => ({ l: String(y.l || 'VAT'), v: num(y.v) })),

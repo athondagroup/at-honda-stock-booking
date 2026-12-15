@@ -44,7 +44,30 @@ function shLiveSt(c, l, lv) {
   if (k2 && lv.cu && lcu && typeof keyScore === 'function' && keyScore(nameKey(lcu), nameKey(lv.cu)) >= 2) return { k: 'ok', why: `IDS จัดสรร ${k2} · ${lv.cu} = ลูกค้าของล็อกนี้ (${where2})`, l, readAt: lat };
   return k2 ? { k: 'bad', web: w2, sheet: k2 + (lv.cu ? ' · ' + lv.cu : ''), where: where2, l, readAt: lat } : { k: 'wait', web: w2, why: `อยู่ใน${where2} แต่ช่องใบจองยังว่าง`, l, readAt: lat, live: true };
 }
+// 15/12: the sheet's cell holds only IDS's booking number (e.g. "5101149064") of the web booking IDS gave this car to: that is the
+// same as the web (no lock: the booking holds the car through IDS); the customer's name can be added to the cell after a tap
+var SH_BKV = new WeakMap();
+function shBkOfCar(c, D) {
+  let m = SH_BKV.get(D); if (!m) { m = new Map(); (D.at || []).forEach(x => { const v = !x.cancelled && !x.demo && x.no && typeof atVin === 'function' ? atVin(x) : null; if (v && !m.has(v)) m.set(v, x); }); SH_BKV.set(D, m); }
+  const a = m.get(c.vin);
+  if (a) return { no: String(a.no), cust: String(a.cust || '') };
+  const no = c.bkno || c.bk || c.advBk, cu = c.cust || c.advCust; return no && cu ? { no: String(no), cust: String(cu) } : null;
+}
+function shBkByNo(no, D) {
+  no = String(no || '').trim(); if (!/^\d{8,12}$/.test(no)) return null;
+  const a = (D.at || []).find(x => !x.cancelled && String(x.no || '') === no); if (a && a.cust) return { no, cust: String(a.cust) };
+  for (const c of D.cars.values()) { if (String(c.bkno || c.bk || '') === no && c.cust) return { no, cust: String(c.cust) }; if (String(c.advBk || '') === no && c.advCust) return { no, cust: String(c.advCust) }; }
+  return null;
+}
 function carSheetSt(c, D) {
+  const s = carSheetSt0(c, D);
+  if (!s || s.l || !s.sheet || (s.k !== 'bad' && s.k !== 'wait')) return s;
+  const bk = shBkOfCar(c, D), t = String(s.sheet).split(' · ')[0].trim();
+  if (!bk || !shN(t).includes(shN(bk.no))) return s;
+  const named = shNameOk(t, bk.cust) || (String(bk.cust).split(/\s+/)[0].length >= 3 && shN(t).includes(shN(String(bk.cust).split(/\s+/)[0])));
+  return { k: 'ok', why: `IDS จัดสรร ${bk.no} · ${bk.cust}${s.where ? ' (' + s.where + ')' : ''}`, readAt: s.readAt, bkFill: named ? null : { cur: t, value: `${bk.no} · ${bk.cust}` } };
+}
+function carSheetSt0(c, D) {
   if (!c || c.quota || c.gone) return null;
   const ids = c.src === 'IDS', qrow = carQuotaRow(c, D), l = typeof ltLockOf === 'function' ? ltLockOf(c, D) : null, sy0 = l && l.sheet_sync;
   // the stock tab is the sheet's side while the car has a stock row; otherwise the quota row (the web found no stock row, or it is not an IDS stock car)
@@ -108,7 +131,7 @@ function sheetStCell(c, D) {
   const can = typeof ltCan === 'function' && ltCan(), q = x => `"${esc(x || '')}"`;
   const btn = (act, label, extra, red) => `<button class="btn ${red ? 'btn-red' : 'btn-ghost'} btn-sm" data-act="${act}" ${extra}>${label}</button>`;
   let body = '';
-  if (s.k === 'ok' || s.k === 'na') body = s.why ? `<div class="text-xs text-muted">${esc(s.why)}</div>` : '';
+  if (s.k === 'ok' || s.k === 'na') body = (s.why ? `<div class="text-xs text-muted">${esc(s.why)}</div>` : '') + (s.bkFill && can ? `<div class="text-xs text-muted">ชีตมีแค่เลขใบจอง</div>${btn('sh-bk-fill', 'เติมชื่อลูกค้าลงชีต', `data-vin="${esc(c.vin)}"`)}` : '');
   else if (s.k === 'wait' && s.al) body = `<div class="text-xs text-muted">${esc(s.why)}</div>${can ? btn('al-sheet', 'เขียนชื่อลูกค้าลงชีต', `data-vin="${esc(c.vin)}"`) : ''}`;
   else if (s.k === 'bad' && s.al) body = `<div class="text-xs">${s.where ? `<span class="text-muted">${esc(s.where)}</span><br>` : ''}เว็บ: <b>${esc(s.web)}</b><br>ชีต: <b>${q(s.sheet)}</b></div>${can ? `<div class="flex flex-wrap gap-1 mt-1 items-center">${btn('al-sheet', 'เขียนชื่อตาม IDS ลงชีต', `data-vin="${esc(c.vin)}" data-cur="${esc(s.sheet)}"`, true)}<span class="text-xs text-muted">ถ้า IDS ผิด แก้ใน IDS แล้วอัปไฟล์ใหม่</span></div>` : ''}`;
   else if (s.k === 'wait') body = `<div class="text-xs text-muted">${esc(s.why)}</div>${can && s.l ? btn('lt-force', 'เขียนลงชีตตอนนี้', `data-id="${esc(s.l.id)}"`) : ''}`;
@@ -195,11 +218,26 @@ Object.assign(ACTIONS, {
     else toast(typeof ltSheetWhy === 'function' ? ltSheetWhy(res) : 'เขียนชีตไม่สำเร็จ', 'bad');
     el.disabled = false;
   },
+  // 15/12: the cell holds only the booking number of the booking IDS gave this car to: write "number · customer"
+  async 'sh-bk-fill'(el) {
+    const D = derive(), c = D.cars.get(el.dataset.vin), s = c && carSheetSt(c, D); if (!s || !s.bkFill || !(typeof ltCan === 'function' && ltCan())) return;
+    const input = { br: c.br, vin: c.vin, ref: c.ref || '', value: s.bkFill.value, expect: s.bkFill.cur, force: true, stock_only: true };
+    if (window.__STALE) { toast('เว็บในเครื่องนี้เป็นเวอร์ชันเก่า กดอัปเดตก่อน', 'bad'); return; }
+    if (!window.__WEB) { toast(`เว็บตัวอย่างไม่เขียนชีตจริง · เว็บจริงจะเขียน "${input.value}" ลงช่องใบจองของ ${c.vin}`); return; }
+    el.disabled = true;
+    let res = null; try { const mcp = await gsUse(); if (mcp) res = idsGsPayload(await mcp.callTool('Google Sheets', 'lock_cell', input, { cache: false })); } catch (e) { res = { code: (e && e.code) || 'error' }; }
+    if (res && res.ok) { toast(`เขียนลงชีตแล้ว "${input.value}" (${c.vin})`); shLiveRead(true); }
+    else toast(typeof ltSheetWhy === 'function' ? ltSheetWhy(res) : 'เขียนชีตไม่สำเร็จ', 'bad');
+    el.disabled = false;
+  },
   'sheet-filter'(el) { S.filters.shst = S.filters.shst === el.dataset.v ? '' : el.dataset.v; render(); },
   // take the sheet's text: the lock box opens with it typed in (the usual picker: booking / temporary / dealer)
   'sheet-use'(el) {
     const D = derive(), c = D.cars.get(el.dataset.vin), s = c && carSheetSt(c, D); if (!s || !s.sheet) return;
-    S.lt = { vin: c.vin, q: s.sheet, mode: s.l ? 'edit' : 'new', old: s.l ? s.l.id : null }; render();
+    // 15/12: a cell with only a booking number brings its customer's name (the booking picker searches by name)
+    const no = String(s.sheet).split(' · ')[0].trim(), hit = shBkByNo(no, D);
+    S.lt = { vin: c.vin, q: hit ? hit.cust : s.sheet, mode: s.l ? 'edit' : 'new', old: s.l ? s.l.id : null }; render();
+    if (hit) toast(`ชีตมีเลขใบจอง ${no} = ${hit.cust}`);
     setTimeout(() => { const i = document.getElementById('lt-in'); if (i) { i.focus(); i.scrollIntoView({ block: 'center' }); } }, 0);
   }
 });
