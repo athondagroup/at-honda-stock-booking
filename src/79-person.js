@@ -8,8 +8,8 @@ function pmYears(D) { const ys = new Set([Number(D.today.slice(0, 4))]); D.at.fo
 // the dated events of one booking: booked / cancelled (booking date), delivered, invoiced, trade-in
 function pmEvents(a, D) {
   const ev = [];
-  // 15/12: a car invoiced with no AT form (pmInvOnly): delivered / invoiced, and before the claim rounds the claim in the invoice month
-  if (a.invOnly) { const i = a.inv; if (i.ddate) ev.push(['dv', i.ddate]); if (i.idate) ev.push(['inv', i.idate]); const im = (i.idate || i.ddate || '').slice(0, 7); if (im && im < claimFrom()) ev.push(['cm', i.idate || i.ddate, im]); return ev; }
+  // 15/12: a car invoiced with no AT form (pmInvOnly, no payment date either): delivered / invoiced, the claim in the invoice month
+  if (a.invOnly) { const i = a.inv; if (i.ddate) ev.push(['dv', i.ddate]); if (i.idate) ev.push(['inv', i.idate]); const im = (i.idate || i.ddate || '').slice(0, 7); if (im) ev.push(['cm', i.idate || i.ddate, im]); return ev; }
   if (a.date) ev.push([a.cancelled ? 'cx' : 'bk', a.date]);
   if (a.cancelled) return ev;
   if (a.flow && a.flow.deliveredDate) ev.push(['dv', a.flow.deliveredDate]);
