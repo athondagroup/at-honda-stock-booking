@@ -47,6 +47,7 @@ function shLiveSt(c, l, lv) {
 // 15/12: the sheet's cell holds only IDS's booking number (e.g. "5101149064") of the web booking IDS gave this car to: that is the
 // same as the web (no lock: the booking holds the car through IDS); the customer's name can be added to the cell after a tap
 var SH_BKV = new WeakMap();
+function shAck(vin) { const d = S.ref && S.ref.get('sheet_ack'); return d && d.acks ? d.acks[vin] : null; }
 function shBkOfCar(c, D) {
   let m = SH_BKV.get(D); if (!m) { m = new Map(); (D.at || []).forEach(x => { const v = !x.cancelled && !x.demo && x.no && typeof atVin === 'function' ? atVin(x) : null; if (v && !m.has(v)) m.set(v, x); }); SH_BKV.set(D, m); }
   const a = m.get(c.vin);
@@ -82,7 +83,10 @@ function carSheetSt0(c, D) {
     const no = String(c.bkno || c.bk), k3 = lv0.k, w3 = `ชีต ${lv0.tab} แถว ${lv0.row}`;
     if (lv0.dup) return shLiveSt(c, l, lv0);
     if (!lv0.dup && k3 && (shN(k3).includes(shN(no)) || shNameOk(k3, c.cust) || (lv0.cu && c.cust && keyScore(nameKey(lv0.cu), nameKey(c.cust)) >= 2))) return { k: 'ok', why: `IDS จัดสรร ${no} · ${c.cust || ''} (${w3})`, l, readAt: SH_LIVE.at };
-    return { k: 'bad', web: `IDS ในเว็บ: ${no} ${c.cust || ''}`, sheet: k3 + (lv0.cu ? ' · ' + lv0.cu : ''), where: `${w3} · ข้อมูล IDS ในเว็บอาจเก่ากว่าชีต อัปเดต IDS สาขานี้`, l, readAt: SH_LIVE.at, ids: true };
+    // 15/12: the manager picks: the web's IDS allocation written into the sheet, or the sheet kept as it is (remembered per car)
+    const ak = shAck(c.vin), sheetTxt = k3 + (lv0.cu ? ' · ' + lv0.cu : '');
+    if (ak && shN(ak.sheet) === shN(sheetTxt) && shN(ak.no) === shN(no)) return { k: 'ok', why: `ใช้ตามชีต · ${ak.role || ''} ยืนยัน ${fmtD(String(ak.at || '').slice(0, 10))} (IDS ในเว็บ ${no} ${c.cust || ''})`, l, readAt: SH_LIVE.at };
+    return { k: 'bad', web: `IDS ในเว็บ: ${no} ${c.cust || ''}`, sheet: sheetTxt, where: `${w3} · ข้อมูล IDS ในเว็บอาจเก่ากว่าชีต อัปเดต IDS สาขานี้`, l, readAt: SH_LIVE.at, ids: { no, cust: c.cust || '', cur: k3 || '' } };
   } }
   if (!ids && !useQ && carAlloc(c) && !l) {
     const lv = shLiveGet(c.vin);
@@ -134,6 +138,9 @@ function sheetStCell(c, D) {
   if (s.k === 'ok' || s.k === 'na') body = (s.why ? `<div class="text-xs text-muted">${esc(s.why)}</div>` : '') + (s.bkFill && can ? `<div class="text-xs text-muted">ชีตมีแค่เลขใบจอง</div>${btn('sh-bk-fill', 'เติมชื่อลูกค้าลงชีต', `data-vin="${esc(c.vin)}"`)}` : '');
   else if (s.k === 'wait' && s.al) body = `<div class="text-xs text-muted">${esc(s.why)}</div>${can ? btn('al-sheet', 'เขียนชื่อลูกค้าลงชีต', `data-vin="${esc(c.vin)}"`) : ''}`;
   else if (s.k === 'bad' && s.al) body = `<div class="text-xs">${s.where ? `<span class="text-muted">${esc(s.where)}</span><br>` : ''}เว็บ: <b>${esc(s.web)}</b><br>ชีต: <b>${q(s.sheet)}</b></div>${can ? `<div class="flex flex-wrap gap-1 mt-1 items-center">${btn('al-sheet', 'เขียนชื่อตาม IDS ลงชีต', `data-vin="${esc(c.vin)}" data-cur="${esc(s.sheet)}"`, true)}<span class="text-xs text-muted">ถ้า IDS ผิด แก้ใน IDS แล้วอัปไฟล์ใหม่</span></div>` : ''}`;
+  else if (s.k === 'bad' && s.ids && s.ids.no) body = `<div class="text-xs">${s.where ? `<span class="text-muted">${esc(s.where)}</span><br>` : ''}เว็บ: <b>${q(s.web)}</b><br>ชีต: <b>${s.sheet ? q(s.sheet) : '(ว่าง)'}</b></div>
+    ${can ? `<div class="flex flex-wrap gap-1 mt-1">${S.shAsk && S.shAsk.vin === c.vin ? `<span class="text-xs">${S.shAsk.k === 'web' ? `เขียน "${esc(s.ids.no)} · ${esc(s.ids.cust)}" ลงชีต?` : 'ใช้ตามชีต ไม่แก้ชีต?'}</span>${btn(S.shAsk.k === 'web' ? 'sh-ids-web' : 'sh-ids-sheet', 'ยืนยัน', `data-vin="${esc(c.vin)}"`, true)}${btn('sh-ask', 'ยกเลิก', 'data-vin="" data-k=""')}`
+      : `${btn('sh-ask', 'ใช้ตามเว็บ (เขียนลงชีต)', `data-vin="${esc(c.vin)}" data-k="web"`, true)}${btn('sh-ask', 'ใช้ตามชีต', `data-vin="${esc(c.vin)}" data-k="sheet"`)}${s.sheet && !s.l ? btn('sheet-use', 'ล็อกตามชีต', `data-vin="${esc(c.vin)}"`) : ''}`}</div>` : ''}`;
   else if (s.k === 'wait') body = `<div class="text-xs text-muted">${esc(s.why)}</div>${can && s.l ? btn('lt-force', 'เขียนลงชีตตอนนี้', `data-id="${esc(s.l.id)}"`) : ''}`;
   else body = `<div class="text-xs">${s.where ? `<span class="text-muted">${esc(s.where)}</span><br>` : ''}เว็บ: <b>${s.web ? q(s.web) : '(ว่าง)'}</b><br>ชีต: <b>${s.sheet ? q(s.sheet) : '(ว่าง)'}</b></div>
     ${can ? `<div class="flex flex-wrap gap-1 mt-1">${s.l ? btn('lt-force', 'ใช้ของเว็บ (เขียนทับชีต)', `data-id="${esc(s.l.id)}"`, true) : ''}${s.sheet ? btn('sheet-use', s.l ? 'ใช้ของชีต (แก้ล็อก)' : 'ล็อกตามชีต', `data-vin="${esc(c.vin)}"`) : ''}</div>` : ''}`;
@@ -219,6 +226,25 @@ Object.assign(ACTIONS, {
     el.disabled = false;
   },
   // 15/12: the cell holds only the booking number of the booking IDS gave this car to: write "number · customer"
+  'sh-ask'(el) { S.shAsk = el.dataset.vin ? { vin: el.dataset.vin, k: el.dataset.k } : null; render(); },
+  async 'sh-ids-web'(el) {
+    const D = derive(), c = D.cars.get(el.dataset.vin), s = c && carSheetSt(c, D); S.shAsk = null;
+    if (!s || !s.ids || !(typeof ltCan === 'function' && ltCan())) { render(); return; }
+    const input = { br: c.br, vin: c.vin, ref: c.ref || '', value: `${s.ids.no} · ${s.ids.cust}`.trim(), expect: s.ids.cur, force: true, stock_only: true };
+    if (window.__STALE) { toast('เว็บในเครื่องนี้เป็นเวอร์ชันเก่า กดอัปเดตก่อน', 'bad'); render(); return; }
+    if (!window.__WEB) { toast(`เว็บตัวอย่างไม่เขียนชีตจริง · เว็บจริงจะเขียน "${input.value}" ลงช่องใบจองของ ${c.vin}`); render(); return; }
+    let res = null; try { const mcp = await gsUse(); if (mcp) res = idsGsPayload(await mcp.callTool('Google Sheets', 'lock_cell', input, { cache: false })); } catch (e) { res = { code: (e && e.code) || 'error' }; }
+    if (res && res.ok) { toast(`เขียนลงชีตแล้ว "${input.value}" (${c.vin})`); shLiveRead(true); } else toast(typeof ltSheetWhy === 'function' ? ltSheetWhy(res) : 'เขียนชีตไม่สำเร็จ', 'bad');
+    render();
+  },
+  async 'sh-ids-sheet'(el) {
+    const D = derive(), c = D.cars.get(el.dataset.vin), s = c && carSheetSt(c, D); S.shAsk = null;
+    if (!s || !s.ids || !(typeof ltCan === 'function' && ltCan())) { render(); return; }
+    const doc = S.ref.get('sheet_ack') ? await claimFresh('ref', 'sheet_ack', () => true) : { acks: {} }; if (!doc) return;
+    doc.acks = doc.acks || {}; doc.acks[c.vin] = { sheet: s.sheet || '', no: s.ids.no, cust: s.ids.cust, ...actor() };
+    if (await write('ref', 'sheet_ack', doc)) toast(`ใช้ตามชีตสำหรับ ${c.vin} แล้ว (ถ้าชีตหรือ IDS เปลี่ยน จะเทียบใหม่)`);
+    render();
+  },
   async 'sh-bk-fill'(el) {
     const D = derive(), c = D.cars.get(el.dataset.vin), s = c && carSheetSt(c, D); if (!s || !s.bkFill || !(typeof ltCan === 'function' && ltCan())) return;
     const input = { br: c.br, vin: c.vin, ref: c.ref || '', value: s.bkFill.value, expect: s.bkFill.cur, force: true, stock_only: true };

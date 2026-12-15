@@ -30,6 +30,7 @@ function ltNick(sales) {
   return hit ? hit[0] : String(sales || '').split(' ')[0];
 }
 // the text that goes into the sheet, in the sheet's own way of writing it ("nick / customer", "ขาย dealer")
+function ltShown(id) { try { return derive().locks.find(x => x.id === id) || null; } catch (e) { return null; } }
 function ltTextOf(l) {
   if (l.sheet_text) return l.sheet_text;
   if (l.type === 'dealer') return 'ขาย ' + (l.dealer_name || '');
@@ -320,8 +321,9 @@ Object.assign(ACTIONS, {
     toast('ปล่อยล็อกแล้ว รถกลับเป็นว่าง');
     if (l.typed) ltSheet(id, '', ltTextOf(l));
   },
-  async 'lt-retry'(el) { const l = findLock(el.dataset.id); if (!l || !ltCan()) return; const r = await ltSheet(el.dataset.id, ltTextOf(l), '', false); if (r && r.ok) toast('ลงชีตแล้ว'); },
-  async 'lt-force'(el) { const l = findLock(el.dataset.id); if (!l || !ltCan()) return; const r = await ltSheet(el.dataset.id, ltTextOf(l), '', true); if (r && r.ok) toast(r.preview ? 'เว็บตัวอย่าง: ไม่ได้เขียนชีตจริง' : 'เขียนทับในชีตแล้ว'); },
+  // 15/12: the text comes from the lock as the page shows it (its booking's customer joined in): the stored lock alone gave "โอ๋ /"
+  async 'lt-retry'(el) { const l = findLock(el.dataset.id); if (!l || !ltCan()) return; const r = await ltSheet(el.dataset.id, ltTextOf(ltShown(el.dataset.id) || l), '', false); if (r && r.ok) toast('ลงชีตแล้ว'); },
+  async 'lt-force'(el) { const l = findLock(el.dataset.id); if (!l || !ltCan()) return; const r = await ltSheet(el.dataset.id, ltTextOf(ltShown(el.dataset.id) || l), '', true); if (r && r.ok) toast(r.preview ? 'เว็บตัวอย่าง: ไม่ได้เขียนชีตจริง' : 'เขียนทับในชีตแล้ว'); },
   async 'ntc-ack'(el) {
     const [id, at] = String(el.dataset.id || '').split('|'), l = findLock(id); if (!l || !S.me || !S.me.id) return;
     const acks = { ...(l.acks || {}) }; acks[S.me.id] = [...new Set([...(acks[S.me.id] || []), at])].slice(-20);
@@ -337,7 +339,7 @@ async function ltApproveChange(id) {
     await saveLock(l.replaces, old, 'ปล่อยล็อก (อนุมัติคำขอแก้)', `เปลี่ยนเป็น "${ltTextOf(l)}"`);
   }
   const cur = findLock(id); cur.notices = [...(cur.notices || []), { k: 'new', at: new Date().toISOString(), by: S.me.id || null, role: roleLabel() }]; await write('locks', id, cur);
-  ltSheet(id, ltTextOf(cur), old ? ltTextOf(old) : '');
+  ltSheet(id, ltTextOf(ltShown(id) || cur), old ? ltTextOf(old) : '');
 }
 // notices that go away once read (managers' typed locks and requests decided at once): new lock, let go, expired
 function ltNotices(D, add) {
@@ -373,7 +375,7 @@ Object.assign(ACTIONS, {
       const cur = { ...l, status: 'approved' }; delete cur.rel; delete cur.sheet_cleared; delete cur.undo;
       if (!await saveLock(id, cur, 'ย้อนกลับ: ปล่อยล็อก', 'กดผิด')) return;
       toast(`ย้อนกลับแล้ว ล็อก "${ltTextOf(cur)}" ถึง ${fmtD(cur.end)}`);
-      ltSheet(id, ltTextOf(cur), '');
+      ltSheet(id, ltTextOf(ltShown(id) || cur), '');
       return;
     }
     if (l.replaced) {
