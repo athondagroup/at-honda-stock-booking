@@ -23,7 +23,7 @@ function commGapCell(a, D) {
     : '<span class="text-xs font-semibold" style="color:var(--good)">✓ ครบ</span>';
 }
 function commGapBadge(list, D) {
-  const n = (list || []).filter(a => commGaps(a, D).length).length;
+  const n = (list || []).filter(a => !a.invOnly && commGaps(a, D).length).length;
   return n ? ` <span class="text-xs" style="color:var(--bad)" title="${n} คันข้อมูลเบิกค่าคอมยังไม่ครบ">⚠${n}</span>` : '';
 }
 // ---- the export
@@ -68,7 +68,7 @@ function cmxRows(D, who, st) {
   const out = [];
   cmxScope(() => ys.forEach(y => {
     const s = pmStats(D, a => inBr(a) && a.sales === who, y);
-    CMX_SETS.forEach(([k]) => { if (!st.sets[k]) return; Object.keys(s).forEach(mo => { if (mo < st.from || mo > st.to) return; s[mo][k].forEach(a => out.push({ set: k, month: mo, a })); }); });
+    CMX_SETS.forEach(([k]) => { if (!st.sets[k]) return; Object.keys(s).forEach(mo => { if (mo < st.from || mo > st.to) return; s[mo][k].forEach(a => { if (!a.invOnly) out.push({ set: k, month: mo, a }); }); }); });
   }));
   return out;
 }
