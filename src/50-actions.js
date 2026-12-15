@@ -846,6 +846,9 @@ const ACTIONS = {
     const vin = String(S.modal.assign_vin ?? assignDefault(a, D)).toUpperCase().trim();
     if (!VIN_RE.test(vin)) { toast('เลขตัวถังไม่ถูกต้อง', 'bad'); $('#fl-vin')?.focus(); return; }
     const car = D.cars.get(vin), own = car && car.lock && (car.lock.bkref === a.key || car.lock.bkref === a.row?.key);
+    // 15/12: a frame number not in the system at all (a demo car sold, data from before the web): the manager / executive records it
+    // as "ข้อมูลก่อนเข้าระบบ" after a confirm
+    if (!car && !carAny(vin, D) && vin !== (a.match && a.match.vin) && canApproveBr(a.br)) { S.modal.assign_pre = vin; render(); return; }
     if (!car && vin !== (a.match && a.match.vin) && !fixOn(a)) { toast('ไม่พบ VIN นี้ในสต็อก', 'bad'); return; }
     const fx = fixOn(a);
     if (fx && !car && !carAny(vin, D) && vin !== (a.match && a.match.vin)) { toast('ไม่พบ VIN นี้ในระบบ', 'bad'); return; }
@@ -854,6 +857,15 @@ const ACTIONS = {
     const off = car && car.spec !== a.spec;
     if (await saveFlow(a, { flow: { assign: { ...actor(), vin, sales: a.sales, spec_differs: off || null } } }, off ? `จัดสรร ${vin} แล้ว (สเปกไม่ตรงใบจอง ตรวจอีกครั้ง)` : `จัดสรร ${vin} ให้ ${a.sales} แล้ว`)) {
       delete S.modal.assign_vin; render();
+    }
+  },
+  'flow-assign-pre-no'() { if (S.modal) { delete S.modal.assign_pre; delete S.modal.assign_pre_note; } render(); },
+  async 'flow-assign-pre'(el) {
+    const D = derive(), a = D.at.find(x => x.id === el.dataset.id), vin = S.modal && S.modal.assign_pre;
+    if (!a || !vin || !VIN_RE.test(vin) || !canApproveBr(a.br) || D.cars.get(vin) || carAny(vin, D)) { toast('บันทึกไม่ได้', 'bad'); return; }
+    const note = String(S.modal.assign_pre_note ?? 'รถทดลองขับ (Demo) นำมาขาย').trim() || null;
+    if (await saveFlow(a, { flow: { assign: { ...actor(), vin, sales: a.sales, pre: true, pre_note: note } } }, `จัดสรร ${vin} (ข้อมูลก่อนเข้าระบบ${note ? ' · ' + note : ''})`)) {
+      delete S.modal.assign_pre; delete S.modal.assign_pre_note; delete S.modal.assign_vin; render();
     }
   },
   'po-open'(el) { const a = atById(el.dataset.id); if (!a) return; const fix = S.modal && S.modal.fix; S.modal = { kind: 'at', id: a.id, po: poDraft(a), poq: '', ...(fix === a.id ? { fix } : {}) }; render(); },
