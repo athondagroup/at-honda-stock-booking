@@ -47,7 +47,13 @@ function bookingChecks(d, D) {
     if (ib) {
       const same = ib.model === d.model && ib.grade === d.grade && (ib.color || '') === (d.color || '');
       out.push({ t: same ? `พบเลขที่ใบจองนี้ใน IDS (${ib.br}) สเปกตรงกัน` : `พบเลขที่ใบจองนี้ใน IDS แต่สเปกใน IDS คือ ${ib.model} ${ib.grade} ${ib.color}`, bad: !same });
-    } else out.push({ t: 'ยังไม่พบเลขที่ใบจองนี้ในไฟล์ Booking IDS ล่าสุด จะจับคู่เองเมื่ออัปโหลดไฟล์รอบถัดไป', bad: false });
+    } else {
+      // 15/12: a delivered / invoiced car leaves IDS's Booking file: its invoice (DL) still carries the booking number
+      const iv = ((D.X && D.X.inv) || []).find(i => String(i.no || '') === no && !i.company);
+      if (iv) { const same = iv.model === d.model && iv.grade === d.grade && (iv.color || '') === (d.color || '');
+        out.push({ t: `พบเลขที่ใบจองนี้ในใบกำกับ IDS ${iv.inv || ''} (${iv.br || ''}) · ${iv.cust || ''} · ${iv.ddate ? 'ส่งมอบแล้ว ' + fmtD(iv.ddate) : 'ออกใบกำกับ ' + fmtD(iv.idate)}${same ? ' · สเปกตรงกัน' : ` · สเปกในใบกำกับคือ ${iv.model} ${iv.grade} ${iv.color}`}`, bad: !same }); }
+      else out.push({ t: 'ยังไม่พบเลขที่ใบจองนี้ในไฟล์ Booking IDS ล่าสุด จะจับคู่เองเมื่ออัปโหลดไฟล์รอบถัดไป', bad: false });
+    }
   }
   if ((d.unreadable || []).length) out.push({ t: `AI อ่านไม่ออก: ${d.unreadable.join(', ')}`, bad: true });
   const dups = dupBookings(d, D);
