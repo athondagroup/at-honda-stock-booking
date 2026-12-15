@@ -221,9 +221,9 @@ Object.assign(ACTIONS, {
 });
 
 // 15/12: a car invoiced with no AT form: the seller from IDS (often the admin who keyed it) can be set to the real seller by
-// the branch admin / manager / executive. Kept per IDS booking number in ids/bkfix (the same place as the IDS-booking fixes)
+// the branch manager / executive only (15/12). Kept per IDS booking number in ids/bkfix (the same place as the IDS-booking fixes)
 function invSalesCell(inv) {
-  const can = perms().write && canAllocBr(inv.br), cur = inv.sales || '', was = inv.salesIds;
+  const can = perms().write && canApproveBr(inv.br), cur = inv.sales || '', was = inv.salesIds;
   const note = was ? ` <span class="text-xs text-muted">(แก้ในเว็บ · ใน IDS: ${esc(was)})</span>` : ' <span class="text-xs text-muted">(ตาม IDS)</span>';
   if (!can) return esc(cur || '–') + note;
   return `<select class="text-sm p-1 rounded border border-line" style="background:var(--surface)" data-invsales="${esc(String(inv.no))}" data-was="${esc(cur)}" aria-label="เซลล์เจ้าของเคส">${opt([...new Set([cur, ...salesNames(true)].filter(Boolean))], cur, '–')}</select>${note}
@@ -233,7 +233,7 @@ document.addEventListener('change', async ev => {
   const t = ev.target; if (!t || !t.dataset || !t.dataset.invsales) return;
   const no = t.dataset.invsales, v = t.value || '', was = t.dataset.was || '';
   const D = derive(), inv = (D.X.inv || []).find(i => String(i.no || '') === no);
-  if (!inv || !(perms().write && canAllocBr(inv.br)) || !v || v === was) return;
+  if (!inv || !(perms().write && canApproveBr(inv.br)) || !v || v === was) return;
   const ids = inv.salesIds || was;
   const ok = await idsFixWrite(no, x => ({ ...x, set: { ...(x.set || {}), sales: v === ids ? undefined : v } }), 'แก้เซลล์ (ใบกำกับ)', `เซลล์ ${was || '–'} → ${v} · ใบกำกับ ${inv.inv || ''} · ${inv.cust || ''}`);
   if (ok) { toast(`เปลี่ยนเซลล์ของใบจอง IDS ${no} เป็น ${v} แล้ว`); render(); }

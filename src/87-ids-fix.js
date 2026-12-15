@@ -33,6 +33,8 @@ function idsFixCan(b) {
   if (!perms().write || !b) return false;
   return canAllocBr(b.br) || (b.idsOrig && canAllocBr(b.idsOrig.br)) || isMine(b.owner || b.sales);
 }
+// 15/12: the seller of an IDS booking / invoice is changed by the branch manager or the executive only
+function idsFixCanSales(b) { return !!b && perms().write && (canApproveBr(b.br) || (b.idsOrig && canApproveBr(b.idsOrig.br))); }
 function idsFixCanClose(b) { return !!b && perms().write && (canAllocBr(b.br) || (b.idsOrig && canAllocBr(b.idsOrig.br))); }
 // a chip for the IDS cell of the booking list
 function idsFixChip(b) {
@@ -62,7 +64,7 @@ function idsFixModal(m, D) {
   const can = idsFixCan(b), canClose = idsFixCanClose(b), e = m.e, o = m.orig, dis = can ? '' : 'disabled';
   const models = Object.keys(CATALOG), grades = e.model ? Object.keys(CATALOG[e.model] || {}) : [], colors = e.model && e.grade ? (CATALOG[e.model] || {})[e.grade] || [] : [];
   const keep = (list, v) => [...new Set([v, ...list].filter(Boolean))];
-  const ctl = k => k === 'sales' ? `<select id="ixf-${k}" data-modal="e.${k}" ${dis}>${opt(keep(salesNames(true), e.sales), e.sales, '–')}</select>`
+  const ctl = k => k === 'sales' ? `<select id="ixf-${k}" data-modal="e.${k}" ${can && idsFixCanSales(b) ? '' : 'disabled'}>${opt(keep(salesNames(true), e.sales), e.sales, '–')}</select>`
     : k === 'br' ? `<select id="ixf-${k}" data-modal="e.${k}" ${canClose ? '' : 'disabled'}>${opt(BRS, e.br)}</select>`
     : k === 'model' ? `<select id="ixf-${k}" data-modal="e.${k}" ${dis}>${opt(keep(models, e.model), e.model, '–')}</select>`
     : k === 'grade' ? `<select id="ixf-${k}" data-modal="e.${k}" ${dis}>${opt(keep(grades, e.grade), e.grade, '–')}</select>`
@@ -116,7 +118,7 @@ Object.assign(ACTIONS, {
   async 'idsfix-save'() {
     const m = S.modal, D = derive(), b = D.idsB.find(x => String(x.no) === m.no); if (!b || !idsFixCan(b)) return;
     const o = m.orig, set = {}, ch = [];
-    idsFixFields().forEach(([k, t]) => { const v = String(m.e[k] || '').trim(); if (k === 'br' && !idsFixCanClose(b)) return; if (v && v !== String(o[k] || '')) { set[k] = v; ch.push(`${t} ${o[k] || '–'} → ${v}`); } });
+    idsFixFields().forEach(([k, t]) => { const v = String(m.e[k] || '').trim(); if (k === 'br' && !idsFixCanClose(b)) return; if (k === 'sales' && !idsFixCanSales(b)) { if (b.fix && b.fix.set && b.fix.set.sales) set.sales = b.fix.set.sales; return; } if (v && v !== String(o[k] || '')) { set[k] = v; ch.push(`${t} ${o[k] || '–'} → ${v}`); } });
     if (set.model || set.grade || set.color) { set.model = set.model || m.e.model; set.grade = set.grade || m.e.grade; set.color = set.color || m.e.color; }
     if (!(await idsFixWrite(m.no, x => ({ ...x, set }), 'แก้ข้อมูล', ch.join(' · ') || 'ใช้ข้อมูลตาม IDS'))) return;
     S.modal = null; toast(ch.length ? `บันทึกแล้ว: ${ch.join(' · ')}` : 'บันทึกแล้ว (ข้อมูลตาม IDS)'); render();
