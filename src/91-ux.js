@@ -243,7 +243,14 @@ if (typeof window !== 'undefined' && window.__BUILD) {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') updCheck(); });
   setTimeout(updCheck, 15000);
 }
-Object.assign(ACTIONS, { 'app-reload'() { try { location.reload(); } catch (e) { /* ignore */ } } });
+// 15/12: the button reloads from the server, not from the browser's copy (GitHub keeps pages ~10 minutes)
+function appHardReload() {
+  const b = document.querySelector('#upd-bar button'); if (b) { b.disabled = true; b.textContent = 'กำลังอัปเดต…'; }
+  const go = () => { try { location.reload(); } catch (e) { /* ignore */ } };
+  Promise.all(['./', 'index.html', 'gate.js', 'version.json'].map(u => fetch(u, { cache: 'reload' }).catch(() => null))).then(go, go);
+  setTimeout(go, 4000);
+}
+Object.assign(ACTIONS, { 'app-reload'() { appHardReload(); } });
 
 // ---------- back to the previous page (the installed web app has no browser back button)
 function navPush() {

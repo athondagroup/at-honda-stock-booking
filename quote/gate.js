@@ -356,7 +356,13 @@
       const d = document.createElement('div'); d.id = 'upd-bar';
       d.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:9999;background:#17181c;color:#fff;border-radius:12px;padding:12px 14px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.25);max-width:520px;margin:0 auto;font-size:15px';
       d.innerHTML = '<span style="flex:1">มีเว็บเวอร์ชันใหม่</span><button type="button" style="background:#c8102e;color:#fff;border:0;border-radius:8px;padding:10px 14px;font:inherit;font-weight:600;cursor:pointer">อัปเดตเลย</button>';
-      d.querySelector('button').onclick = () => { try { location.reload(); } catch (e) { /* ignore */ } };
+      // 15/12: โหลดหน้าใหม่จากเซิร์ฟเวอร์ ไม่ใช้สำเนาในเครื่อง (GitHub เก็บหน้าไว้ ~10 นาที กดแล้วเคยได้ตัวเก่า)
+      d.querySelector('button').onclick = (ev) => {
+        const b = ev.currentTarget; b.disabled = true; b.textContent = 'กำลังอัปเดต…';
+        const go = () => { try { location.reload(); } catch (e) { /* ignore */ } };
+        Promise.all(['./', 'index.html', 'gate.js', 'version.json'].map(u => fetch(u, { cache: 'reload' }).catch(() => null))).then(go, go);
+        setTimeout(go, 4000);
+      };
       document.body.appendChild(d);
     }).catch(() => null);
   }
