@@ -564,6 +564,7 @@ const markUndo = (l, act, from, side) => { l.undo = { act, from, side: side || [
 function setHash() { const s = S.sub[S.view]; const h = '#' + S.view + (s && S.view !== 'stock' ? '/' + s : ''); if (location.hash !== h) history.replaceState(null, '', h); }
 function setBr(b) { S.br = BR[b] ? b : ''; lsSet('ath-br', S.br); }
 const atById = id => derive().at.find(x => x.id === id);
+function poCarGift(model, name) { const m = String(model || ''), n = String(name || ''); return (/พรม/.test(n) && /^(CIVIC|HR-V|CR-V|ACCORD|AVANCIER)/i.test(m)) || (/ผ้ายาง/.test(n) && /^CITY/i.test(m)); }
 async function saveFlow(a, patch, msg) {
   const r = S.bookings.get(a.id); if (!r) return false;
   // 29/11: cars sent for the commission claim are locked for sales and managers (sale terms, accessories order, payments)
@@ -846,6 +847,9 @@ const ACTIONS = {
     const vin = String(S.modal.assign_vin ?? assignDefault(a, D)).toUpperCase().trim();
     if (!VIN_RE.test(vin)) { toast('เลขตัวถังไม่ถูกต้อง', 'bad'); $('#fl-vin')?.focus(); return; }
     const car = D.cars.get(vin), own = car && car.lock && (car.lock.bkref === a.key || car.lock.bkref === a.row?.key);
+    // 15/12: a frame number not in the system at all (a demo car sold, data from before the web): the manager / executive records it
+    // as "ข้อมูลก่อนเข้าระบบ" after a confirm
+    if (!car && !carAny(vin, D) && vin !== (a.match && a.match.vin) && canApproveBr(a.br)) { S.modal.assign_pre = vin; render(); return; }
     if (!car && vin !== (a.match && a.match.vin) && !fixOn(a)) { toast('ไม่พบ VIN นี้ในสต็อก', 'bad'); return; }
     const fx = fixOn(a);
     if (fx && !car && !carAny(vin, D) && vin !== (a.match && a.match.vin)) { toast('ไม่พบ VIN นี้ในระบบ', 'bad'); return; }
@@ -854,6 +858,15 @@ const ACTIONS = {
     const off = car && car.spec !== a.spec;
     if (await saveFlow(a, { flow: { assign: { ...actor(), vin, sales: a.sales, spec_differs: off || null } } }, off ? `จัดสรร ${vin} แล้ว (สเปกไม่ตรงใบจอง ตรวจอีกครั้ง)` : `จัดสรร ${vin} ให้ ${a.sales} แล้ว`)) {
       delete S.modal.assign_vin; render();
+    }
+  },
+  'flow-assign-pre-no'() { if (S.modal) { delete S.modal.assign_pre; delete S.modal.assign_pre_note; } render(); },
+  async 'flow-assign-pre'(el) {
+    const D = derive(), a = D.at.find(x => x.id === el.dataset.id), vin = S.modal && S.modal.assign_pre;
+    if (!a || !vin || !VIN_RE.test(vin) || !canApproveBr(a.br) || D.cars.get(vin) || carAny(vin, D)) { toast('บันทึกไม่ได้', 'bad'); return; }
+    const note = String(S.modal.assign_pre_note ?? 'รถทดลองขับ (Demo) นำมาขาย').trim() || null;
+    if (await saveFlow(a, { flow: { assign: { ...actor(), vin, sales: a.sales, pre: true, pre_note: note } } }, `จัดสรร ${vin} (ข้อมูลก่อนเข้าระบบ${note ? ' · ' + note : ''})`)) {
+      delete S.modal.assign_pre; delete S.modal.assign_pre_note; delete S.modal.assign_vin; render();
     }
   },
   'po-open'(el) { const a = atById(el.dataset.id); if (!a) return; const fix = S.modal && S.modal.fix; S.modal = { kind: 'at', id: a.id, po: poDraft(a), poq: '', ...(fix === a.id ? { fix } : {}) }; render(); },
@@ -904,6 +917,10 @@ const ACTIONS = {
     const items = po.items.map(x => ({ ...x, name: String(x.name || '').trim(), qty: Math.max(1, parseInt(x.qty, 10) || 1) })).filter(x => x.name);
     const noUlt = items.find(x => poUlt(x) && !x.hon && !(Number(x.cost) > 0)); if (noUlt) { toast('Ultimate Care ที่ AT แถม ต้องใส่มูลค่า (ทุน) · ถ้า Honda แถม ให้ติ๊ก "Honda แถม" แทน', 'bad'); return; }
     items.forEach(x => { if (x.hon) { x.cost = 0; x.sale = 0; if (!/Honda แถม/.test(x.name)) x.name += ' (Honda แถม)'; } });
+    // 15/12: floor mats come with CIVIC / HR-V / CR-V / ACCORD / AVANCIER, rubber mats with every CITY: keyed, they cost no FOC
+    const gifts = items.filter(x => !x.grp && !x.hon && poCarGift(a.model, x.name));
+    gifts.forEach(x => { x.cost = 0; x.gift = true; if (!/แถมมากับรถ/.test(x.rem || '')) x.rem = [x.rem, 'แถมมากับรถ · ไม่คิด FOC'].filter(Boolean).join(' · '); });
+    if (gifts.length) toast(`${gifts.map(x => x.name).join(', ')} แถมมากับรถ · ทุน 0 ไม่คิด FOC`);
     if (!items.length) { toast('ใส่รายการแต่งอย่างน้อย 1 รายการ (ถ้าไม่มีแต่ง ใส่ "ไม่มีรายการแต่ง")', 'bad'); return; }
     const prev = a.rec.flow && a.rec.flow.po;
     const why = poWhyNeed(a) ? String(S.modal.poWhy || '').trim() : '';

@@ -589,7 +589,11 @@ function deriveNow(key) {
   // a quota whose car or booking number was taken by a web booking (allocated in the booking, or the web booking's number) is not free (9/11)
   const atByVin = new Map(), atByNo = new Map();
   at.forEach(a => { if (a.cancelled || a.demo) return; const v = (a.rec.flow && a.rec.flow.assign && a.rec.flow.assign.vin) || (a.match && a.match.vin) || a.logVin; if (v) atByVin.set(v, a); if (a.no) atByNo.set(String(a.no), a); });
-  const quota = X.quota.map(q => {
+  // 15/12: the month / week changed in the web and quota cancelled in the web (ids/qfix, per Ref), kept over every Quota upload
+  const qfx = typeof qfixMap === 'function' ? qfixMap() : {};
+  const quota = X.quota.map(q0 => {
+    const fx = qfx[q0.ref], q = fx && (fx.m || fx.cancel) ? { ...q0, qOrig: { m: q0.m, week: q0.week }, qfix: fx, ...(fx.m ? { m: fx.m, week: fx.week || null } : {}) } : q0;
+    if (fx && fx.cancel) return { ...q, vin: q.vin || null, st: 'cancel', car: null, booking: null, atb: null, bk: q.bk || null, spec: specKey(q.model, q.grade, q.color), lock: null, temps: [], branchHold: null, open: false };
     const car = (q.vin && cars.get(q.vin)) || stockByRef.get(q.ref) || null;
     const vin = q.vin || car?.vin || null;
     const st0 = q.st || (invByVin.get(vin) ? 'sold' : car ? 'arrived' : vin ? 'vin' : 'waiting');

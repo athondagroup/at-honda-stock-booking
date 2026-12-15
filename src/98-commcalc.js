@@ -231,7 +231,7 @@ function crXNote(rn, cur) {
 const crHas = v => v !== undefined && v !== null && v !== '';
 function crCalc(D, R, seller) {
   const run = crunDoc(R, seller), xs = crCars(D, R, seller).map(a => crRow(a, D, run)), br = crSellerBr(D, R, seller), csi = crCsiDoc(R)[br];   // CSI is the branch's: one value for every sheet of the branch, approved or not (user 12/12)
-  const sup = crSupport(D, R, seller), supMgr = crHas(run.support_mgr), supV = supMgr ? num(run.support_mgr) : sup.perMonth;
+  const sup = crSupport(D, R, seller, !crEditable(crState(D, R, seller, run))), supMgr = crHas(run.support_mgr), supV = supMgr ? num(run.support_mgr) : sup.perMonth;
   const res = CommCalc.commCalc(xs.map(x => x.r), { salary: CR_SAL, support: supV, supportSrc: supMgr ? `ผจก. แก้ (อัตโนมัติ ${crM(sup.perMonth)})` : sup.src, csiPct: crHas(csi) ? num(csi) : undefined, absentDays: run.absent, lateMinutes: run.late, adjustments: run.adj || [], oldCarCom: run.old });
   const old = res.lines.find(l => l.key === 'OLD'); if (old) { old.label = 'รถเก่า'; old.flag = ''; old.src = 'กรอกเอง (1–2 คัน 7,000 / 3 คันขึ้นไป 8,000 ต่อคัน)'; }
   res.lines.push({ key: 'NET', label: 'สรุปรวมค่าคอม', value: num(res.K.K45) + num(old && old.value), src: 'รวมคอม + รถเก่า + CSI + ขาด/สาย + เหมา + ปรับแก้' });
@@ -399,10 +399,17 @@ function crBackModal(m, D) {
     <div class="mt-4 flex gap-2 justify-end"><button class="btn btn-ghost" data-act="close">ยกเลิก</button><button class="btn btn-red" data-act="cr-back">ส่งกลับทั้งชุด</button></div>`;
 }
 // Sales support suggestion: the seller's cars confirmed in the 3 rounds of the previous quarter (new cars; old cars as typed in those rounds)
-function crSupport(D, R, seller) {
+function crSupport(D, R, seller, sent) {
   const [y, m] = R.split('-').map(Number), q0 = Math.floor((m - 1) / 3) * 3 - 3, ms = [0, 1, 2].map(i => { const d = new Date(y, q0 + i, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; });
-  const months = ms.map(mm => ({ newCars: D.at.filter(a => !a.cancelled && (a.sales || '') === seller && claimOf(a) && claimOf(a).status === 'ok' && claimOf(a).round === mm).length, oldCars: num(crunDoc(mm, seller).old_n) }));
-  const s = CommCalc.salesSupport(months); s.src = `ไตรมาสก่อน (${ms.map(fmtM).join(', ')}): ` + s.src; return s;
+  // a sheet already sent / approved keeps the count it was sent with (cars approved in the web rounds only)
+  if (sent) { const mo = ms.map(mm => ({ newCars: D.at.filter(a => !a.cancelled && (a.sales || '') === seller && claimOf(a) && claimOf(a).status === 'ok' && claimOf(a).round === mm).length, oldCars: num(crunDoc(mm, seller).old_n) }));
+    const s0 = CommCalc.salesSupport(mo); s0.src = `ไตรมาสก่อน (${ms.map(fmtM).join(', ')}): ` + s0.src; return s0; }
+  // 15/12: the history comes from the person report (รายบุคคล): "เบิกค่าคอม" per month (paid-in-full month / month set / invoice month,
+  // invoice-only cars included); old cars as typed in that round, else the trade-ins of that month
+  const keep = a => (a.sales || '') === seller, byY = {}, st = y0 => byY[y0] || (byY[y0] = pmStats(D, keep, y0));
+  const months = ms.map(mm => { const r = st(Number(mm.slice(0, 4)))[mm] || { cm: [], tr: [] }, od = crunDoc(mm, seller).old_n;
+    return { m: mm, newCars: r.cm.length, oldCars: od !== undefined && od !== null && od !== '' ? num(od) : r.tr.length, oldTyped: od !== undefined && od !== null && od !== '' }; });
+  const s = CommCalc.salesSupport(months); s.src = `ไตรมาสก่อน (${months.map(x => `${fmtM(x.m)}: ${x.newCars} คัน${x.oldCars ? ` + รถเก่า ${x.oldCars}${x.oldTyped ? '' : ' (เทิร์น)'}` : ''}`).join(', ')}): ` + s.src; return s;
 }
 function crCarShort(a) {
   const mt = String(a.model || '').split(/\s+/).filter(Boolean), up = new Set(mt.map(t => t.toUpperCase()));

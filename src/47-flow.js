@@ -189,7 +189,7 @@ function flowPanel(m, a, D) {
   const assignBody = () => {
     if (fl.done.assign && !(f.assign && f.assign.vin) && !(a.match && a.match.vin) && a.logVin) return `<div class="text-sm text-muted">IDS จัดสรรรถ <span class="code" data-act="car-open" data-vin="${esc(a.logVin)}" style="cursor:pointer;text-decoration:underline dotted">${esc(a.logVin)}</span> ให้ใบจองนี้แล้ว · รถออกจากไฟล์ Stock IDS ${a.logOut && a.logOut.d ? fmtD(a.logOut.d) : ''} (น่าจะออกใบกำกับแล้ว) · รอไฟล์ DL ยืนยัน</div>${bkLocks(a, D)}${swapHist(a)}`;
     if (fl.done.assign && !(f.assign && f.assign.vin)) return `<div class="text-sm text-muted">IDS จัดสรรรถ <span class="code">${esc(a.match.vin)}</span> ให้ใบจองนี้แล้ว (จากไฟล์ IDS)</div>${bkLocks(a, D)}${swapHist(a)}`;
-    if (fl.done.assign) { const ac = D.cars.get(f.assign.vin); return `<div class="text-sm text-muted">รถ <span class="code">${esc(f.assign.vin)}</span>${ac ? ` · ${esc(ac.br)} · ${prodPlain(ac)}` : ''} · ${who(f.assign)}</div>${swapHist(a)}`; }
+    if (fl.done.assign) { const ac = D.cars.get(f.assign.vin); return `<div class="text-sm text-muted">รถ <span class="code">${esc(f.assign.vin)}</span>${ac ? ` · ${esc(ac.br)} · ${prodPlain(ac)}` : ''}${f.assign.pre ? ` ${chip('ข้อมูลก่อนเข้าระบบ', 'warn')}${f.assign.pre_note ? ` <span class="text-xs">${esc(f.assign.pre_note)}</span>` : ''}` : ''} · ${who(f.assign)}</div>${swapHist(a)}`; }
     if (!can('assign') && !mgrAssign(a)) return (fl.next === 'assign' ? '<div class="text-sm text-muted">รอแอดมินหรือผู้จัดการจัดสรรรถให้</div>' : '') + bkLocks(a, D);
     const lockCar = [...D.cars.values()].find(c => c.lock && c.lock.bkref && (c.lock.bkref === a.key || c.lock.bkref === a.row?.key));
     const cands = [...D.cars.values()].filter(c => c.spec === a.spec && (carLockOpen(c) || c === lockCar)).sort((x, y) => (y === lockCar) - (x === lockCar) || (y.age ?? 0) - (x.age ?? 0));
@@ -199,6 +199,9 @@ function flowPanel(m, a, D) {
       <div class="field"><label for="fl-vin">หมายเลขตัวถัง</label><input id="fl-vin" class="code" maxlength="17" list="fl-vins" data-modal="assign_vin" value="${esc(val)}" placeholder="เลือกหรือพิมพ์ VIN">
         <datalist id="fl-vins">${cands.map(c => `<option value="${c.vin}">${c.br} · ${prodPlain(c)} · อายุ ${c.age ?? '–'} วัน${c === lockCar ? ' · ล็อกให้ใบจองนี้' : ''}</option>`).join('')}</datalist></div>
       <button class="btn btn-dark btn-sm" data-act="flow-assign" data-id="${esc(a.id)}">จัดสรรให้ ${esc(a.sales || '')}</button></div>
+      ${m.assign_pre ? `<div class="p-3 rounded-lg text-sm mt-2" style="background:var(--warn-soft)">VIN <b class="code">${esc(m.assign_pre)}</b> ไม่มีใน Stock / ใบกำกับ IDS · บันทึกเป็น <b>ข้อมูลก่อนเข้าระบบ</b> ให้ ${esc(a.cust || '')} (${esc(specLabelText(a.spec))})?
+        <div class="field mt-2"><label for="fl-pre-n">หมายเหตุ</label><input id="fl-pre-n" data-modal="assign_pre_note" value="${esc(m.assign_pre_note ?? 'รถทดลองขับ (Demo) นำมาขาย')}"></div>
+        <div class="flex flex-wrap gap-2 mt-2"><button class="btn btn-red btn-sm" data-act="flow-assign-pre" data-id="${esc(a.id)}">ยืนยัน บันทึกเลขตัวถังนี้</button><button class="btn btn-ghost btn-sm" data-act="flow-assign-pre-no">ยกเลิก</button></div></div>` : ''}
       ${fl.next !== 'assign' ? '<div class="text-xs mt-1" style="color:var(--warn)">ผู้จัดการจัดสรรได้เลย ไม่ต้องรอใบเสร็จมัดจำหรือใบอนุมัติไฟแนนซ์ ขั้นที่ยังขาดเซลล์ใส่ภายหลัง</div>' : ''}
       ${bkLocks(a, D)}<div class="text-xs text-muted mt-1">${lockCar ? `รถที่ล็อกไว้ให้ใบจองนี้: ${lockCar.vin} · ${prodPlain(lockCar)}` : matchVin ? `IDS จัดสรรไว้แล้ว: ${matchVin}` : `รถว่างสเปกนี้ ${cands.length} คัน`}</div>${swapHist(a)}`;
   };

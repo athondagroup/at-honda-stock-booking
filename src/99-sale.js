@@ -45,7 +45,7 @@ function saleSumBox(a, D) {
     ${dateIn}
     <div class="flex flex-wrap gap-2">
       <button class="btn btn-ghost btn-sm" data-act="sale-terms">ดูเงื่อนไขการขาย</button>
-      ${sold ? `<button class="btn btn-ghost btn-sm" data-act="sale-app" data-id="${esc(a.id)}">ใบอนุมัติการขาย (เบิกค่าคอม)</button>` : '<span class="text-xs text-muted self-center">ใบอนุมัติการขายพิมพ์ได้หลังออกใบกำกับ</span>'}
+      ${sold || saleAppEarly(a) ? `<button class="btn btn-ghost btn-sm" data-act="sale-app" data-id="${esc(a.id)}">ใบอนุมัติการขาย (เบิกค่าคอม)${sold ? '' : ' · ฉบับร่าง'}</button>` : '<span class="text-xs text-muted self-center">ใบอนุมัติการขายพิมพ์ได้หลังออกใบกำกับ</span>'}
     </div></div>`;
 }
 // ใบอนุมัติการขาย (เบิกค่าคอม), 9/12: the same layout as the quote page's ใบสรุปชั่วคราว (ราคา · Margin · FOC in three columns,
@@ -145,7 +145,7 @@ function saleAppPaint(D0) {
     font(10); tx(' · SALES APPROVAL · เอกสารภายใน ห้ามส่งให้ลูกค้า', M + sw, y + 27, { c: '#444' });
     const bw = 262, bh = 52, bx = M + W - bw;
     if (draw) { ctx.save(); ctx.fillStyle = D0.conf ? '#e8f5ec' : '#fff4c2'; ctx.fillRect(bx, y - 4, bw, bh); ctx.strokeStyle = D0.conf ? '#2e7d4f' : '#b58a00'; ctx.lineWidth = 2.5; ctx.strokeRect(bx, y - 4, bw, bh); ctx.restore(); }
-    font(15, 700); tx('ใบอนุมัติการขาย', bx + bw / 2, y + 4, { a: 'center' }); font(9.5, 700); tx(D0.conf ? 'ผู้จัดการยืนยันแล้ว · ใช้เบิกค่าคอมได้' : 'ยังไม่ยืนยันในระบบ · รอผู้จัดการยืนยันก่อนเบิกค่าคอม', bx + bw / 2, y + 27, { a: 'center' });
+    font(15, 700); tx('ใบอนุมัติการขาย', bx + bw / 2, y + 4, { a: 'center' }); font(9.5, 700); tx(D0.draft ? 'ฉบับร่าง · ยังไม่ออกใบกำกับ' : D0.conf ? 'ผู้จัดการยืนยันแล้ว · ใช้เบิกค่าคอมได้' : 'ยังไม่ยืนยันในระบบ · รอผู้จัดการยืนยันก่อนเบิกค่าคอม', bx + bw / 2, y + 27, { a: 'center' });
     y += bh + 2; hl(M, M + W, y, 2); y += 10;
     // label / value grid in three pairs
     const grid = rows => { const CW = [W * 0.37, W * 0.3, W * 0.33], LW = [86, 66, 92]; rows.forEach(r => { let h = 16; for (let i = 0; i < 3; i++) { const x = M + CW.slice(0, i).reduce((n, v) => n + v, 0), cw = CW[i], lw = LW[i]; font(10.5); tx(r[i * 2], x, y, { c: '#555' }); font(10.5, 700); const ls = wrap(r[i * 2 + 1], cw - lw - 8); ls.forEach((ln, j) => tx(ln, x + lw, y + j * 15)); h = Math.max(h, ls.length * 15 + 2); } y += h + 2; }); };
@@ -208,9 +208,11 @@ function saleAppPaint(D0) {
     return y + 30;
   };
 }
+// 15/12: the branch manager / executive sees the sale-approval sheet as soon as the booking has its work order (draft before the invoice)
+function saleAppEarly(a) { const po = ((a.rec.flow || {}).po) || null; return !isSales() && S.role.role !== 'admin' && canApproveBr(a.br) && !!(po && Array.isArray(po.items) && po.items.length); }
 function printSaleApp(a, D) {
-  const D0 = saleAppData(a, D);
-  const spec = { title: 'ใบอนุมัติการขาย (เบิกค่าคอม)', onePage: true, margin: 38, blocks: [], paint: saleAppPaint(D0) };   // 14/12: 1 cm sides
+  const s0 = saleSum(a, D), draft = !(s0.idate || s0.ddate || a.done), D0 = { ...saleAppData(a, D), draft };
+  const spec = { title: draft ? 'ใบอนุมัติการขาย (เบิกค่าคอม) · ฉบับร่าง · ยังไม่ออกใบกำกับ' : 'ใบอนุมัติการขาย (เบิกค่าคอม)', onePage: true, margin: 38, blocks: [], paint: saleAppPaint(D0) };   // 14/12: 1 cm sides
   openDoc(spec, docName('ใบอนุมัติการขาย', a.cust, todayISO()), { kind: 'at', id: a.id });
 }
 Object.assign(ACTIONS, {
