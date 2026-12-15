@@ -115,6 +115,7 @@ function carModal(m, D) {
       ${row('วันที่จัดสรร', c.alloc ? fmtD(c.alloc) : '')}
       ${carOutRows(c, D, row)}
       ${inv ? row('ใบกำกับ (DL)', `${esc(inv.inv || '')} · ${fmtD(inv.idate)}${inv.ddate ? ` · ส่งมอบ ${fmtD(inv.ddate)}` : ' · ยังไม่ส่งมอบ'}${inv.other ? ` · ขายให้${inv.to && BRS.includes(inv.to) ? 'สาขา ' + esc(inv.to) : 'ดีลเลอร์ ' + esc(inv.to || '')}` : inv.company ? ' · รถบริษัท' : ''}${inv.sales && !isSales() ? ` · ${esc(inv.sales)}` : ''}`) : ''}
+      ${inv && !bk && !inv.company && !inv.other && inv.no && !isSales() ? row('เซลล์ (ไม่มีใบจองในเว็บ)', invSalesCell(inv)) : ''}
     </tbody></table>
     ${bk && (!isSales() || isMine(bk.sales)) ? `<div class="mt-3 p-3 rounded-lg text-sm" style="background:var(--surface-2)">ใบจอง AT Honda ที่ได้รถคันนี้: <b>${esc(bk.cust || '')}</b>${bk.custForm ? (bk.custRen === 'rename' ? ` <span style="color:var(--warn)">(เปลี่ยนชื่อจาก ${esc(bk.custForm)})</span>` : ` <span class="text-muted">(ในฟอร์มสะกด ${esc(bk.custForm)})</span>`) : ''} · ${esc(bk.sales || '')} · ${bk.flow && bk.flow.next ? `ขั้นถัดไป ${FLOW_LABEL[bk.flow.next]}` : 'ส่งมอบแล้ว'} <button class="btn btn-ghost btn-sm" data-act="at-open" data-id="${esc(bk.id)}">เปิดใบจอง</button></div>` : ''}${carAdvBox(c, D)}</div>
     <div class="flex flex-col gap-3 min-w-0">
@@ -217,4 +218,23 @@ Object.assign(ACTIONS, {
 Object.assign(ACTIONS, {
   'qt-sort'(el) { const t = S.qt || (S.qt = { f: {}, s: { c: 'spec', d: 1 } }), c = el.dataset.c; t.s = { c, d: t.s.c === c && c !== 'spec' ? -t.s.d : 1 }; render(); },
   'qt-clear'() { if (S.qt) S.qt.f = {}; S.filters.qModel = ''; render(); }
+});
+
+// 15/12: a car invoiced with no AT form: the seller from IDS (often the admin who keyed it) can be set to the real seller by
+// the branch admin / manager / executive. Kept per IDS booking number in ids/bkfix (the same place as the IDS-booking fixes)
+function invSalesCell(inv) {
+  const can = perms().write && canAllocBr(inv.br), cur = inv.sales || '', was = inv.salesIds;
+  const note = was ? ` <span class="text-xs text-muted">(แก้ในเว็บ · ใน IDS: ${esc(was)})</span>` : ' <span class="text-xs text-muted">(ตาม IDS)</span>';
+  if (!can) return esc(cur || '–') + note;
+  return `<select class="text-sm p-1 rounded border border-line" style="background:var(--surface)" data-invsales="${esc(String(inv.no))}" data-was="${esc(cur)}" aria-label="เซลล์เจ้าของเคส">${opt([...new Set([cur, ...salesNames(true)].filter(Boolean))], cur, '–')}</select>${note}
+    <div class="text-xs text-muted">ใบจอง IDS ${esc(String(inv.no))} · เปลี่ยนแล้วยอดขาย/รายงานนับให้เซลล์ที่เลือก · ค่าคอมต้องลงใบจองในเว็บ</div>`;
+}
+document.addEventListener('change', async ev => {
+  const t = ev.target; if (!t || !t.dataset || !t.dataset.invsales) return;
+  const no = t.dataset.invsales, v = t.value || '', was = t.dataset.was || '';
+  const D = derive(), inv = (D.X.inv || []).find(i => String(i.no || '') === no);
+  if (!inv || !(perms().write && canAllocBr(inv.br)) || !v || v === was) return;
+  const ids = inv.salesIds || was;
+  const ok = await idsFixWrite(no, x => ({ ...x, set: { ...(x.set || {}), sales: v === ids ? undefined : v } }), 'แก้เซลล์ (ใบกำกับ)', `เซลล์ ${was || '–'} → ${v} · ใบกำกับ ${inv.inv || ''} · ${inv.cust || ''}`);
+  if (ok) { toast(`เปลี่ยนเซลล์ของใบจอง IDS ${no} เป็น ${v} แล้ว`); render(); }
 });

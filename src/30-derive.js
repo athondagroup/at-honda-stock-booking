@@ -77,7 +77,11 @@ function derive() {
 }
 function deriveNow(key) {
   const today = todayISO(), X0 = idsData(), rpFile = (S.ref.get('honda_rpt') || {}).v || {};
-  const X = Object.keys(rpFile).length ? { ...X0, inv: X0.inv.map(i => invByFile(i, rpFile)) } : X0;   // invoice month = the month of Honda's campaign file (2/11)
+  const X1 = Object.keys(rpFile).length ? { ...X0, inv: X0.inv.map(i => invByFile(i, rpFile)) } : X0;   // invoice month = the month of Honda's campaign file (2/11)
+  // 15/12: the seller typed in the web for an IDS booking number (ids/bkfix) also replaces the seller on its invoice (DL):
+  // a car sold with no AT form counts for the real seller, not the admin who keyed it in IDS
+  const fxm = typeof idsFixMap === 'function' ? idsFixMap() : {}, fxS = i => { const f = i && i.no && fxm[String(i.no)]; return f && f.set && f.set.sales && f.set.sales !== i.sales ? f.set.sales : null; };
+  const X = X1.inv.some(fxS) ? { ...X1, inv: X1.inv.map(i => { const v = fxS(i); return v ? { ...i, salesIds: i.sales, sales: v } : i; }) } : X1;
   const invByVin = new Map();
   // latest invoice per car; on the same date the sale to a customer wins over the sale between AT Honda branches
   // (PSC sells to SPH on 31/03 and SPH sells to the customer the same day: the car is SPH's customer's)
