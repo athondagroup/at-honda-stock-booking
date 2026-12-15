@@ -230,7 +230,7 @@ document.addEventListener('change', async ev => {
   const t = ev.target; if (!t || !t.dataset || !t.dataset.cm || !perms().approve) return;
   const id = t.dataset.cm, v = t.value || null;
   const r = await saveBk(id, 'เดือนเบิกค่าคอม', v ? `นับในเดือน ${fmtM(v)}` : 'นับตามเดือนชำระครบ', x => { if (v) x.comm_month = v; else delete x.comm_month; });
-  if (r) { toast(v ? `เบิกค่าคอมคันนี้ในเดือน ${fmtM(v)}` : 'เบิกค่าคอมตามเดือนใบกำกับ (ยังไม่มีใบกำกับ = ยังไม่เบิก)'); render(); }
+  if (r) { toast(v ? `เบิกค่าคอมคันนี้ในเดือน ${fmtM(v)}` : 'เบิกค่าคอมตามเดือนที่ชำระครบ (ไม่มีข้อมูลชำระ = เดือนใบกำกับ)'); render(); }
 });
 // no trade-in recorded: open the booking with its trade-in box ready to fill (11/11)
 Object.assign(ACTIONS, { 'pm-trade'(el) { ACTIONS['at-open']({ dataset: { id: el.dataset.id } }); if (S.modal) { S.modal.tradeEdit = true; S.modal.tr = null; if (typeof tradeFilesClear === 'function') tradeFilesClear(); render(); } } });
