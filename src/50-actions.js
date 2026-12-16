@@ -869,6 +869,7 @@ const ACTIONS = {
       delete S.modal.assign_pre; delete S.modal.assign_pre_note; delete S.modal.assign_vin; render();
     }
   },
+  'po-foc-sync'(el) { const m = S.modal, i = Number(el.dataset.i); if (!m || !m.po || !m.po.items[i]) return; m.po.items[i].cost = Number(el.dataset.v) || 0; toast('อัปเดตทุนตามรายการ FOC แล้ว · กดบันทึกใบสั่งแต่งรถ'); render(); },
   'po-open'(el) { const a = atById(el.dataset.id); if (!a) return; const fix = S.modal && S.modal.fix; S.modal = { kind: 'at', id: a.id, po: poDraft(a), poq: '', ...(fix === a.id ? { fix } : {}) }; render(); },
   'po-back'() { if (S.modal.ret) { S.modal = S.modal.ret; render(); return; } S.modal.po = null; render(); },
   'po-add'(el) {

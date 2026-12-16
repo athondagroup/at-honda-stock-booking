@@ -71,7 +71,14 @@ function bookPrice(a, D, vin0) {
   const v = atVin(a) || vin0 || null, car = v && D && (D.cars.get(v) || (typeof carAny === 'function' ? carAny(v, D) : null));
   // the allocated car is a "ราคาเดิม" car: its old price, whatever was snapshotted at booking time
   if (carOldPrice(car) || r.price_old) { const p = priceOf(a.model, a.grade, a.color, (car && car.year) || r.list_price_year || null, true); if (p && p.isOld) return { price: p.price, src: `ราคาเดิม (รถคันนี้${carCode(car) ? ' · Model code ' + carCode(car) : ''})`, exact: p.exact }; }
-  if (r.list_price) return { price: Number(r.list_price), src: 'ราคาตอนจอง' };
+  // 16/12: a price snapshot that is not this colour's price (the quotation was made for another colour, e.g. PMW 739,000 for an MTG car):
+  // the price of the colour booked
+  if (r.list_price) { const q = priceOf(a.model, a.grade, a.color, r.list_price_year || (car && car.year) || null);
+    const lp = Number(r.list_price), G = priceGroups(), all = (G.get('=' + a.model + '|' + gradeExact(a.grade)) || G.get(a.model + '|' + gradeLoose(a.grade)) || []).filter(p => (p.year || 0) === (q ? q.year || 0 : -1)), cc = String(a.color || '').toUpperCase();
+    // only when the snapshot is another colour's price and never this colour's (a price list raised after booking keeps the booking's price)
+    const otherColour = all.some(p => p.color !== cc && p.price === lp) && !all.some(p => p.color === cc && p.price === lp);
+    if (q && q.exact && q.price && lp !== q.price && lp !== q.old && otherColour) return { price: q.price, src: `ใบราคา สี ${a.color} (ราคาตอนจอง ${money(r.list_price)} ไม่ใช่ราคาของสีนี้)`, exact: true, snapWrong: Number(r.list_price) };
+    return { price: Number(r.list_price), src: 'ราคาตอนจอง' }; }
   const p = priceOf(a.model, a.grade, a.color, (car && car.year) || null);
   return p ? { price: p.price, src: car && car.year ? `ใบราคา MY'${String(p.year).slice(-2)}` : 'ใบราคาปัจจุบัน', exact: p.exact } : null;
 }
