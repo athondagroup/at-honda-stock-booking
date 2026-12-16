@@ -100,7 +100,10 @@
   // หน้าเว็บโหลดทุก collection ใหม่ทั้งก้อน เช่น quotes 3 MB+ ~1,700 ครั้ง/วัน)
   // ตอนนี้: เก็บสำเนาไว้ในเครื่อง (IndexedDB แยกตามผู้ใช้) แล้วถามเฉพาะแถวที่ updated_at ใหม่กว่าที่เคยเห็น + แถวที่ถูกลบ (docs_gone)
   // โหลดเต็มครั้งแรก ทุก 7 วัน หรือเมื่อถามแบบเฉพาะที่เปลี่ยนไม่ได้ · ผลที่แอปเห็นเหมือนเดิม (ส่งให้แอปหลังได้ข้อมูลล่าสุดแล้วเท่านั้น)
-  const SYNC_OVERLAP = 5 * 60e3, FULL_EVERY = 7 * 864e5;
+  // 16/12: ยังเกิน เพราะ (1) ทุกรอบส่งแถวในช่วง 5 นาทีสุดท้ายซ้ำทั้งก้อน (ids ~220 KB × ~200 รอบ/วัน)
+  // (2) ถามไม่สำเร็จครั้งเดียวก็โหลดใหม่ทั้งก้อน (3) โหลดเต็มทุก 7 วัน · ตอนนี้: ถามแค่ id + เวลาแก้ในช่วงนั้นก่อน
+  // แล้วดึงเฉพาะแถวที่ใหม่กว่าสำเนาในเครื่องจริง ๆ · ถามไม่สำเร็จ = ใช้สำเนาเดิม ลองใหม่รอบหน้า · โหลดเต็มทุก 30 วัน
+  const SYNC_OVERLAP = 5 * 60e3, FULL_EVERY = 30 * 864e5;
   let UID = '', chanBroken = false;
   const idb = (() => {
     let p = null;
@@ -120,10 +123,10 @@
   const msOf = t => { const n = Date.parse(t || ''); return isNaN(n) ? 0 : n; };
   const store = {}; // col -> { map: id → data, at: id → updated_at (ms), wm, full, run }
   const stOf = col => store[col] || (store[col] = { map: null, at: new Map(), wm: 0, full: 0, last: 0, run: null, saveT: null });
-  async function fetchRows(col, since) {
+  async function fetchRows(col, since, sel) {
     const out = []; let from = 0;
     for (;;) {
-      let q = sb.from('docs').select(SYNC_SELECT(col)).eq('col', col);
+      let q = sb.from('docs').select(sel || SYNC_SELECT(col)).eq('col', col);
       q = SYNC_FILTER(col, q);
       if (since) q = q.gte('updated_at', since);
       const { data, error } = await q.order('id').range(from, from + 999);
@@ -132,6 +135,16 @@
       if (data.length < 1000) return out;
       from += 1000;
     }
+  }
+  // whole rows for these ids only (100 to a request so the address stays short)
+  async function fetchByIds(col, ids) {
+    const out = [];
+    for (let i = 0; i < ids.length; i += 100) {
+      const { data, error } = await SYNC_FILTER(col, sb.from('docs').select(SYNC_SELECT(col)).eq('col', col)).in('id', ids.slice(i, i + 100));
+      if (error) throw err(error);
+      out.push(...data);
+    }
+    return out;
   }
   async function fetchGone(col, since) {
     const { data, error } = await sb.from('docs_gone').select('id').eq('col', col).gte('at', since);
@@ -176,8 +189,13 @@
       else {
         const since = new Date(st.wm - SYNC_OVERLAP).toISOString();
         let rows, gone;
-        try { [rows, gone] = await Promise.all([fetchRows(col, since), fetchGone(col, since)]); }
-        catch (e) { await fullLoad(st, col); st.last = Date.now(); saveSoon(col); return { map: st.map, changed: true }; }
+        try {
+          let heads;
+          [heads, gone] = await Promise.all([fetchRows(col, since, 'id,updated_at'), fetchGone(col, since)]);
+          const need = heads.filter(r => !st.map.has(r.id) || msOf(r.updated_at) > (st.at.get(r.id) || 0)).map(r => r.id);
+          rows = need.length ? await fetchByIds(col, need) : [];
+        }
+        catch (e) { return { map: st.map, changed }; } // keep the local copy; the next round (tab back, online, Realtime) asks again
         const live = new Set(rows.map(r => r.id));
         gone.forEach(g => { if (!live.has(g.id) && st.map.has(g.id)) { st.map.delete(g.id); st.at.delete(g.id); changed = true; } });
         rows.forEach(r => {
