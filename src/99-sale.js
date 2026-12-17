@@ -89,8 +89,12 @@ function saleAppData(a, D) {
   const extra = xpArr(d.extra_pay).filter(y => y && num(y.v));
   const fnA = (typeof fnAmount === 'function' ? fnAmount(d) : 0) || num(d.fn_amt);
   const ymd = todayISO().replace(/-/g, '');
+  // 18/12: once the manager / executive approves the commission sheet holding this car, the sheet becomes ใบอนุมัติค่าคอม
+  const cmo = typeof claimMonthOf === 'function' ? claimMonthOf(a, D) : null, cR = cmo && cmo.m, run = cR && typeof crunDoc === 'function' ? crunDoc(cR, a.sales || '') : {};
+  const cst = ['mgr_ok', 'exec_ok', 'exec_edit'].includes(run.state) && Array.isArray(run.car_ids) && run.car_ids.includes(a.id) ? run.state : null;
+  const ca = cst ? { st: cst, R: cR, mgrBy: run.mgr_by || run.checked_by || '', mgrAt: run.mgr_at || run.checked_at || '', execBy: cst === 'mgr_ok' ? '' : run.exec_by || '', execAt: cst === 'mgr_ok' ? '' : run.exec_at || '' } : null;
   return {
-    conf, confBy: cf && cf.role ? cf.role : '', br: a.br,
+    conf, confBy: cf && cf.role ? cf.role : '', br: a.br, ca,
     no: `SA-${ymd}-${String(a.no || a.id).replace(/\W/g, '').slice(-4)}`,
     info: [['เลขที่', `SA-${ymd}-${String(a.no || a.id).replace(/\W/g, '').slice(-4)}`, 'วันที่พิมพ์', thDate(todayISO()), 'วันที่จอง', thDate(a.date)],
       ['ชื่อลูกค้า', a.cust || '–', 'โทรศัพท์', r.phone || '–', 'กำหนดรับรถ', r.delivery_plan ? thDate(r.delivery_plan) : '–'],
@@ -141,11 +145,12 @@ function saleAppPaint(D0) {
     const wrap = (t, w) => docWrap(ctx, t, w);
     const head = (t, right) => { y += 8; font(13, 700); tx(t, M, y); if (right) { font(10); tx(right, M + W, y + 2, { a: 'right', c: '#444' }); } y += 18; hl(M, M + W, y, 1.5); y += 7; };
     // header: company + sheet name (left), status box (right)
-    font(17, 700); tx(brCompanyName(D0.br), M, y); font(12, 700); tx('ใบอนุมัติการขาย (เบิกค่าคอม)', M, y + 25); const sw = (font(12, 700), ctx.measureText('ใบอนุมัติการขาย (เบิกค่าคอม)').width);
-    font(10); tx(' · SALES APPROVAL · เอกสารภายใน ห้ามส่งให้ลูกค้า', M + sw, y + 27, { c: '#444' });
+    const CA = D0.ca, hd = CA ? 'ใบอนุมัติค่าคอม' : 'ใบอนุมัติการขาย (เบิกค่าคอม)', ok = CA ? CA.st !== 'exec_edit' : D0.conf;
+    font(17, 700); tx(brCompanyName(D0.br), M, y); font(12, 700); tx(hd, M, y + 25); const sw = (font(12, 700), ctx.measureText(hd).width);
+    font(10); tx(` · ${CA ? 'COMMISSION APPROVAL' : 'SALES APPROVAL'} · เอกสารภายใน ห้ามส่งให้ลูกค้า`, M + sw, y + 27, { c: '#444' });
     const bw = 262, bh = 52, bx = M + W - bw;
-    if (draw) { ctx.save(); ctx.fillStyle = D0.conf ? '#e8f5ec' : '#fff4c2'; ctx.fillRect(bx, y - 4, bw, bh); ctx.strokeStyle = D0.conf ? '#2e7d4f' : '#b58a00'; ctx.lineWidth = 2.5; ctx.strokeRect(bx, y - 4, bw, bh); ctx.restore(); }
-    font(15, 700); tx('ใบอนุมัติการขาย', bx + bw / 2, y + 4, { a: 'center' }); font(9.5, 700); tx(D0.draft ? 'ฉบับร่าง · ยังไม่ออกใบกำกับ' : D0.conf ? 'ผู้จัดการยืนยันแล้ว · ใช้เบิกค่าคอมได้' : 'ยังไม่ยืนยันในระบบ · รอผู้จัดการยืนยันก่อนเบิกค่าคอม', bx + bw / 2, y + 27, { a: 'center' });
+    if (draw) { ctx.save(); ctx.fillStyle = ok ? '#e8f5ec' : '#fff4c2'; ctx.fillRect(bx, y - 4, bw, bh); ctx.strokeStyle = ok ? '#2e7d4f' : '#b58a00'; ctx.lineWidth = 2.5; ctx.strokeRect(bx, y - 4, bw, bh); ctx.restore(); }
+    font(15, 700); tx(CA ? 'ใบอนุมัติค่าคอม' : 'ใบอนุมัติการขาย', bx + bw / 2, y + 4, { a: 'center' }); font(9.5, 700); tx(CA ? (CA.st === 'mgr_ok' ? 'ผจก. อนุมัติแล้ว · รอผู้บริหาร' : CA.st === 'exec_ok' ? 'ผจก. / ผู้บริหาร อนุมัติแล้ว' : 'ผู้บริหารกำลังแก้ไข · รออนุมัติอีกครั้ง') : D0.draft ? 'ฉบับร่าง · ยังไม่ออกใบกำกับ' : D0.conf ? 'ผู้จัดการยืนยันแล้ว · ใช้เบิกค่าคอมได้' : 'ยังไม่ยืนยันในระบบ · รอผู้จัดการยืนยันก่อนเบิกค่าคอม', bx + bw / 2, y + 27, { a: 'center' });
     y += bh + 2; hl(M, M + W, y, 2); y += 10;
     // label / value grid in three pairs
     const grid = rows => { const CW = [W * 0.37, W * 0.3, W * 0.33], LW = [86, 66, 92]; rows.forEach(r => { let h = 16; for (let i = 0; i < 3; i++) { const x = M + CW.slice(0, i).reduce((n, v) => n + v, 0), cw = CW[i], lw = LW[i]; font(10.5); tx(r[i * 2], x, y, { c: '#555' }); font(10.5, 700); const ls = wrap(r[i * 2 + 1], cw - lw - 8); ls.forEach((ln, j) => tx(ln, x + lw, y + j * 15)); h = Math.max(h, ls.length * 15 + 2); } y += h + 2; }); };
@@ -202,9 +207,10 @@ function saleAppPaint(D0) {
       const per = 4, cw2 = W / per; D0.cost.rows.forEach((r, i) => { const x = M + (i % per) * cw2; font(10.5); tx(r[0], x, y, { c: '#222' }); tx(r[1], x + cw2 - 10, y, { a: 'right' }); if (i % per === per - 1 || i === D0.cost.rows.length - 1) y += 17; });
     }
     // signatures + foot
-    y += 26; const sgw = (W - 40) / 3; [['ที่ปรึกษาการขาย', D0.sales], ['ผู้จัดการฝ่ายขาย (อนุมัติ)', D0.conf ? D0.confBy.replace(/\s*\(.*$/, '') : ''], ['ผู้บริหาร (อนุมัติ)', '']].forEach(([l, nm], i) => { const x = M + i * (sgw + 20); hl(x, x + sgw, y, 1); font(10.5); tx(`( ${nm || '                        '} )`, x + sgw / 2, y + 8, { a: 'center' }); font(10.5, 700); tx(l, x + sgw / 2, y + 24, { a: 'center' }); font(10); tx('วันที่ ....../....../......', x + sgw / 2, y + 40, { a: 'center' }); });
+    y += 26; const sgw = (W - 40) / 3; const sd = v => v ? `วันที่ ${thDate(String(v).length > 10 ? new Date(new Date(v).getTime() + 7 * 3600e3).toISOString().slice(0, 10) : v)}` : 'วันที่ ....../....../......';
+    [['ที่ปรึกษาการขาย', D0.sales, ''], ['ผู้จัดการฝ่ายขาย (อนุมัติ)', CA ? CA.mgrBy : D0.conf ? D0.confBy.replace(/\s*\(.*$/, '') : '', CA ? CA.mgrAt : ''], ['ผู้บริหาร (อนุมัติ)', CA ? CA.execBy : '', CA ? CA.execAt : '']].forEach(([l, nm, dt], i) => { const x = M + i * (sgw + 20); hl(x, x + sgw, y, 1); font(10.5); tx(`( ${nm || '                        '} )`, x + sgw / 2, y + 8, { a: 'center' }); font(10.5, 700); tx(l, x + sgw / 2, y + 24, { a: 'center' }); font(10); tx(sd(dt), x + sgw / 2, y + 40, { a: 'center' }); });
     y += 60; hl(M, M + W, y, 1); y += 6; font(9);
-    tx(`ใบอนุมัติการขายจากเว็บ AT Stock ณ วันที่ ${thDate(todayISO())} · ${D0.conf ? 'ตัวเลขตามเงื่อนไขการขายและใบสั่งแต่งที่ผู้จัดการยืนยันแล้ว · ใช้เบิกค่าคอม' : 'ยังไม่ยืนยันในระบบ ตัวเลขอาจเปลี่ยนได้จนกว่าผู้จัดการยืนยัน'}${D0.has ? '' : ' · ใบจองนี้ยังไม่ได้ใส่เงื่อนไขการขาย'} · เอกสารภายใน ห้ามส่งให้ลูกค้า`, M, y, { c: '#333' });
+    tx(CA ? `ใบอนุมัติค่าคอมจากเว็บ AT Stock ณ วันที่ ${thDate(todayISO())} · ${CA.st === 'exec_edit' ? `ผู้บริหารกำลังแก้ไขใบสรุปรอบ ${fmtM(CA.R)} หลังอนุมัติ` : `อนุมัติค่าคอมแล้ว รอบ ${fmtM(CA.R)} โดย ${[CA.mgrBy && 'ผจก. ' + CA.mgrBy, CA.execBy && 'ผู้บริหาร ' + CA.execBy].filter(Boolean).join(' · ') || '–'}`} · เอกสารภายใน ห้ามส่งให้ลูกค้า` : `ใบอนุมัติการขายจากเว็บ AT Stock ณ วันที่ ${thDate(todayISO())} · ${D0.conf ? 'ตัวเลขตามเงื่อนไขการขายและใบสั่งแต่งที่ผู้จัดการยืนยันแล้ว · ใช้เบิกค่าคอม' : 'ยังไม่ยืนยันในระบบ ตัวเลขอาจเปลี่ยนได้จนกว่าผู้จัดการยืนยัน'}${D0.has ? '' : ' · ใบจองนี้ยังไม่ได้ใส่เงื่อนไขการขาย'} · เอกสารภายใน ห้ามส่งให้ลูกค้า`, M, y, { c: '#333' });
     return y + 30;
   };
 }
@@ -212,8 +218,8 @@ function saleAppPaint(D0) {
 function saleAppEarly(a) { const po = ((a.rec.flow || {}).po) || null; return !isSales() && S.role.role !== 'admin' && canApproveBr(a.br) && !!(po && Array.isArray(po.items) && po.items.length); }
 function printSaleApp(a, D) {
   const s0 = saleSum(a, D), draft = !(s0.idate || s0.ddate || a.done), D0 = { ...saleAppData(a, D), draft };
-  const spec = { title: draft ? 'ใบอนุมัติการขาย (เบิกค่าคอม) · ฉบับร่าง · ยังไม่ออกใบกำกับ' : 'ใบอนุมัติการขาย (เบิกค่าคอม)', onePage: true, margin: 38, blocks: [], paint: saleAppPaint(D0) };   // 14/12: 1 cm sides
-  openDoc(spec, docName('ใบอนุมัติการขาย', a.cust, todayISO()), { kind: 'at', id: a.id });
+  const spec = { title: D0.ca ? 'ใบอนุมัติค่าคอม' : draft ? 'ใบอนุมัติการขาย (เบิกค่าคอม) · ฉบับร่าง · ยังไม่ออกใบกำกับ' : 'ใบอนุมัติการขาย (เบิกค่าคอม)', onePage: true, margin: 38, blocks: [], paint: saleAppPaint(D0) };   // 14/12: 1 cm sides
+  openDoc(spec, docName(D0.ca ? 'ใบอนุมัติค่าคอม' : 'ใบอนุมัติการขาย', a.cust, todayISO()), { kind: 'at', id: a.id });
 }
 Object.assign(ACTIONS, {
   'sale-terms'() { const t = document.querySelector('#modal-root [data-deal-box]') || document.querySelector('#modal-root [data-flow-steps]'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
