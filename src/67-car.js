@@ -17,12 +17,14 @@ function carHist(vin, D) {
 }
 // any car the system knows: in stock, delivered, taken out, or only in the DL file (invoiced cars IDS has dropped from Stock)
 function carAny(vin, D) {
+  // 18/12: a car with no model year (sold / out of the stock file) takes it from the car history, so prices follow its own model year
+  const lgY = () => typeof carlogAll === 'function' ? ((carlogAll().get(vin) || {}).e || {}).y || null : null;
   const c = D.cars.get(vin) || D.deliveredOut.find(x => x.vin === vin) || D.removed.find(x => x.vin === vin);
-  if (c) return c;
+  if (c) { const y = !c.year && lgY(); return y ? { ...c, year: y } : c; }
   const i = D.invByVin.get(vin); if (!i) return null;
   const q = D.quota.find(x => x.vin === vin);
   return { vin, br: i.br, model: i.model, grade: i.grade, color: i.color, spec: specKey(i.model, i.grade, i.color), ref: q ? q.ref : null, status: i.company ? 'company' : i.ddate ? 'delivered' : 'invoiced',
-    src: 'DL (ไม่อยู่ในไฟล์ Stock IDS)', age: null, lock: null, temps: [], cust: i.cust, bkno: i.no, fromInv: true };
+    year: lgY(), src: 'DL (ไม่อยู่ในไฟล์ Stock IDS)', age: null, lock: null, temps: [], cust: i.cust, bkno: i.no, fromInv: true };
 }
 // the car window's own lookup (13/10 → 26/10): cars IDS has dropped (delivered, taken out) never went through the status/age pass in derive,
 // so they are completed here; a VIN known only from a booking or a keyed record still gets a window instead of "not found"

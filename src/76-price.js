@@ -68,7 +68,7 @@ function priceText(p) { return p ? `${money(p.price)} บาท${p.isOld ? ' (�
 // the price of one booking: what it was booked at, else the price list for the allocated car's model year (else the newest year)
 function bookPrice(a, D, vin0) {
   const r = a.rec || {};
-  const v = atVin(a) || vin0 || null, car = v && D && (D.cars.get(v) || (typeof carAny === 'function' ? carAny(v, D) : null));
+  const v = atVin(a) || vin0 || null, car = v && D && (typeof carAny === 'function' ? carAny(v, D) : D.cars.get(v));
   // the allocated car is a "ราคาเดิม" car: its old price, whatever was snapshotted at booking time
   if (carOldPrice(car) || r.price_old) { const p = priceOf(a.model, a.grade, a.color, (car && car.year) || r.list_price_year || null, true); if (p && p.isOld) return { price: p.price, src: `ราคาเดิม (รถคันนี้${carCode(car) ? ' · Model code ' + carCode(car) : ''})`, exact: p.exact }; }
   // 16/12: a price snapshot that is not this colour's price (the quotation was made for another colour, e.g. PMW 739,000 for an MTG car):
