@@ -45,6 +45,7 @@ function renderModal(D) {
   else if (m.kind === 'crmove') body = crMoveModal(m, D);
   else if (m.kind === 'crback') body = crBackModal(m, D);
   else if (m.kind === 'crprint') body = crPrintModal(m, D);
+  else if (m.kind === 'usel') { body = uselModal(m); wide = true; }
   else if (m.kind === 'crxedit') body = crXEditModal(m, D);
   else if (m.kind === 'crcsi') body = crCsiModal(m, D);
   else if (m.kind === 'catedit') { body = catEditModal(m); wide = true; }
@@ -313,6 +314,8 @@ function prepareUploads(results) {
     else if (r.src === 'quota') r.diff = { prevN: X.quota.filter(q => q.br === r.br && r.months.includes(q.m)).length, baseSample: !X.src[r.br].quota.length };
     else { r.diff = invDiff(r); r.nameChoice = r.diff.lost.length ? (r.nameChoice || null) : null; }
     if (['stock', 'booking', 'quota'].includes(r.src) && !r.older) r.keep = uplKeepCalc(r, D, results); else r.keep = null;
+    // 18/12: a Google Sheet tab starts as "เลือกรายการเอง" (a sheet copy can be older than the web)
+    if (r.file === 'Google Sheet' && typeof uselOn === 'function' && uselOn(r)) { r.mode = 'select'; r.on = true; }
   }
 }
 function uplNeedsChoice(r) { return r.src === 'invoice' && r.diff && r.diff.lost && r.diff.lost.length && !r.nameChoice; }
@@ -338,18 +341,26 @@ async function saveUploads() {
         prevN: r.diff ? r.diff.prevN : null, add: r.diff ? r.diff.add : 0, upd: r.diff ? r.diff.upd : 0, names: r.diff && r.diff.lost.length ? r.nameChoice : null, out: [], inN: 0, ...actor() });
       ok++; continue;
     }
-    const parts = r.src === 'quota' ? r.months.map(m => ({ id: idsDocId('quota', r.br, m), m, rows: r.rows.filter(x => x.m === m) })) : [{ id: idsDocId(r.src, r.br), m: null, rows: r.rows }];
+    // 18/12: "เลือกรายการเอง": only the ticked changes, worked out before anything is written
+    const US = typeof uselMode === 'function' && uselMode(r) ? { parts: uselParts(r).map(p => ({ ...p, rows: uselRows(r, p) })), outs: uselOuts(r), moves: uselMoves(r), inN: uselDiff(r).items.filter(x => x.on && ['new', 'move', 'stale'].includes(x.g)).length } : null;
+    const parts = US ? US.parts : r.src === 'quota' ? r.months.map(m => ({ id: idsDocId('quota', r.br, m), m, rows: r.rows.filter(x => x.m === m) })) : [{ id: idsDocId(r.src, r.br), m: null, rows: r.rows }];
     for (const part of parts) {
-      let rows = uplKeepRows(r, part.rows);
+      let rows = US ? part.rows : uplKeepRows(r, part.rows);
       // "เฉพาะบางคัน" (10/11): the rows of this file go on top of what is stored; the others stay untouched
-      if (uplPartial(r)) { const key = x => r.src === 'stock' ? x.vin : r.src === 'booking' ? String(x.no) : x.ref, m = new Map(unpack(S.ids.get(part.id)).map(x => [key(x), x])); rows.forEach(x => m.set(key(x), { ...(m.get(key(x)) || {}), ...x })); rows = [...m.values()]; }
-      const mk = () => ({ src: r.src, br: r.br, m: part.m, asof: r.asof, file: r.file, sheet: r.sheet, n: rows.length, ...pack(r.src, rows), warn: r.warn.slice(0, 20), ...actor() });
+      if (!US && uplPartial(r)) { const key = x => r.src === 'stock' ? x.vin : r.src === 'booking' ? String(x.no) : x.ref, m = new Map(unpack(S.ids.get(part.id)).map(x => [key(x), x])); rows.forEach(x => m.set(key(x), { ...(m.get(key(x)) || {}), ...x })); rows = [...m.values()]; }
+      const asof0 = US && S.ids.get(part.id) && S.ids.get(part.id).asof > (r.asof || '') ? S.ids.get(part.id).asof : r.asof;
+      const mk = () => ({ src: r.src, br: r.br, m: part.m, asof: asof0, file: r.file, sheet: r.sheet, n: rows.length, ...pack(r.src, rows), warn: r.warn.slice(0, 20), ...actor() });
       let doc = mk();
       if (utf8len(doc) > 250000) { toast(`ตาราง ${SRC_LABEL[r.src]} ${r.br} ใหญ่เกินที่ต้นแบบเก็บได้`, 'bad'); continue; }
       if (!await write('ids', part.id, doc)) { U.busy = false; render(); return; }
       await write('uploads', newId('uploads'), { src: r.src, br: r.br, m: part.m, asof: r.asof, file: r.file, sheet: r.sheet, n: rows.length,
-        prevN: r.diff ? r.diff.prevN : null, out: !uplPartial(r) && (r.src === 'stock' || r.src === 'booking') ? (r.diff?.out || []).slice(0, 300) : [], inN: r.diff?.inN || 0, mode: uplPartial(r) ? 'partial' : 'full', ...actor() });
+        prevN: r.diff ? r.diff.prevN : null, out: US ? US.outs.slice(0, 300) : !uplPartial(r) && (r.src === 'stock' || r.src === 'booking') ? (r.diff?.out || []).slice(0, 300) : [], inN: US ? US.inN : r.diff?.inN || 0, mode: US ? 'select' : uplPartial(r) ? 'partial' : 'full', ...actor() });
       ok++;
+    }
+    if (US) {
+      if (r.src === 'stock' && US.moves.length && !await uselDropMoved(r, US.moves)) { U.busy = false; render(); return; }
+      // the car history sees what was really taken
+      r.rows = US.parts.flatMap(p => p.rows); if (r.diff) r.diff.out = US.outs;
     }
   }
   U.busy = false; U.results = [];

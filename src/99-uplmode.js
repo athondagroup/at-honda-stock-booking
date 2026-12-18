@@ -3,7 +3,7 @@
 // "เฉพาะบางคัน": new rows are added, rows already stored are updated, nothing else is touched (no "รอตรวจ", no alerts).
 // "ไฟล์ทั้งหมด" with fewer than half of what the web has asks first. A whole Google Sheet tab is always the whole branch.
 // Only function declarations here: the first render runs before this part of the file.
-function uplModeOn(r) { return !!(r && (r.src === 'stock' || r.src === 'booking') && r.diff && !r.error && r.file !== 'Google Sheet'); }
+function uplModeOn(r) { return !!(r && (r.src === 'stock' || r.src === 'booking') && r.diff && !r.error && r.file !== 'Google Sheet' && r.mode !== 'select'); }
 function uplPartial(r) { return uplModeOn(r) && r.mode === 'partial'; }
 function uplModeAsk(r) { return uplModeOn(r) && r.mode !== 'partial' && !r.fullOk && r.diff.prevN > 4 && r.rows.length * 2 < r.diff.prevN; }
 function uplModeCell(r, i) {

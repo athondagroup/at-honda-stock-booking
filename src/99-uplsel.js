@@ -1,0 +1,112 @@
+// ------------------------------------------------------------------ Choose what to take from a table (ตกลง 18/12)
+// "เลือกรายการเอง": the table is compared with what the web holds, row by row, and every difference is listed in groups:
+// new rows, rows with changed cells (old → new), cars that moved between branches, cars found in two branches, rows the
+// table no longer has, and rows that look older than the web (already invoiced / delivered). Only the ticked ones are saved;
+// the rest of the web's data stays as it is. A Google Sheet tab starts in this mode (a sheet copy can be older than the web).
+// Only function declarations / ACTIONS here: the first render runs before this part of the file.
+const USEL_F = {
+  stock: [['bkno', 'เลขใบจอง'], ['bknote', 'ข้อความช่องใบจอง'], ['cust', 'ลูกค้า'], ['ref', 'Ref'], ['alloc', 'วันจัดสรร'], ['bkdate', 'วันใบสั่งจอง'], ['consign', 'ฝากศูนย์'], ['stockin', 'Stock In'], ['prod', 'วันผลิต'], ['model', 'รุ่น'], ['grade', 'เกรด'], ['color', 'สี'], ['mcode', 'Model code'], ['engine', 'เลขเครื่อง'], ['sold', 'แจ้งขาย']],
+  booking: [['date', 'วันจอง'], ['cust', 'ลูกค้า'], ['sales', 'เซลล์'], ['ids', 'สถานะ IDS'], ['vin', 'VIN'], ['ref', 'Ref'], ['model', 'รุ่น'], ['grade', 'เกรด'], ['color', 'สี'], ['alloc', 'วันจัดสรร'], ['est', 'กำหนดรับ']],
+  quota: [['m', 'เดือนส่ง'], ['week', 'สัปดาห์'], ['vin', 'VIN'], ['vnote', 'ข้อความช่อง VIN'], ['model', 'รุ่น'], ['grade', 'เกรด'], ['color', 'สี'], ['dstock', 'Dealer Stock in'], ['ndc', 'NDC Out'], ['otype', 'Order type']]
+};
+const USEL_G = { move: ['ย้ายสาขา', 'neutral'], dup: ['พบซ้ำ 2 สาขา', 'bad'], new: ['เข้าใหม่', 'good'], chg: ['ข้อมูลเปลี่ยน', 'neutral'], stale: ['ข้อมูลในตารางเก่ากว่าเว็บ', 'warn'], out: ['หายจากตาราง', 'warn'] };
+const USEL_ORDER = ['dup', 'move', 'new', 'chg', 'stale', 'out'];
+function uselOn(r) { return !!(r && ['stock', 'booking', 'quota'].includes(r.src) && r.diff && !r.error && !r.block); }
+function uselMode(r) { return uselOn(r) && r.mode === 'select'; }
+const uselKey = (src, x) => String(src === 'stock' ? x.vin : src === 'booking' ? x.no : x.ref);
+const uselN = v => v === null || v === undefined || v === false ? '' : String(v).replace(/\s+/g, ' ').trim();
+function uselParts(r) { return r.src === 'quota' ? r.months.map(m => ({ id: idsDocId('quota', r.br, m), m, rows: r.rows.filter(x => x.m === m) })) : [{ id: idsDocId(r.src, r.br), m: null, rows: r.rows }]; }
+// every difference between the table and the web, worked out once per table
+function uselDiff(r) {
+  if (r.usel && r.usel.v === S.dataV) return r.usel;
+  const D = derive(), items = [], F = USEL_F[r.src], outBy = new Map(((r.diff && r.diff.out) || []).map(o => [String(r.src === 'stock' ? o.vin : o.no), o]));
+  // a car of this table held by another branch in the web
+  const otherStock = new Map(); if (r.src === 'stock') BRS.filter(b => b !== r.br).forEach(b => { const d = S.ids.get(idsDocId('stock', b)); unpack(d).forEach(c => c.vin && otherStock.set(c.vin, { br: b, asof: d.asof || null, c })); });
+  for (const part of uselParts(r)) {
+    const curDoc = S.ids.get(part.id), cur = new Map(unpack(curDoc).map(x => [uselKey(r.src, x), x])), now = new Map(uplKeepRows(r, part.rows).map(x => [uselKey(r.src, x), x]));
+    for (const [k, x] of now) {
+      const o = cur.get(k), oth = otherStock.get(k);
+      const inv = r.src === 'stock' ? D.invByVin.get(k) : r.src === 'booking' ? D.X.inv.find(i => i.no && String(i.no) === k && !i.company) : null;
+      if (!o) {
+        if (inv && (inv.ddate || inv.idate)) { items.push({ k, part: part.id, g: 'stale', on: false, row: x, why: inv.ddate ? `ส่งมอบแล้ว ${fmtD(inv.ddate)} (ใบกำกับ ${inv.inv || ''})` : `ออกใบกำกับแล้ว ${fmtD(inv.idate)}` }); continue; }
+        if (oth) { const newer = !!(r.asof && (!oth.asof || r.asof >= oth.asof)); items.push({ k, part: part.id, g: 'move', on: newer, row: x, from: oth.br, why: newer ? `ในเว็บอยู่สาขา ${oth.br} (ข้อมูล ${fmtD(oth.asof)}) · ตารางนี้ใหม่กว่า` : `ตารางนี้เก่ากว่า: เว็บย้ายไปสาขา ${oth.br} แล้ว (ข้อมูล ${fmtD(oth.asof)})` }); continue; }
+        items.push({ k, part: part.id, g: 'new', on: true, row: x }); continue;
+      }
+      if (oth) items.push({ k, part: part.id, g: 'dup', on: false, row: x, from: oth.br, why: `ในเว็บมีทั้งสาขา ${r.br} และ ${oth.br} · ติ๊ก = เก็บไว้ที่ ${r.br} และเอาออกจาก ${oth.br}` });
+      const fs = F.filter(([f]) => uselN(o[f]) !== uselN(x[f]) && !(uselN(x[f]) === '' && f !== 'bkno' && f !== 'cust' && f !== 'vin' && f !== 'vnote' && f !== 'bknote')).map(([f, l]) => [l, o[f], x[f]]);
+      if (fs.length) items.push({ k, part: part.id, g: 'chg', on: !r.older, row: x, old: o, fields: fs });
+    }
+    for (const [k, o] of cur) if (!now.has(k)) { const w = outBy.get(k); items.push({ k, part: part.id, g: 'out', on: false, row: o, why: w ? w.why : r.src === 'quota' ? 'ไม่อยู่ในตารางเดือนนี้' : 'ไม่อยู่ในตาราง', flag: !!(w && w.flag) }); }
+  }
+  const prevN = r.diff ? r.diff.prevN : 0, warn = [];
+  if (r.older) warn.push(`ตารางนี้เก่ากว่าข้อมูลในเว็บ (${r.older.replace(/^ไฟล์นี้/, '')}) · รายการที่เปลี่ยนจึงไม่ได้ติ๊กไว้ให้`);
+  if (prevN > 5 && r.rows.length < prevN * 0.7) warn.push(`ตารางมี ${r.rows.length} แถว แต่เว็บมี ${prevN} แถว · ตรวจว่าวาง/ดึงมาครบทุกแถว (แถวแรกหรือแถวสุดท้ายอาจหาย)`);
+  const lost = items.filter(x => x.g === 'out' && x.flag).length;
+  if (lost) warn.push(`มี ${lost} คันหายจากตารางโดยไม่รู้ว่าไปไหน · ถ้าวางจาก Excel ให้ตรวจว่าเลือกครบตั้งแต่แถวแรก`);
+  const stale = items.filter(x => x.g === 'stale' || (x.g === 'move' && !x.on)).length;
+  if (stale && !r.older) warn.push(`มี ${stale} รายการที่ตารางเก่ากว่าเว็บ (ส่งมอบ/ย้ายสาขาไปแล้ว) · ไม่ได้ติ๊กไว้ให้`);
+  const prevOn = r.usel ? new Map(r.usel.items.map(x => [x.g + '|' + x.k, x.on])) : null;
+  if (prevOn) items.forEach(x => { const p = prevOn.get(x.g + '|' + x.k); if (p !== undefined) x.on = p; });
+  r.usel = { v: S.dataV, items, warn };
+  return r.usel;
+}
+function uselCount(r) { const u = uselDiff(r); return { on: u.items.filter(x => x.on).length, all: u.items.length }; }
+function uselCell(r, i) {
+  if (!uselOn(r)) return '';
+  const sel = uselMode(r), u = sel ? uselDiff(r) : null, c = sel ? uselCount(r) : null;
+  return `<div class="mt-1 p-2 rounded" style="background:var(--surface-2)">
+    <label class="flex items-center gap-1"><input type="checkbox" data-act="usel-mode" data-i="${i}" ${sel ? 'checked' : ''}> <b>เลือกรายการเอง</b> <span class="text-muted">(ดูทุกจุดที่ต่างจากเว็บ แล้วติ๊กเฉพาะที่จะเอา)</span></label>
+    ${sel ? `<div class="mt-1">${USEL_ORDER.map(g => { const xs = u.items.filter(x => x.g === g); return xs.length ? `<span style="margin-right:.75rem;display:inline-block">${USEL_G[g][0]} <b>${xs.filter(x => x.on).length}/${xs.length}</b></span>` : ''; }).join('') || '<span class="text-muted">ไม่มีอะไรต่างจากเว็บ</span>'}</div>
+      ${u.warn.map(w => `<div class="mt-1" style="color:var(--warn)">${esc(w)}</div>`).join('')}
+      <button class="btn btn-dark btn-sm mt-1" data-act="usel-open" data-i="${i}">ดู / เลือกรายการ (${c.on} จาก ${c.all})</button>` : ''}</div>`;
+}
+function uselVal(v) { const s = uselN(v); return s ? (/^\d{4}-\d{2}-\d{2}$/.test(s) ? fmtD(s) : s === 'true' ? 'ใช่' : s) : '–'; }
+function uselModal(m) {
+  const r = S.upl.results[m.i]; if (!r || !uselOn(r)) return '<p>ไม่พบตาราง</p>';
+  const u = uselDiff(r), unit = r.src === 'stock' ? 'คัน' : r.src === 'booking' ? 'ใบ' : 'แถว', g0 = m.g || '';
+  const desc = x => {
+    const sp = [x.row.model, gradeShort ? gradeShort(x.row.model, x.row.grade) || x.row.grade : x.row.grade, x.row.color].filter(Boolean).join(' ');
+    const who = r.src === 'stock' ? [x.row.bkno || x.row.bknote, x.row.cust].filter(Boolean).join(' · ') : r.src === 'booking' ? [x.row.cust, x.row.sales && salesName(x.row.sales)].filter(Boolean).join(' · ') : [x.row.vin || x.row.vnote, fmtM(x.row.m)].filter(Boolean).join(' · ');
+    return `<b class="code">${esc(x.k)}</b> <span class="text-xs text-muted">${esc(sp)}${who ? ' · ' + esc(who) : ''}</span>`;
+  };
+  const groups = USEL_ORDER.filter(g => u.items.some(x => x.g === g) && (!g0 || g0 === g));
+  const body = groups.map(g => { const xs = u.items.map((x, j) => ({ x, j })).filter(y => y.x.g === g), on = xs.filter(y => y.x.on).length;
+    return `<div class="mb-3"><div class="flex flex-wrap items-center gap-2 py-1 border-b border-line">${chip(USEL_G[g][0], USEL_G[g][1])}<b>${on}/${xs.length}</b><span class="flex-1"></span><button class="btn btn-ghost btn-sm" data-act="usel-all" data-g="${g}" data-v="1">ติ๊กทั้งกลุ่ม</button><button class="btn btn-ghost btn-sm" data-act="usel-all" data-g="${g}" data-v="">เอาออกทั้งกลุ่ม</button></div>
+      ${xs.map(({ x, j }) => `<label class="flex items-start gap-2 py-1.5 border-b border-line text-sm" style="${g === 'dup' ? 'background:var(--bad-soft, var(--warn-soft))' : ''}"><input type="checkbox" class="mt-1" data-act="usel-one" data-j="${j}" ${x.on ? 'checked' : ''}><span class="min-w-0">${desc(x)}${g === 'move' ? ` <span class="text-xs">${esc(x.from)} → ${esc(r.br)}</span>` : ''}
+        ${x.fields ? `<div class="text-xs mt-0.5">${x.fields.map(([l, a, b]) => `<span style="margin-right:.75rem;display:inline-block">${esc(l)}: <span class="text-muted" style="text-decoration:line-through">${esc(uselVal(a))}</span> → <b>${esc(uselVal(b))}</b></span>`).join('')}</div>` : ''}
+        ${x.why ? `<div class="text-xs" style="color:var(--${x.flag || g === 'stale' || (g === 'move' && !x.on) ? 'warn' : 'muted'})">${esc(x.why)}</div>` : ''}</span></label>`).join('')}</div>`; }).join('');
+  const c = uselCount(r);
+  return `<h2 class="font-head text-xl font-semibold mb-1">เลือกรายการที่จะนำเข้า</h2>
+    <p class="text-sm text-muted mb-2">${SRC_LABEL[r.src]} ${esc(r.br)}${r.months.length ? ' · ' + r.months.map(fmtM).join(', ') : ''} · ${esc(r.file)} / ${esc(r.sheet)} · ข้อมูล ณ ${fmtD(r.asof)} · ติ๊กแล้ว ${c.on} จาก ${c.all} รายการ · ที่ไม่ติ๊ก เว็บใช้ข้อมูลเดิม</p>
+    ${u.warn.map(w => `<div class="p-2 rounded-lg mb-2 text-sm" style="background:var(--warn-soft);color:var(--warn)">${esc(w)}</div>`).join('')}
+    <div class="flex flex-wrap gap-1 mb-2"><button class="btn btn-sm ${!g0 ? 'btn-red' : 'btn-ghost'}" data-act="usel-g" data-g="">ทั้งหมด ${u.items.length}</button>${USEL_ORDER.filter(g => u.items.some(x => x.g === g)).map(g => `<button class="btn btn-sm ${g0 === g ? 'btn-red' : 'btn-ghost'}" data-act="usel-g" data-g="${g}">${USEL_G[g][0]} ${u.items.filter(x => x.g === g).length}</button>`).join('')}</div>
+    <div style="max-height:60vh;overflow:auto">${body || `<p class="text-sm text-muted">ไม่มี${unit}ที่ต่างจากเว็บ</p>`}</div>
+    <div class="flex flex-wrap gap-2 mt-3"><button class="btn btn-red" data-act="usel-close">ใช้ที่เลือก (${c.on} รายการ)</button><span class="text-xs text-muted self-center">ยังไม่บันทึก · กด "บันทึก" ในรายการตารางเพื่อบันทึกจริง</span></div>`;
+}
+// what is saved: the web's rows with the ticked changes applied; the other branch loses a car moved here
+function uselRows(r, part) {
+  const u = uselDiff(r), m = new Map(unpack(S.ids.get(part.id)).map(x => [uselKey(r.src, x), x]));
+  u.items.filter(x => x.on && x.part === part.id).forEach(x => { if (x.g === 'out') m.delete(x.k); else if (x.g !== 'dup') m.set(x.k, { ...(m.get(x.k) || {}), ...x.row }); });
+  return [...m.values()];
+}
+function uselMoves(r) { return uselDiff(r).items.filter(x => x.on && (x.g === 'move' || x.g === 'dup') && x.from).map(x => ({ vin: x.k, from: x.from })); }
+function uselOuts(r) { const on = new Set(uselDiff(r).items.filter(x => x.on && x.g === 'out').map(x => x.k)); return ((r.diff && r.diff.out) || []).filter(o => on.has(String(r.src === 'stock' ? o.vin : o.no))); }
+async function uselDropMoved(r, moves) {
+  const by = new Map(); moves.forEach(x => { (by.get(x.from) || by.set(x.from, new Set()).get(x.from)).add(x.vin); });
+  for (const [b, vins] of by) {
+    const id = idsDocId('stock', b), d = S.ids.get(id); if (!d) continue;
+    const rows = unpack(d).filter(c => !vins.has(c.vin));
+    if (!await write('ids', id, { ...d, n: rows.length, ...pack('stock', rows), ...actor() })) return false;
+    await write('uploads', newId('uploads'), { src: 'stock', br: b, m: null, asof: d.asof || null, file: r.file, sheet: r.sheet, n: rows.length, prevN: unpack(d).length,
+      out: [...vins].map(v => ({ vin: v, why: `ย้ายไปสาขา ${r.br} (เลือกจากตาราง ${r.br})`, flag: false })), inN: 0, mode: 'select-move', ...actor() });
+  }
+  return true;
+}
+Object.assign(ACTIONS, {
+  'usel-mode'(el) { const r = S.upl.results[Number(el.dataset.i)]; if (!r) return; r.mode = r.mode === 'select' ? 'full' : 'select'; if (r.mode === 'select' && r.older) r.on = true; render(); },
+  'usel-open'(el) { S.modal = { kind: 'usel', i: Number(el.dataset.i), g: '' }; render(); },
+  'usel-g'(el) { if (S.modal && S.modal.kind === 'usel') { S.modal.g = el.dataset.g || ''; render(); } },
+  'usel-one'(el) { const m = S.modal, r = m && S.upl.results[m.i]; if (!r) return; const x = uselDiff(r).items[Number(el.dataset.j)]; if (x) x.on = !x.on; render(); },
+  'usel-all'(el) { const m = S.modal, r = m && S.upl.results[m.i]; if (!r) return; uselDiff(r).items.filter(x => x.g === el.dataset.g).forEach(x => { x.on = !!el.dataset.v; }); render(); },
+  'usel-close'() { S.modal = null; render(); }
+});
