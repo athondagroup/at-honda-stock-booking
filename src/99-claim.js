@@ -134,7 +134,7 @@ function claimMgrView(D) {
   else if (tab === 'sum') body = crSheetMgr(D, st, '');
   else body = back.length ? `<div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr><th>เซลล์</th><th>ลูกค้า</th><th>เหตุผล</th><th>ส่งกลับเมื่อ</th></tr></thead><tbody>${back.map(x => `<tr class="cursor-pointer" data-act="at-open" data-id="${esc(x.a.id)}"><td>${salesName(x.a.sales)}</td><td>${esc(x.a.cust || '')}</td><td>${esc(x.c.back_why || '')}</td><td>${fmtDT(x.c.back_at)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="text-sm text-muted">ไม่มี</p>';
   return `<div class="flex flex-wrap items-center gap-3 mb-3"><h1 class="font-head text-2xl font-semibold flex-1">อนุมัติค่าคอม</h1>${claimRoundSel(D, st)}</div>
-    <div class="flex flex-wrap gap-2 mb-3">${tb('sheet', 'รอตรวจ', crSheetCount(D, st.round, 'sent'))}${tb('exec', 'รอผู้บริหาร', crSheetCount(D, st.round, 'mgr_ok') + (S.role.role === 'exec' ? crSheetCount(D, st.round, 'sent') : 0))}${tb('ready', 'เซลล์ยังไม่ส่ง', claimMgrRows(D, st.round).ready.length)}${tb('sum', 'ภาพรวมรอบ', 0)}</div>${body}`;
+    <div class="flex flex-wrap gap-2 mb-3">${tb('sheet', 'รอตรวจ', crSheetCount(D, st.round, 'sent'))}${tb('exec', 'รอผู้บริหาร', crSheetCount(D, st.round, 'mgr_ok') + (S.role.role === 'exec' ? crSheetCount(D, st.round, 'sent') : 0))}${tb('ready', 'เซลล์ยังไม่ส่ง', claimMgrRows(D, st.round).ready.length)}${tb('sum', 'ภาพรวม', 0)}</div>${body}`;
 }
 function crSheetCount(D, R, want) { return crSellers(D, R).filter(x => (x.ok || x.empty) && crState(D, R, x.s) === want).length;
 }

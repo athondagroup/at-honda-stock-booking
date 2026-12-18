@@ -192,7 +192,19 @@ function crPool(D) {
   }
   CR_POOL.v = S.dataV; CR_POOL.D = D; CR_POOL.m = m; return m;
 }
-function crCars(D, R, seller) { return (crPool(D).get((seller || '') + '|' + R) || []).slice().sort((p, q) => String(payFullDate(p) || '').localeCompare(String(payFullDate(q) || ''))); }
+// 18/12: months before the claim rounds (no real sheet): the cars by the month the commission falls in, for the overview only
+var CR_POOL_OLD = {};
+function crPoolOld(D) {
+  if (CR_POOL_OLD.v === S.dataV && CR_POOL_OLD.D === D && CR_POOL_OLD.m) return CR_POOL_OLD.m;
+  const m = new Map(), from = claimFrom();
+  for (const a of D.at) {
+    if (a.cancelled || a.demo || !atVin(a)) continue; const cm = claimMonthOf(a, D); if (!cm || cm.m >= from) continue;
+    const k = (a.sales || '') + '|' + cm.m; if (!m.has(k)) m.set(k, []); m.get(k).push(a);
+  }
+  CR_POOL_OLD.v = S.dataV; CR_POOL_OLD.D = D; CR_POOL_OLD.m = m; return m;
+}
+function crPoolFor(D, R) { return R < claimFrom() ? crPoolOld(D) : crPool(D); }
+function crCars(D, R, seller) { return (crPoolFor(D, R).get((seller || '') + '|' + R) || []).slice().sort((p, q) => String(payFullDate(p) || '').localeCompare(String(payFullDate(q) || ''))); }
 // ---- the round sheet (ใบสรุปรอบ, 1/12, the hybrid flow): cars are still sent and confirmed one by one during the month; the cars the
 // manager confirmed fill the seller's round sheet by themselves. The seller fills the sheet (STEP channel, เหมา, Ontop, absent / late,
 // old cars, adjustments) and sends it once; the manager approves it (or sends it back), the seller prints the cover for the executive,
@@ -241,7 +253,7 @@ function crCalc(D, R, seller) {
 // the sellers of the round (cars confirmed or waiting in the user's branches)
 function crSellers(D, R) {
   const m = new Map();
-  for (const [key, xs] of crPool(D)) { const i = key.lastIndexOf('|'); if (key.slice(i + 1) !== R || !xs.length || !claimScopeOk(xs[0])) continue; const k = key.slice(0, i); m.set(k, { s: k, br: xs[0].br, ok: xs.length, wait: 0 }); }
+  for (const [key, xs] of crPoolFor(D, R)) { const i = key.lastIndexOf('|'); if (key.slice(i + 1) !== R || !xs.length || !claimScopeOk(xs[0])) continue; const k = key.slice(0, i); m.set(k, { s: k, br: xs[0].br, ok: xs.length, wait: 0 }); }
   // 12/12: a seller with no car this month still has a sheet (salary, support, CSI…) once it was started
   for (const [id, r] of S.ref) { if (!String(id).startsWith(`crun:${R}:`) || !r || !r.no_cars) continue; const k = String(id).slice(`crun:${R}:`.length);
     if (m.has(k)) continue; const br = salesBranch(k) || r.br || ''; if (!(isSales() ? isMine(k) : S.role.role === 'exec' || inChargeBr(br))) continue; m.set(k, { s: k, br, ok: 0, wait: 0, empty: true }); }
@@ -349,8 +361,8 @@ async function crCsiWrite(br, R, v) {
 // manager / executive: want = 'sent' (ใบสรุปรอตรวจ), 'mgr_ok' (รอผู้บริหาร) or '' (ภาพรวมรอบ: every seller)
 function crSheetMgr(D, st, want) {
   const R = st.round, all = crSellers(D, R).filter(x => x.ok || x.empty).map(x => ({ ...x, c: crCalc(D, R, x.s) }));
-  const isEx = S.role.role === 'exec', list = want ? all.filter(x => x.c.state === want || (want === 'mgr_ok' && isEx && x.c.state === 'sent')) : all;
-  const head = (want === 'mgr_ok' ? '' : crCsiBox(D, R)) + (want ? '' : crOverview(D, R, all));
+  const ov = want ? null : crOvState(D), isEx = S.role.role === 'exec', list = want ? all.filter(x => x.c.state === want || (want === 'mgr_ok' && isEx && x.c.state === 'sent')) : all.filter(x => (!ov.br || crOvBr(x) === ov.br) && (!ov.s || x.s === ov.s));
+  const head = (want === 'mgr_ok' ? '' : crCsiBox(D, R)) + (want ? '' : crOverview(D, st));
   if (!list.length) return head + `<p class="text-sm text-muted">${want === 'sent' ? `รอบ ${fmtM(R)} ยังไม่มีใบสรุปที่เซลล์ส่งมา` : want === 'mgr_ok' ? `รอบ ${fmtM(R)} ไม่มีใบสรุปที่รอผู้บริหารอนุมัติ` : `รอบ ${fmtM(R)} ยังไม่มีคันที่ยืนยัน`}</p>`;
   const cur = list.find(x => x.s === st.crS) || list[0]; st.crS = cur.s;
   const c = cur.c, rn = c.run, s = cur.s, stt = c.state;
@@ -363,16 +375,72 @@ function crSheetMgr(D, st, want) {
     ${crMonthly(c, canM || (canE && stt === 'sent') || xe, canM || xe)}${crTotalBox(c, R)}`;
   return head + `<div class="flex flex-wrap gap-3 items-start"><div class="min-w-0" style="flex:1 1 15rem;max-width:22rem">${side}</div><div class="min-w-0" style="flex:999 1 30rem">${det}</div></div>`;
 }
-// the round at a glance: one row per seller, for the web only (the printed cover is per seller)
-function crOverview(D, R, all) {
-  const rs = all.map(x => { const c = x.c, v = k => num(c.L(k).value), mg = c.xs.filter(y => y.chK === 'MG').length;
-    return { x, c, st: c.xs.filter(y => ['S1', 'S2', 'ST'].includes(y.chK)).length, mg, m: v('K30') + v('K31') + v('K32'), ex: v('K33'), sb: v('K34') + v('K35'), mgv: v('K44'), fn: v('K36') + v('K37'), sal: v('K38') + v('K39'), oth: v('K42') + v('K43') + v('ADJ'), net: v('NET'), old: v('OLD') }; });
-  if (!rs.length) return '';
-  const tot = k => rs.reduce((t, r) => t + num(r[k]), 0), td = (v, b) => `<td class="text-right num ${b ? 'font-semibold' : ''}" style="${v < 0 ? 'color:var(--bad)' : ''}">${crM(v)}</td>`;
-  return `<div class="card p-3 mb-3"><h3 class="font-semibold mb-1">ภาพรวมรอบ ${fmtM(R)} · ทุกเซลล์</h3><p class="text-xs text-muted mb-2">ดูในเว็บเท่านั้น · ใบปะพิมพ์แยกรายคน · กดแถวเพื่อดูใบสรุป</p><div class="overflow-x-auto"><table class="w-full text-sm">
-    <thead><tr><th class="text-left">เซลล์</th><th class="text-right">STEP</th><th class="text-right">เหมา</th><th class="text-right">คอม Margin</th><th class="text-right">หักส่วนเกิน</th><th class="text-right">STEP + Bonus</th><th class="text-right">เหมา (บาท)</th><th class="text-right">FN + อุปกรณ์ + ประกัน + Ontop</th><th class="text-right">เงินเดือน + Support</th><th class="text-right">CSI / ขาด-สาย / ปรับแก้</th><th class="text-right">รถเก่า</th><th class="text-right">สรุปรวมค่าคอม</th><th class="text-left">สถานะ</th></tr></thead>
-    <tbody>${rs.map(r => `<tr class="border-t border-line cursor-pointer" data-act="cr-pick" data-s="${esc(r.x.s)}"><td class="py-1 pr-2">${salesName(r.x.s)} <span class="text-xs text-muted">${esc(r.x.br || '')}</span></td><td class="text-right num">${r.st}</td><td class="text-right num">${r.mg}</td>${td(r.m)}${td(r.ex)}${td(r.sb)}${td(r.mgv)}${td(r.fn)}${td(r.sal)}${td(r.oth)}${td(r.old)}${td(r.net, true)}<td class="pl-2">${crChip(r.c.state)}${(r.c.run.exec_edits || []).length && r.c.state === 'exec_ok' ? '<div class="text-xs mt-0.5" style="color:var(--warn)">แก้หลังอนุมัติ</div>' : ''}</td></tr>`).join('')}
-    <tr class="border-t border-line font-semibold"><td class="py-1">รวม ${rs.length} คน</td><td class="text-right num">${tot('st')}</td><td class="text-right num">${tot('mg')}</td>${['m', 'ex', 'sb', 'mgv', 'fn', 'sal', 'oth', 'old', 'net'].map(k => td(tot(k), true)).join('')}<td></td></tr></tbody></table></div></div>`;
+// the round at a glance, 18/12: by branch, one row per seller (summed over a period) or one row per month (all or one seller);
+// months before the claim rounds have no real sheet: worked out from the cars, in grey
+const CR_OV_KEY = 'ath-crov';
+function crOvState(D) {
+  const st = claimState(D);
+  if (!st.ov) { let o = {}; try { o = JSON.parse(localStorage.getItem(CR_OV_KEY) || '{}') || {}; } catch (e) { o = {}; }
+    const mb = mgrBranches(); st.ov = { mode: o.mode === 'month' ? 'month' : 'seller', rng: o.rng || 'round', from: o.from || '', to: o.to || '', br: o.br ?? (S.role.role !== 'exec' && mb.length === 1 ? mb[0] : ''), s: o.s || '' }; }
+  return st.ov;
+}
+function crOvSave(ov) { try { localStorage.setItem(CR_OV_KEY, JSON.stringify(ov)); } catch (e) { /* private window */ } }
+function crOvBr(x) { return salesBranch(x.s) || x.br || ''; }
+function crOvMonths(D, st, ov) {
+  const R = st.round, back = n => { const [y, m] = R.split('-').map(Number); return Array.from({ length: n }, (_, k) => new Date(Date.UTC(y, m - 1 - (n - 1 - k), 1)).toISOString().slice(0, 7)); };
+  if (ov.rng === '3') return back(3); if (ov.rng === '6') return back(6);
+  if (/^y\d{4}$/.test(ov.rng)) { const y = ov.rng.slice(1), cur = D.today.slice(0, 7); return Array.from({ length: 12 }, (_, k) => `${y}-${String(k + 1).padStart(2, '0')}`).filter(m => m <= cur); }
+  if (ov.rng === 'custom' && ov.from && ov.to) { const out = []; let m = ov.from <= ov.to ? ov.from : ov.to; const end = ov.from <= ov.to ? ov.to : ov.from; while (m <= end && out.length < 36) { out.push(m); const [y, mo] = m.split('-').map(Number); m = new Date(Date.UTC(y, mo, 1)).toISOString().slice(0, 7); } return out; }
+  return [R];
+}
+var CR_OV_MEMO = { v: null, m: new Map() };
+function crOvCalc(D, R, s) {
+  if (CR_OV_MEMO.v !== S.dataV || CR_OV_MEMO.D !== D) CR_OV_MEMO = { v: S.dataV, D, m: new Map() };
+  const k = R + '|' + s; if (!CR_OV_MEMO.m.has(k)) { let c = null; try { c = crCalc(D, R, s); } catch (e) { console.error('overview', R, s, e); } CR_OV_MEMO.m.set(k, c); } return CR_OV_MEMO.m.get(k);
+}
+const CR_OV_KEYS = ['n', 'st', 'mg', 'm', 'ex', 'sb', 'mgv', 'fn', 'sal', 'oth', 'old', 'net'];
+function crOvNums(c) {
+  const v = k => num(c.L(k).value);
+  return { n: c.xs.length, st: c.xs.filter(y => ['S1', 'S2', 'ST'].includes(y.chK)).length, mg: c.xs.filter(y => y.chK === 'MG').length, m: v('K30') + v('K31') + v('K32'), ex: v('K33'), sb: v('K34') + v('K35'), mgv: v('K44'), fn: v('K36') + v('K37'), sal: v('K38') + v('K39'), oth: v('K42') + v('K43') + v('ADJ'), net: v('NET'), old: v('OLD') };
+}
+function crOvAdd(t, r) { return crOvAdd0(t, r); }
+const crOvAdd0 = (t, r) => { CR_OV_KEYS.forEach(k => { t[k] = (t[k] || 0) + num(r[k]); }); return t; };
+function crOverview(D, st) {
+  const ov = crOvState(D), ms = crOvMonths(D, st, ov), from = claimFrom();
+  // every (month, seller) cell in the period, in the user's branches
+  const cells = []; ms.forEach(R => crSellers(D, R).forEach(x => { if (ov.br && crOvBr(x) !== ov.br) return; const c = crOvCalc(D, R, x.s); if (c) cells.push({ R, x, old: R < from, c }); }));
+  const brN = {}; ms.forEach(R => crSellers(D, R).forEach(x => { const b = crOvBr(x); (brN[b] = brN[b] || new Set()).add(x.s); }));
+  const allS = new Set(Object.values(brN).flatMap(z => [...z]));
+  const sellers = [...new Set(cells.map(y => y.x.s))].sort((p, q) => String(p).localeCompare(String(q), 'th'));
+  const pill = (on, act, v, label) => `<button class="btn btn-sm ${on ? 'btn-red' : 'btn-ghost'}" data-act="${act}" data-v="${esc(v)}">${label}</button>`;
+  const years = [...new Set(cmxMonths(D).map(m => m.slice(0, 4)))].sort();
+  const monthOpts = cur => cmxMonths(D).slice().reverse().map(m => `<option value="${m}" ${m === cur ? 'selected' : ''}>${fmtM(m)}</option>`).join('');
+  const ctl = `<div class="flex flex-col gap-2 mb-3 text-sm">
+    <div class="flex flex-wrap items-center gap-1"><span class="text-xs text-muted" style="width:4.5rem">มุมมอง</span>${pill(ov.mode === 'seller', 'cr-ov-mode', 'seller', 'รายเซลล์ (รวมช่วง)')}${pill(ov.mode === 'month', 'cr-ov-mode', 'month', 'รายเดือน')}</div>
+    <div class="flex flex-wrap items-center gap-1"><span class="text-xs text-muted" style="width:4.5rem">ช่วงเวลา</span>${pill(ov.rng === 'round', 'cr-ov-rng', 'round', `รอบนี้ (${fmtM(st.round)})`)}${pill(ov.rng === '3', 'cr-ov-rng', '3', '3 เดือน')}${pill(ov.rng === '6', 'cr-ov-rng', '6', '6 เดือน')}${years.map(y => pill(ov.rng === 'y' + y, 'cr-ov-rng', 'y' + y, `ทั้งปี ${y}`)).join('')}${pill(ov.rng === 'custom', 'cr-ov-rng', 'custom', 'เลือกเอง')}${ov.rng === 'custom' ? `<span class="flex items-center gap-1">จาก <select data-crov="from" class="p-1 rounded border border-line" style="background:var(--surface)">${monthOpts(ov.from || ms[0])}</select> ถึง <select data-crov="to" class="p-1 rounded border border-line" style="background:var(--surface)">${monthOpts(ov.to || ms[ms.length - 1])}</select></span>` : ''}</div>
+    <div class="flex flex-wrap items-center gap-1"><span class="text-xs text-muted" style="width:4.5rem">สาขา</span>${pill(!ov.br, 'cr-ov-br', '', `ทุกสาขา ${allS.size}`)}${BRS.filter(b => brN[b]).map(b => pill(ov.br === b, 'cr-ov-br', b, `${b} ${brN[b].size}`)).join('')}</div>
+    <div class="flex flex-wrap items-center gap-1"><span class="text-xs text-muted" style="width:4.5rem">เซลล์</span>${pill(!ov.s, 'cr-ov-s', '', 'ทุกคน')}<select data-crov="s" class="p-1 rounded border border-line" style="background:var(--surface)" aria-label="เลือกเซลล์"><option value="">เลือกเซลล์…</option>${sellers.map(x => `<option value="${esc(x)}" ${x === ov.s ? 'selected' : ''}>${esc(salesName(x))}</option>`).join('')}</select></div></div>`;
+  const td = (v, b) => `<td class="text-right num ${b ? 'font-semibold' : ''}" style="${v < 0 ? 'color:var(--bad)' : ''}">${crM(v)}</td>`;
+  const nums = r => `<td class="text-right num">${r.n || 0}</td><td class="text-right num">${r.st || 0}</td><td class="text-right num">${r.mg || 0}</td>${['m', 'ex', 'sb', 'mgv', 'fn', 'sal', 'oth', 'old'].map(k => td(num(r[k]))).join('')}${td(num(r.net), true)}`;
+  const head = first => `<thead><tr><th class="text-left">${first}</th><th class="text-right">คัน</th><th class="text-right">STEP</th><th class="text-right">เหมา</th><th class="text-right">คอม Margin</th><th class="text-right">หักส่วนเกิน</th><th class="text-right">STEP + Bonus</th><th class="text-right">เหมา (บาท)</th><th class="text-right">FN + อุปกรณ์ + ประกัน + Ontop</th><th class="text-right">เงินเดือน + Support</th><th class="text-right">CSI / ขาด-สาย / ปรับแก้</th><th class="text-right">รถเก่า</th><th class="text-right">สรุปรวมค่าคอม</th><th class="text-left">สถานะ</th></tr></thead>`;
+  const calcChip = '<span class="chip" style="background:var(--surface-2);color:var(--muted)">คำนวณจากเว็บ</span>';
+  const okOf = ys => { const real = ys.filter(y => !y.old), ok = real.filter(y => y.c.state === 'exec_ok').length; return (real.length ? chip(`อนุมัติ ${ok}/${real.length}`, ok === real.length ? 'good' : 'neutral') : '') + (ys.some(y => y.old) ? ' ' + calcChip : ''); };
+  const where = `${ov.br || 'ทุกสาขา'} · ${ms.length === 1 ? fmtM(ms[0]) : `${fmtM(ms[0])} – ${fmtM(ms[ms.length - 1])}`}`;
+  let body = '', title = '';
+  if (ov.mode === 'seller') {
+    const rows = sellers.filter(x => !ov.s || x === ov.s).map(x => { const ys = cells.filter(y => y.x.s === x); return { s: x, br: crOvBr(ys[0].x), ys, t: ys.reduce((t, y) => crOvAdd(t, crOvNums(y.c)), {}) }; }).sort((p, q) => q.t.net - p.t.net);
+    const tot = rows.reduce((t, r) => crOvAdd(t, r.t), {});
+    title = `ภาพรวม ${where} · รายเซลล์`;
+    body = rows.length ? `<table class="w-full text-sm">${head('เซลล์')}<tbody>${rows.map(r => `<tr class="border-t border-line cursor-pointer" data-act="cr-ov-pick" data-s="${esc(r.s)}" title="ดูรายเดือนของ ${esc(salesName(r.s))}"><td class="py-1 pr-2" style="min-width:9rem">${salesName(r.s)} <span class="text-xs text-muted">${esc(r.br)}</span></td>${nums(r.t)}<td class="pl-2">${okOf(r.ys)}</td></tr>`).join('')}
+      <tr class="border-t border-line font-semibold"><td class="py-1 nowrap">รวม${ov.br ? ' ' + ov.br : ''} ${rows.length} คน</td>${nums(tot)}<td></td></tr></tbody></table>` : '';
+  } else {
+    const rows = ms.map(R => { const ys = cells.filter(y => y.R === R && (!ov.s || y.x.s === ov.s)); return { R, ys, old: R < from, t: ys.reduce((t, y) => crOvAdd(t, crOvNums(y.c)), {}) }; }).filter(r => r.ys.length);
+    const tot = rows.reduce((t, r) => crOvAdd(t, r.t), {});
+    title = `ภาพรวม ${ov.s ? esc(salesName(ov.s)) + ' · ' : ''}${where} · รายเดือน`;
+    body = rows.length ? `<table class="w-full text-sm">${head('เดือน')}<tbody>${rows.map(r => `<tr class="border-t border-line ${r.old ? '' : 'cursor-pointer'}" ${r.old ? 'style="color:var(--muted)"' : `data-act="cr-ov-month" data-v="${r.R}"`}><td class="py-1 pr-2 nowrap">${fmtM(r.R)}${ov.s ? '' : ` <span class="text-xs text-muted">${r.ys.length} คน</span>`}</td>${nums(r.t)}<td class="pl-2">${r.old ? calcChip : ov.s ? crChip(r.ys[0].c.state) : okOf(r.ys)}</td></tr>`).join('')}
+      <tr class="border-t border-line font-semibold"><td class="py-1 nowrap">รวม ${rows.length} เดือน</td>${nums(tot)}<td></td></tr></tbody></table>` : '';
+  }
+  return `<div class="card p-3 mb-3"><h3 class="font-semibold mb-2">ภาพรวมค่าคอม</h3>${ctl}<div class="font-semibold text-sm mb-1">${title}</div><p class="text-xs text-muted mb-2">ดูในเว็บเท่านั้น · ${ov.mode === 'seller' ? 'กดแถวเพื่อดูรายเดือนของเซลล์คนนั้น' : 'กดแถวเดือนเพื่อเปิดรอบนั้น'}${cells.some(y => y.old) ? ` · ตัวเทา / "คำนวณจากเว็บ" = เดือนก่อน ${fmtM(from)} ยังไม่มีใบสรุปจริง ตัวเลขคิดจากข้อมูลรถในเว็บ` : ''}</p><div class="overflow-x-auto">${body || '<p class="text-sm text-muted">ไม่มีข้อมูลในช่วงนี้</p>'}</div></div>`;
 }
 // 12/12: choose what goes in the printed set: the cover sheet and/or the sale-approval sheet of chosen cars
 function crPrintModal(m, D) {
@@ -521,6 +589,12 @@ Object.assign(ACTIONS, {
     S.modal = null; toast(done === mv.length ? `ย้ายรอบแล้ว ${done} คัน` : `ย้ายได้ ${done} จาก ${mv.length} คัน`, done === mv.length ? 'good' : 'bad'); render();
   },
   'cr-pick'(el) { claimState(derive()).crS = el.dataset.s || ''; render(); },
+  'cr-ov-mode'(el) { const ov = crOvState(derive()); ov.mode = el.dataset.v; crOvSave(ov); render(); },
+  'cr-ov-rng'(el) { const D = derive(), st = claimState(D), ov = crOvState(D); ov.rng = el.dataset.v; if (ov.rng === 'custom' && !ov.from) { const ms = crOvMonths(D, st, { rng: '3' }); ov.from = ms[0]; ov.to = ms[2]; } crOvSave(ov); render(); },
+  'cr-ov-br'(el) { const ov = crOvState(derive()); ov.br = el.dataset.v || ''; if (ov.s && ov.br && salesBranch(ov.s) && salesBranch(ov.s) !== ov.br) ov.s = ''; crOvSave(ov); render(); },
+  'cr-ov-s'(el) { const ov = crOvState(derive()); ov.s = el.dataset.v || ''; crOvSave(ov); render(); },
+  'cr-ov-pick'(el) { const D = derive(), st = claimState(D), ov = crOvState(D); ov.s = el.dataset.s || ''; ov.mode = 'month'; st.crS = ov.s; crOvSave(ov); render(); },
+  'cr-ov-month'(el) { const D = derive(), st = claimState(D), ov = crOvState(D); if (el.dataset.v >= claimFrom()) st.round = el.dataset.v; if (ov.s) st.crS = ov.s; render(); },
   // 12/12: the whole claim set in one PDF: the round's cover sheet, then the sale-approval sheet of every car
   'cr-print-set'(el) {
     const D = derive(), st = claimState(D), s = isSales() ? crMySeller(D) : (el.dataset.s || st.crS); if (!s) return;
@@ -660,4 +734,11 @@ document.addEventListener('change', async ev => {
   else { const i = Number(t.dataset.i), o = ((S.ref.get(crunId(R, s)) || {}).adj || [])[i] || {}, was = t.dataset.cra === 'amount' ? fmtAdj(o.amount) : `"${o.label || ''}"`, now = t.dataset.cra === 'amount' ? fmtAdj(num(v)) : `"${v}"`;
     await crSave(R, s, r => ({ ...r, adj: (r.adj || []).map((x, j) => j === i ? { ...x, [t.dataset.cra]: t.dataset.cra === 'amount' ? num(v) : v } : x) }), `${mgrEd ? 'ผจก. แก้รายการปรับแก้' : 'แก้รายการปรับแก้'}: ${o.label || 'แถว ' + (i + 1)} · ${was} → ${now}`, mgrEd); }
   render();
+});
+// 18/12: overview selects (custom period, one seller)
+document.addEventListener('change', ev => {
+  const t = ev.target; if (!t || !t.dataset || !t.dataset.crov) return;
+  const ov = crOvState(derive()), k = t.dataset.crov; ov[k] = t.value || '';
+  if (k === 's' && ov.s) claimState(derive()).crS = ov.s;
+  crOvSave(ov); render();
 });
