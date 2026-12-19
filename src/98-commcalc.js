@@ -215,7 +215,9 @@ function crCars(D, R, seller) { return (crPoolFor(D, R).get((seller || '') + '|'
 const CR_SAL = 6000;
 const CR_ST = { exec_edit: ['ผู้บริหารกำลังแก้ (หลังอนุมัติ)', 'warn'], draft: ['ยังไม่ส่งใบสรุป', 'muted'], sent: ['รอ ผจก. ตรวจ', 'neutral'], mgr_ok: ['ผจก. อนุมัติ · รอผู้บริหาร', 'neutral'], exec_ok: ['ผู้บริหารอนุมัติแล้ว', 'good'], back: ['ส่งกลับแก้', 'warn'], reopen: ['มีคันเพิ่ม · ต้องส่งใหม่', 'warn'] };
 const crChip = st => chip(...(CR_ST[st] || [st, 'muted']));
-function crCsiDoc(R) { return S.ref.get('csi:' + R) || {}; }
+// 20/12 (user): CSI is kept by the month of the score; round N uses the CSI of month N-1 (round 11 ← CSI of October)
+function crCsiMonth(R) { const [y, m] = String(R).split('-').map(Number); return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7); }
+function crCsiDoc(R) { return S.ref.get('csi:' + crCsiMonth(R)) || {}; }
 function crCsiCan(br) { const r = S.role.role; return r === 'exec' || (r === 'admin' ? S.role.branch === br : mgrBranches().includes(br)); }
 function crSellerBr(D, R, seller) {   // the seller's branch (sales list), else the branch most of the round's cars came from
   const sb = salesBranch(seller); if (sb) return sb;
@@ -248,7 +250,7 @@ function crCalc(D, R, seller) {
   const old = res.lines.find(l => l.key === 'OLD'); if (old) { old.label = 'รถเก่า'; old.flag = ''; old.src = 'กรอกเอง (1–2 คัน 7,000 / 3 คันขึ้นไป 8,000 ต่อคัน)'; }
   res.lines.push({ key: 'NET', label: 'สรุปรวมค่าคอม', value: num(res.K.K45) + num(old && old.value), src: 'รวมคอม + รถเก่า + CSI + ขาด/สาย + เหมา + ปรับแก้' });
   const L = k => res.lines.find(l => l.key === k) || { value: 0 };
-  return { run, xs, res, L, br, csi, sup, supV, supMgr, state: crState(D, R, seller, run), warn: xs.some(x => x.warn.length), csiOk: crHas(csi) };
+  return { run, xs, res, L, br, csi, csiM: crCsiMonth(R), sup, supV, supMgr, state: crState(D, R, seller, run), warn: xs.some(x => x.warn.length), csiOk: crHas(csi) };
 }
 // the sellers of the round (cars confirmed or waiting in the user's branches)
 function crSellers(D, R) {
@@ -300,7 +302,7 @@ function crMonthly(c, edit, supEdit) {
   return `<div class="card p-3 mb-3"><h3 class="font-semibold mb-1">รายเดือน</h3>
     ${row('เงินเดือน', ro(crM(CR_SAL)), 'คงที่')}
     ${row(`Sales support${c.supMgr ? ' (ผจก. แก้)' : ' (อัตโนมัติ)'}`, supEdit ? `<input type="number" data-cr="support_mgr" value="${esc(rn.support_mgr ?? '')}" placeholder="${esc(crM(c.sup.perMonth))}" ${crInpS} style="background:var(--surface);width:6rem">` : ro(crM(c.supV)), esc(c.sup.src) + (supEdit ? ' · เว้นว่าง = ใช้อัตโนมัติ' : ''))}
-    ${row(`CSI สาขา ${esc(c.br)}`, ro(c.csiOk ? `${num(c.csi)}% → ${crM(csiA)}` : 'รอกรอก'), c.csiOk ? 'ค่าของสาขา · แก้ที่ช่อง CSI ด้านบน · ทุกใบในสาขาเปลี่ยนตาม' : 'แอดมินสาขา / ผจก. ยังไม่ได้กรอก CSI สาขานี้')}
+    ${row(`CSI สาขา ${esc(c.br)} เดือน ${fmtM(c.csiM)}`, ro(c.csiOk ? `${num(c.csi)}% → ${crM(csiA)}` : 'รอกรอก'), c.csiOk ? 'ค่าของสาขา · แก้ที่ช่อง CSI ด้านบน · ทุกใบในสาขาเปลี่ยนตาม' : 'แอดมินสาขา / ผจก. ยังไม่ได้กรอก CSI สาขานี้')}
     ${row('ขาดงาน (วัน) · สาย (นาที)', `${inp('absent', rn.absent, '4.5rem')}${inp('late', rn.late, '4.5rem')}`)}
     ${row('ค่าคอมรถเก่า (บาท)', inp('old', rn.old), og.note)}
     ${row('รถเก่าเทิร์นเดือนนี้ (คัน)', inp('old_n', rn.old_n, '4.5rem'), 'ใช้คิด Sales support ไตรมาสถัดไป')}
@@ -345,17 +347,17 @@ function crCsiEdit(D, R, br) { return crCsiCan(br) && (S.role.role === 'exec' ||
 function crCsiBox(D, R) {
   const brs = BRS.filter(crCsiCan); if (!brs.length) return '';
   const doc = crCsiDoc(R), lock = brs.filter(b => !crCsiEdit(D, R, b));
-  return `<div class="card p-3 mb-3 flex flex-wrap items-center gap-3"><b>CSI สาขา ${fmtM(R)}</b>${brs.map(b => `<label class="flex items-center gap-1 text-sm">${b} <input type="number" step="0.01" inputmode="decimal" data-csi="${b}" value="${esc(doc[b] ?? '')}" ${crInpS} ${lock.includes(b) ? 'disabled title="มีใบที่ผู้บริหารอนุมัติแล้ว · ผู้บริหารเท่านั้นแก้ได้"' : ''} style="background:var(--surface);width:5.5rem"> %</label>`).join('')}<span class="text-xs text-muted">แอดมินสาขาขึ้นไปกรอก · ครั้งเดียวต่อสาขา · ทุกเซลล์ในสาขาใช้ค่านี้ รวมใบที่อนุมัติแล้ว${lock.length ? ` · ${lock.join(', ')} ล็อก: มีใบอนุมัติแล้ว ผู้บริหารเท่านั้นแก้ได้` : S.role.role === 'exec' ? ' · หลังมีใบอนุมัติ ผู้บริหารเท่านั้นแก้ได้' : ''}</span></div>`;
+  return `<div class="card p-3 mb-3 flex flex-wrap items-center gap-3"><b>CSI เดือน ${fmtM(crCsiMonth(R))}</b> <span class="text-xs text-muted">(ใช้กับรอบ ${fmtM(R)})</span>${brs.map(b => `<label class="flex items-center gap-1 text-sm">${b} <input type="number" step="0.01" inputmode="decimal" data-csi="${b}" value="${esc(doc[b] ?? '')}" ${crInpS} ${lock.includes(b) ? 'disabled title="มีใบที่ผู้บริหารอนุมัติแล้ว · ผู้บริหารเท่านั้นแก้ได้"' : ''} style="background:var(--surface);width:5.5rem"> %</label>`).join('')}<span class="text-xs text-muted">แอดมินสาขาขึ้นไปกรอก · ครั้งเดียวต่อสาขา · ทุกเซลล์ในสาขาใช้ค่านี้ รวมใบที่อนุมัติแล้ว${lock.length ? ` · ${lock.join(', ')} ล็อก: มีใบอนุมัติแล้ว ผู้บริหารเท่านั้นแก้ได้` : S.role.role === 'exec' ? ' · หลังมีใบอนุมัติ ผู้บริหารเท่านั้นแก้ได้' : ''}</span></div>`;
 }
 function crCsiModal(m, D) {
-  return `<h2 class="font-head text-xl font-semibold mb-1">แก้ CSI สาขา ${esc(m.br)}</h2><p class="text-sm mb-2">${m.from === '' || m.from == null ? '(ว่าง)' : m.from + '%'} → <b>${m.v === '' ? '(ว่าง)' : m.v + '%'}</b> · รอบ ${fmtM(m.R)}</p>
+  return `<h2 class="font-head text-xl font-semibold mb-1">แก้ CSI สาขา ${esc(m.br)} เดือน ${fmtM(crCsiMonth(m.R))}</h2><p class="text-sm mb-2">${m.from === '' || m.from == null ? '(ว่าง)' : m.from + '%'} → <b>${m.v === '' ? '(ว่าง)' : m.v + '%'}</b> · รอบ ${fmtM(m.R)}</p>
     <p class="text-sm" style="color:var(--warn)">จะกระทบใบที่ผู้บริหารอนุมัติแล้ว ${m.list.length} ใบ · ยอดคิดใหม่และบันทึกในประวัติของแต่ละใบ</p>
     <div class="text-sm mt-2">${m.list.map(x => `<div class="py-1 border-t border-line">${salesName(x.s)} <span class="text-muted">ยอดตอนนี้ ${crM(x.net)}</span></div>`).join('')}</div>
     <div class="mt-4 flex gap-2 justify-end"><button class="btn btn-ghost" data-act="cr-csi-cancel">ยกเลิก</button><button class="btn btn-red" data-act="cr-csi-ok">ยืนยันแก้ CSI</button></div>`;
 }
 async function crCsiWrite(br, R, v) {
-  const id = 'csi:' + R, cur = { ...(S.ref.get(id) || {}) }, at = new Date().toISOString();
-  cur[br] = v; cur.round = R; cur.hist = [...(cur.hist || []), { br, v, at, by: S.me.name || '' }].slice(-40);
+  const M = crCsiMonth(R), id = 'csi:' + M, cur = { ...(S.ref.get(id) || {}) }, at = new Date().toISOString();
+  cur[br] = v; cur.month = M; cur.round = R; cur.hist = [...(cur.hist || []), { br, v, at, by: S.me.name || '' }].slice(-40);
   return write('ref', id, cur);
 }
 // manager / executive: want = 'sent' (ใบสรุปรอตรวจ), 'mgr_ok' (รอผู้บริหาร) or '' (ภาพรวมรอบ: every seller)
@@ -501,7 +503,7 @@ function crPrintSpec(D, R, seller) {
   const sum = [['ยอดขาย', `ขายจริง ${c.xs.length} · หักเหมาเหลือ STEP ${c.L('L25').value}`], ['รวม (Margin / FOC) ช่อง 1', `${crM(sm('margin'))} / ${crM(sm('foc'))}`],
     ['คงเหลือ ช่อง 1', v('K27')], ['คงเหลือ ช่อง 2', v('K28')], ['คงเหลือ รถ STOCK', v('K29')], ['คอม MG ช่อง 1 (STEP)', v('K30')], ['คอม MG ช่อง 2 (20%)', v('K31')], ['คอม MG 50% สูงสุด 3,000/คัน', v('K32')],
     ['ยอดหักส่วนเกิน', v('K33')], ['Bonus', v('K34')], ['STEP', v('K35')], ['คอม Ontop', v('K36')], ['คอม FN + อุปกรณ์ + ประกัน', v('K37')], ['เงินเดือน', v('K38')], ['เงินสนับสนุนการขาย', v('K39')],
-    ['รวม คอม', v('K40')], ['รถเก่า', v('OLD')], ['CSI', `${v('K42')}${c.csiOk ? ` (CSI ${c.br} ${c.csi}%)` : ''}`], ['ขาดงาน / สาย (นาทีละ 5 บาท)', v('K43')], ['เหมา (ไม่นับคัน ไม่นับ Margin)', v('K44')],
+    ['รวม คอม', v('K40')], ['รถเก่า', v('OLD')], ['CSI', `${v('K42')}${c.csiOk ? ` (CSI ${c.br} เดือน ${fmtM(c.csiM)} ${c.csi}%)` : ''}`], ['ขาดงาน / สาย (นาทีละ 5 บาท)', v('K43')], ['เหมา (ไม่นับคัน ไม่นับ Margin)', v('K44')],
     ...(num(c.L('ADJ').value) ? [['รายการปรับแก้', `${v('ADJ')} · ${c.L('ADJ').src}`]] : []), ['สรุปรวมค่าคอม', v('NET')]];
   const spec = { onePage: true, margin: 38, title: `ค่าคอมประจำเดือน ${TH_MON_FULL()[m - 1]} ${y + 543}`, sub: `${String(salesName(seller)).replace(/<[^>]*>/g, '')} · สาขา ${c.br || ''} · ${crPrintSub(c)}`, font: '"Sarabun"', fs: 12, compact: true, landscape: true, paged: true,
     meta: [`รอบ ${fmtM(R)}`, `พิมพ์ ${fmtD(todayISO())}`],   // 11/12: no formula version on the sheet
