@@ -21,7 +21,7 @@ function uselDiff(r) {
   if (r.usel && r.usel.v === S.dataV) return r.usel;
   // 21/12: rows the web already took out (an upload after the table's date said so): the table is older for them
   const gone = new Map(); if (r.src !== 'quota') [...S.uploads.values()].filter(u => u.src === r.src && u.br === r.br && (u.at || '').slice(0, 10) > (r.asof || '')).sort((p, q) => (p.at || '').localeCompare(q.at || ''))
-    .forEach(u => (u.out || []).forEach(o => { const k = String(r.src === 'stock' ? o.vin : o.no); if (k && !gone.has(k)) gone.set(k, { at: u.at, why: o.why || '' }); }));
+    .forEach(u => (u.out || []).forEach((o, oi) => { const k = String(r.src === 'stock' ? o.vin : o.no); if (k && !gone.has(k)) gone.set(k, { at: u.at, why: o.why || '', o, uid: u.id }); }));
   const unit = r.src === 'stock' ? 'คัน' : r.src === 'booking' ? 'ใบ' : 'แถว';
   const D = derive(), lockedVins = new Set(r.src === 'stock' ? D.locks.filter(l => l.vin && (l.live || l.status === 'pending')).map(l => l.vin) : []);
   const items = [], F = USEL_F[r.src], outBy = new Map(((r.diff && r.diff.out) || []).map(o => [String(r.src === 'stock' ? o.vin : o.no), o]));
@@ -33,10 +33,10 @@ function uselDiff(r) {
       const o = cur.get(k), oth = otherStock.get(k);
       const inv = r.src === 'stock' ? D.invByVin.get(k) : r.src === 'booking' ? D.X.inv.find(i => i.no && String(i.no) === k && !i.company) : null;
       if (!o) {
-        if (inv && (inv.ddate || inv.idate)) { items.push({ k, part: part.id, g: 'stale', on: false, row: x, why: inv.ddate ? `ส่งมอบแล้ว ${fmtD(inv.ddate)} (ใบกำกับ ${inv.inv || ''})` : `ออกใบกำกับแล้ว ${fmtD(inv.idate)}` }); continue; }
+        if (inv && (inv.ddate || inv.idate)) { items.push({ k, part: part.id, g: 'stale', on: false, row: x, ...uselStaleKind(r, k, null, inv) }); continue; }
         if (oth) { const newer = !!(r.asof && (!oth.asof || r.asof >= oth.asof)); items.push({ k, part: part.id, g: 'move', on: newer, row: x, from: oth.br, why: newer ? `ในเว็บอยู่สาขา ${oth.br} (ข้อมูล ${fmtD(oth.asof)}) · ตารางนี้ใหม่กว่า` : `ตารางนี้เก่ากว่า: เว็บย้ายไปสาขา ${oth.br} แล้ว (ข้อมูล ${fmtD(oth.asof)})` }); continue; }
         const gw = gone.get(k);
-        if (gw) { items.push({ k, part: part.id, g: 'stale', on: false, row: x, why: `เว็บเอาออกแล้ว ${fmtD(gw.at.slice(0, 10))}${gw.why ? ' · ' + gw.why : ''}` }); continue; }
+        if (gw) { items.push({ k, part: part.id, g: 'stale', on: false, row: x, ...uselStaleKind(r, k, gw, inv) }); continue; }
         items.push({ k, part: part.id, g: 'new', on: !r.older, row: x, why: r.older ? `ตารางเก่ากว่าเว็บ · ตรวจก่อนว่ายังมีอยู่จริง` : '' }); continue;
       }
       if (oth) items.push({ k, part: part.id, g: 'dup', on: false, row: x, from: oth.br, why: `ในเว็บมีทั้งสาขา ${r.br} และ ${oth.br} · ติ๊ก = เก็บไว้ที่ ${r.br} และเอาออกจาก ${oth.br}` });
@@ -63,6 +63,35 @@ function uselDiff(r) {
   r.usel = { v: S.dataV, items, warn, big };
   return r.usel;
 }
+// 21/12: why the web already has this row out, by what the web knows now: delivered, invoiced, car allocated, cancelled,
+// new booking number, moved, sold to a dealer, or still unchecked (with the upload to check it on)
+const USEL_SUB = { deliv: ['ส่งมอบแล้ว', 'good'], inv: ['ออกใบกำกับแล้ว · รอส่งมอบ', 'good'], alloc: ['จัดสรรรถแล้ว', 'good'], cancel: ['ยกเลิกใบจอง', 'muted'], renum: ['เปลี่ยนเลขใบจอง', 'neutral'],
+  moved: ['ย้ายสาขา', 'neutral'], dealer: ['ขาย/แลกดีลเลอร์', 'neutral'], done: ['ตรวจแล้ว', 'neutral'], open: ['ยังไม่ได้ตรวจ', 'warn'] };
+function uselStaleKind(r, k, gw, inv) {
+  const out = (sub, why, extra) => ({ sub, why, ...(extra || {}) }), gd = gw ? `เว็บเอาออกแล้ว ${fmtD(String(gw.at).slice(0, 10))}` : '';
+  const iv = inv || (r.src === 'booking' ? derive().X.inv.find(i => i.no && String(i.no) === k && !i.company) : r.src === 'stock' ? derive().invByVin.get(k) : null);
+  if (iv && iv.ddate) return out('deliv', `ส่งมอบแล้ว ${fmtD(iv.ddate)} · ใบกำกับ ${iv.inv || ''}${iv.cust ? ' · ' + iv.cust : ''}`);
+  if (iv && iv.idate) return out('inv', `ออกใบกำกับแล้ว ${fmtD(iv.idate)} · ใบกำกับ ${iv.inv || ''} · รอส่งมอบ`);
+  const o = gw && gw.o;
+  if (r.src === 'booking' && o) {
+    const d = typeof bkOutDelivered === 'function' ? bkOutDelivered(o) : null; if (d) return out('deliv', `ส่งมอบแล้ว${d.date ? ' ' + fmtD(d.date) : ''}${d.inv ? ' · ใบกำกับ ' + d.inv : ''}${d.byName ? ' (ชื่อลูกค้าเดียวกันใน DL)' : ''}`);
+    const al = typeof bkOutAlloc === 'function' ? bkOutAlloc(o) : null; if (al) return out('alloc', `จัดสรรรถแล้ว · ${al.vin}${al.br ? ' (' + al.br + ')' : ''}`);
+    const nn = typeof bkOutAuto === 'function' ? bkOutAuto(o) : null; if (nn) return out('renum', `IDS ออกเลขใหม่ ${nn.no || ''} ให้ลูกค้าคนเดิม · ${gd}`);
+    const cx = typeof bkOutWebCx === 'function' ? bkOutWebCx(o, r.br) : null; if (cx) return out('cancel', `ใบจองในเว็บยกเลิกแล้ว · ${gd}`);
+    if (o.res) return out(/ยกเลิก|ปิด/.test(o.res.text || '') ? 'cancel' : 'done', `${o.res.text}${o.res.at ? ' · ' + fmtD(String(o.res.at).slice(0, 10)) : ''} · ${gd}`);
+    return out('open', `หายจาก IDS · ยังไม่ได้ตรวจว่ายกเลิกหรือเปลี่ยนใบจอง · ${gd}`, { uid: gw.uid });
+  }
+  if (gw) {
+    const w = gw.why || '';
+    if (/^ย้ายไปสาขา|^โอนให้สาขา/.test(w)) return out('moved', `${w} · ${gd}`);
+    if (/ดีลเลอร์/.test(w)) return out('dealer', `${w} · ${gd}`);
+    if (o && o.res) return out('done', `${o.res.text || 'ตรวจแล้ว'} · ${gd}`);
+    if (/^ส่งมอบ/.test(w)) return out('deliv', `${w} · ${gd}`);
+    if (/ใบกำกับ/.test(w)) return out('inv', `${w} · ${gd}`);
+    return out('open', `${w || 'ไม่พบข้อมูลว่าไปไหน'} · ${gd}`, { uid: gw.uid });
+  }
+  return out('open', 'ตารางเก่ากว่าเว็บ');
+}
 function uselCount(r) { const u = uselDiff(r); return { on: u.items.filter(x => x.on).length, all: u.items.length }; }
 function uselCell(r, i) {
   if (!uselOn(r)) return '';
@@ -84,10 +113,12 @@ function uselModal(m) {
   };
   const groups = USEL_ORDER.filter(g => u.items.some(x => x.g === g) && (!g0 || g0 === g));
   const body = groups.map(g => { const xs = u.items.map((x, j) => ({ x, j })).filter(y => y.x.g === g), on = xs.filter(y => y.x.on).length;
-    return `<div class="mb-3"><div class="flex flex-wrap items-center gap-2 py-1 border-b border-line">${chip(USEL_G[g][0], USEL_G[g][1])}<b>${on}/${xs.length}</b><span class="flex-1"></span><button class="btn btn-ghost btn-sm" data-act="usel-all" data-g="${g}" data-v="1">ติ๊กทั้งกลุ่ม</button><button class="btn btn-ghost btn-sm" data-act="usel-all" data-g="${g}" data-v="">เอาออกทั้งกลุ่ม</button></div>
-      ${xs.map(({ x, j }) => `<label class="flex items-start gap-2 py-1.5 border-b border-line text-sm" style="${g === 'dup' ? 'background:var(--bad-soft, var(--warn-soft))' : ''}"><input type="checkbox" class="mt-1" data-act="usel-one" data-j="${j}" ${x.on ? 'checked' : ''}><span class="min-w-0">${desc(x)}${g === 'move' ? ` <span class="text-xs">${esc(x.from)} → ${esc(r.br)}</span>` : ''}
+    const subs = g === 'stale' ? Object.keys(USEL_SUB).map(sb => [sb, xs.filter(y => y.x.sub === sb).length]).filter(([, n]) => n) : [], sub0 = g === 'stale' ? m.sub || '' : '';
+    const xs2 = sub0 ? xs.filter(y => y.x.sub === sub0) : xs;
+    return `<div class="mb-3"><div class="flex flex-wrap items-center gap-2 py-1 border-b border-line">${chip(USEL_G[g][0], USEL_G[g][1])}<b>${on}/${xs.length}</b>${subs.length > 1 || sub0 ? `<span class="flex flex-wrap gap-1">${subs.map(([sb, n]) => `<button class="btn btn-sm ${sub0 === sb ? 'btn-dark' : 'btn-ghost'}" data-act="usel-sub" data-v="${sub0 === sb ? '' : sb}">${USEL_SUB[sb][0]} ${n}</button>`).join('')}</span>` : ''}<span class="flex-1"></span><button class="btn btn-ghost btn-sm" data-act="usel-all" data-g="${g}" data-v="1">ติ๊กทั้งกลุ่ม</button><button class="btn btn-ghost btn-sm" data-act="usel-all" data-g="${g}" data-v="">เอาออกทั้งกลุ่ม</button></div>
+      ${xs2.map(({ x, j }) => `<label class="flex items-start gap-2 py-1.5 border-b border-line text-sm" style="${g === 'dup' ? 'background:var(--bad-soft, var(--warn-soft))' : ''}"><input type="checkbox" class="mt-1" data-act="usel-one" data-j="${j}" ${x.on ? 'checked' : ''}><span class="min-w-0">${x.sub ? chip(USEL_SUB[x.sub][0], USEL_SUB[x.sub][1]) + ' ' : ''}${desc(x)}${g === 'move' ? ` <span class="text-xs">${esc(x.from)} → ${esc(r.br)}</span>` : ''}
         ${x.lockTag ? ` ${chip('ชีตมีล็อก แต่เว็บไม่มี', 'neutral')}` : ''}${x.fields ? `<div class="text-xs mt-0.5">${x.fields.map(([l, a, b]) => `<span style="margin-right:.75rem;display:inline-block">${esc(l)}: <span class="text-muted" style="text-decoration:line-through">${esc(uselVal(a))}</span> → <b>${esc(uselVal(b))}</b></span>`).join('')}</div>` : ''}
-        ${x.why ? `<div class="text-xs" style="color:var(--${x.flag || g === 'stale' || (g === 'move' && !x.on) ? 'warn' : 'muted'})">${esc(x.why)}</div>` : ''}</span></label>`).join('')}</div>`; }).join('');
+        ${x.why ? `<div class="text-xs" style="color:var(--${x.flag || x.sub === 'open' || (g === 'move' && !x.on) ? 'warn' : 'muted'})">${esc(x.why)}${x.uid ? ` · <button class="underline" data-act="usel-goto" data-uid="${esc(x.uid)}">ไปตรวจ</button>` : ''}</div>` : ''}</span></label>`).join('')}</div>`; }).join('');
   const c = uselCount(r);
   return `<h2 class="font-head text-xl font-semibold mb-1">เลือกรายการที่จะนำเข้า</h2>
     <p class="text-sm text-muted mb-2">${SRC_LABEL[r.src]} ${esc(r.br)}${r.months.length ? ' · ' + r.months.map(fmtM).join(', ') : ''} · ${esc(r.file)} / ${esc(r.sheet)} · ข้อมูล ณ ${fmtD(r.asof)} · ติ๊กแล้ว ${c.on} จาก ${c.all} รายการ · ที่ไม่ติ๊ก เว็บใช้ข้อมูลเดิม</p>
@@ -121,5 +152,7 @@ Object.assign(ACTIONS, {
   'usel-g'(el) { if (S.modal && S.modal.kind === 'usel') { S.modal.g = el.dataset.g || ''; render(); } },
   'usel-one'(el) { const m = S.modal, r = m && S.upl.results[m.i]; if (!r) return; const x = uselDiff(r).items[Number(el.dataset.j)]; if (x) x.on = !x.on; render(); },
   'usel-all'(el) { const m = S.modal, r = m && S.upl.results[m.i]; if (!r) return; uselDiff(r).items.filter(x => x.g === el.dataset.g).forEach(x => { x.on = !!el.dataset.v; }); render(); },
-  'usel-close'() { S.modal = null; render(); }
+  'usel-close'() { S.modal = null; render(); },
+  'usel-sub'(el) { if (S.modal && S.modal.kind === 'usel') { S.modal.sub = el.dataset.v || ''; render(); } },
+  'usel-goto'(el) { S.modal = null; S.filters.uplOpen = el.dataset.uid; S.filters.uplAll = true; render(); }
 });
