@@ -375,12 +375,12 @@ function viewUploadBase(D) {
   <!--UPL-EXTRA-->
   ${brSeg()}
   <section><h2 class="font-head text-lg font-semibold mb-2">ประวัติการอัปโหลด</h2>
-    <div class="bg-surface border border-line rounded-lg divide-y divide-line">${hist.filter((u, i) => i < 40 || u.id === S.filters.uplOpen || (u.out || []).some(o => u.src === 'booking' ? bkOutPending(o, u.br) : outOpen(u, o))).map(u => {
+    <div class="bg-surface border border-line rounded-lg divide-y divide-line">${hist.filter((u, i) => i < (S.filters.uplAll ? 40 : 5) || u.id === S.filters.uplOpen || (u.out || []).some(o => u.src === 'booking' ? bkOutPending(o, u.br) : outOpen(u, o))).map(u => {
       const open = S.filters.uplOpen === u.id, flagged = (u.out || []).filter(o => u.src === 'booking' ? bkOutPending(o, u.br) : outOpen(u, o)).length;
       return `<div class="p-3 md:px-4">
         <div class="flex flex-wrap gap-x-5 gap-y-1 items-center text-sm">
           <span class="w-32 num text-muted">${fmtDT(u.at)}</span><span class="w-36 font-medium">${SRC_LABEL[u.src]} ${esc(u.br)}${u.m ? ' ' + fmtM(u.m) : ''}</span>
-          <span>ข้อมูล ณ ${fmtD(u.asof)} · ${u.prevN ?? '?'} → <b>${u.n}</b> แถว</span>
+          ${['stock', 'booking', 'quota'].includes(u.src) ? chip(u.mode === 'select' ? 'เลือกรายการ' : u.mode === 'partial' ? 'เฉพาะบางคัน' : u.mode === 'select-move' ? 'ย้ายสาขา (เลือกรายการ)' : 'ทั้งตาราง', u.mode === 'select' ? 'good' : 'neutral') : ''}<span>ข้อมูล ณ ${fmtD(u.asof)} · ${u.prevN ?? '?'} → <b>${u.n}</b> แถว</span>
           ${u.src === 'stock' ? `<span>ออก ${(u.out || []).length} · เข้า ${u.inN || 0}${flagged ? ` · <b style="color:var(--bad)">ไม่พบข้อมูล ${flagged} คัน</b>` : ''}</span>` : ''}
           ${u.src === 'booking' && (u.out || []).length ? `<span>หายจาก IDS ${(u.out || []).length} ใบ${flagged ? ` · <b style="color:var(--bad)">ต้องตรวจ ${flagged} ใบ</b>` : ''}</span>` : ''}
           <span class="text-muted">${who(u)}</span>
@@ -388,7 +388,7 @@ function viewUploadBase(D) {
         </div>
         ${open ? (u.src === 'booking' ? bkOutList(u, D) : outFixList(u)) : ''}
       </div>`;
-    }).join('') || emptyBox('ยังไม่มีการอัปโหลด', 'เมื่ออัปโหลดไฟล์ Stock ระบบจะบอกว่ารถคันไหนออกไปเพราะส่งมอบ ย้ายสาขา หรือหายไปโดยไม่มีข้อมูล')}</div>
+    }).join('') || emptyBox('ยังไม่มีการอัปโหลด', 'เมื่ออัปโหลดไฟล์ Stock ระบบจะบอกว่ารถคันไหนออกไปเพราะส่งมอบ ย้ายสาขา หรือหายไปโดยไม่มีข้อมูล')}${hist.length > 5 ? `<div class="p-3 md:px-4 text-sm"><button class="underline" data-act="upl-all">${S.filters.uplAll ? 'ย่อเหลือ 5 รายการล่าสุด ▴' : `ดูเพิ่มอีก ${Math.min(hist.length, 40) - 5} รายการ ▾`}</button> <span class="text-xs text-muted">· รายการที่ยังต้องตรวจแสดงเสมอ</span></div>` : ''}</div>
   </section>`;
 }
 

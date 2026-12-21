@@ -1080,7 +1080,8 @@ const ACTIONS = {
   },
   'upl-save'() { saveUploads(); },
   'upl-clear'() { S.upl = { results: [], busy: false, msg: '' }; render(); },
-  'upl-open'(el) { S.filters.uplOpen = S.filters.uplOpen === el.dataset.id ? null : el.dataset.id; render(); }
+  'upl-open'(el) { S.filters.uplOpen = S.filters.uplOpen === el.dataset.id ? null : el.dataset.id; render(); },
+  'upl-all'() { S.filters.uplAll = !S.filters.uplAll; render(); }
 };
 
 document.addEventListener('click', ev => {

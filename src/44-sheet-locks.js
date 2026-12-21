@@ -143,6 +143,8 @@ function sheetLockFields(u, D) {
 }
 function sheetSyncBox(D) {
   const plan = sheetPlan(D), add = plan.filter(x => !x.update).length, upd = plan.length - add, pend = D.locks.filter(l => l.status === 'pending' && l.imported && !l.replaces && !l.idsTook && branchOk(l.car_br)).length;
+  // 21/12: nothing waiting: one line only
+  if (!plan.length && !pend) return `<p class="text-sm text-muted mb-5"><b>ล็อกจากชีต Stock:</b> ทำอัตโนมัติทุกครั้งที่บันทึก Stock / Quota (ชื่อที่พิมพ์ในช่องเลขที่ใบจอง → ล็อกให้เลย) · ตอนนี้ไม่มีค้าง</p>`;
   return `<section class="mb-5"><h2 class="font-head text-lg font-semibold mb-1">ล็อกจากชีต Stock</h2>
     <div class="bg-surface border border-line rounded-lg p-4 text-sm">
       <p>ทุกครั้งที่บันทึกไฟล์ Stock หรือ Quota ระบบดึงชื่อที่พิมพ์ไว้ในช่องเลขที่ใบจอง (เช่น "มด/เปิ้ล") มาล็อกให้เลย ไม่ต้องรออนุมัติ (ใบจอง ${LOCK_DAYS_BY.booking} วัน · ชั่วคราว ${LOCK_DAYS_BY.temp} วัน) รถที่ IDS จัดสรรแล้ว (มีเลขที่ใบจอง) ใช้การจัดสรรจาก IDS</p>

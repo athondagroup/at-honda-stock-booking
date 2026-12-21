@@ -107,5 +107,5 @@ function viewUpload(D) {
   const top = gsCan() ? `<div class="text-sm mb-4">ใบจองใหม่จาก Google Form ย้ายไปนำเข้าที่หน้า <a class="underline" href="#book">ใบจอง</a> แล้ว</div>` : '';
   const extra = `${delivWaitBox(D)}${typeof lockIdsList === 'function' ? lockIdsList(D, D.locks.filter(lockVisible)) : ''}`;
   const b2 = base.includes('<!--UPL-EXTRA-->') ? base.replace('<!--UPL-EXTRA-->', () => extra) : base + extra;
-  return (cut > 0 ? b2.slice(0, cut) + top + b2.slice(cut) : top + b2) + (perms().upload ? idsGsBox() + delivSyncBox(D) + sheetSyncBox(D) + gformSettings() : '');
+  return (cut > 0 ? b2.slice(0, cut) + top + b2.slice(cut) : top + b2) + (perms().upload ? idsGsBox() + delivSyncBox(D) + sheetSyncBox(D) : '');   // 21/12: Google Form settings off the page (bookings notify through the web)
 }
