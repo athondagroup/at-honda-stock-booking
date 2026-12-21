@@ -38,7 +38,7 @@ function idsFixCanSales(b) { return !!b && perms().write && (canApproveBr(b.br) 
 function idsFixCanClose(b) { return !!b && perms().write && (canAllocBr(b.br) || (b.idsOrig && canAllocBr(b.idsOrig.br))); }
 // a chip for the IDS cell of the booking list
 function idsFixChip(b) {
-  const mg = !b ? '' : [b.xferWait ? `โอนไป ${b.xferWait} · รอใบจองใหม่ใน IDS (ยังต่อคิว)` : '', b.xferFrom ? `รวมกับใบเดิม ${b.xferFrom.no} (${b.xferFrom.br}) · ใช้ลำดับคิวเดิม` : '', b.dupOf ? `รวมใบจองซ้ำ ${b.dupOf.join(', ')}` : ''].filter(Boolean).map(t => `<div class="text-xs text-muted">${esc(t)}</div>`).join('');
+  const mg = !b ? '' : [b.xferWait ? `โอนไป ${b.xferWait} · รอใบจองใหม่ใน IDS (ยังต่อคิว)` : '', b.xferFrom ? `รวมกับใบเดิม ${b.xferFrom.no} (${b.xferFrom.br}) · ใช้ลำดับคิวเดิม` : '', Array.isArray(b.dupOf) && b.dupOf.length ? `รวมใบจองซ้ำ ${b.dupOf.join(', ')}` : ''].filter(Boolean).map(t => `<div class="text-xs text-muted">${esc(t)}</div>`).join('');
   return mg + idsFixChip0(b);
 }
 function idsFixChip0(b) {

@@ -573,7 +573,7 @@ function deriveNow(key) {
       if (nb) { early(nb); nb.xferFrom = { no: b.no, br: b.br }; b.mergedInto = nb.no; b.state = 'xfer'; } else b.xferWait = b.skip.to;
     } else if (b.skip.dup) {
       const nb = bookings.find(x => x !== b && ((x.app && x.app.key === b.skip.dup.key) || x.key === b.skip.dup.key) && !x.mergedInto);
-      if (nb) { early(nb); nb.dupOf = (nb.dupOf || []).concat(b.no); b.mergedInto = nb.no || nb.cust; b.state = 'dup'; }
+      if (nb) { early(nb); nb.dupOf = (Array.isArray(nb.dupOf) ? nb.dupOf : []).concat(b.no); b.mergedInto = nb.no || nb.cust; b.state = 'dup'; }
     }
   }
   // FIFO queue per spec
