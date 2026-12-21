@@ -317,7 +317,7 @@ const poCharge = x => x.cpay ? (x.cprice !== undefined && x.cprice !== '' ? Numb
 const poFocCost = x => { if (x.hon) return 0; const c = (Number(x.cost) || 0) * (Number(x.qty) || 1); return x.cpay ? (x.cpart ? Math.max(0, c - poCharge(x)) : 0) : c; };
 const poChargeNote = x => x.cpay ? (x.cpart ? 'เรียกเก็บบางส่วน ' : 'ลูกค้าชำระเพิ่ม ') + money(poCharge(x)) : '';
 // the items sold most often: a chip searches the FOC list (q) or adds a typed line (cost can be filled in) (31/10)
-const POFREQ = [{ l: 'ฟิล์ม Xtra Cole', q: 'xtra cole' }, { l: 'พ่นกันสนิม 1 ครั้งก่อนส่งมอบ' }, { l: 'เคลือบสี 1 ครั้งก่อนส่งมอบ' }, { l: 'พ่นฆ่าเชื้อโรคก่อนส่งมอบ' }, { l: 'พรมปูพื้น', q: 'พรมปูพื้น' }, { l: 'ผ้ายางปูพื้น', q: 'ผ้ายาง' },
+const POFREQ = [{ l: 'ฟิล์ม XTRA-COLE Ceramic Air', q: 'xtra-cole' }, { l: 'พ่นกันสนิม 1 ครั้งก่อนส่งมอบ' }, { l: 'เคลือบสี 1 ครั้งก่อนส่งมอบ' }, { l: 'พ่นฆ่าเชื้อโรคก่อนส่งมอบ' }, { l: 'พรมปูพื้น', q: 'พรมปูพื้น' }, { l: 'ผ้ายางปูพื้น', q: 'ผ้ายาง' },
   { l: 'ถาดท้ายฮอนด้า', q: 'ถาดท้าย' }, { l: 'บัตรน้ำมัน' }, { l: 'เซ็นเซอร์ถอย',q:'สัญญาณกะระยะหลัง' }, { l: 'กล้องหน้า', q: 'กล้อง' }, { l: 'ชุดเซฟตี้', q: 'safety set' }, { l: 'ฟรีเช็กระยะค่าแรง ค่าอะไหล่ 5ปี หรือ 100,000 กม.' }, { l: 'ฟรีเช็กระยะค่าแรง ค่าอะไหล่3ปี หรือ 60,000 กม.' }];
 // the frequent list: the back-office list (ref/gifts, shared with the quotation page) when it has rows, otherwise the built-in one above
 function poFreq() { const r = ((S.ref.get('gifts') || {}).rows || []).filter(x => x && String(x.label || '').trim() && x.active !== false); return r.length ? r.map(x => /^fix/i.test(x.mode || '') ? { l: x.label, c: Number(x.cost) || 0 } : { l: x.label, q: String(x.q || '').trim() || x.label }) : POFREQ; }
