@@ -16,7 +16,7 @@ async function gseRun() {
   try {
     const meta = idsGsPayload(await mcp.callTool('Google Sheets', 'get_spreadsheet', { spreadsheetId: id, fields: ['sheets.properties.title'] }, { cache: false }));
     const titles = ((meta && meta.sheets) || []).map(s => s.properties && s.properties.title).filter(Boolean);
-    const tabs = titles.filter(t => /^(PSC|ATE|SPH|KPA)$/.test(t.trim()) || /^\d{1,2}\.\d{4}\s+(PSC|ATE|SPH|KPA)$/.test(t.trim()));
+    const tabs = titles.filter(t => /^(PSC|ATE|SPH|KPA)$/.test(t.trim()) || /^\d{1,2}\.\d{4}\s*(PSC|ATE|SPH|KPA)$/.test(t.trim()));
     const edits = [], texts = new Map(); let n = 0, newCars = 0;
     // a quota slot with the frame number of a stock car is the same car: one unit, not a duplicate (11/11)
     const qVin = new Map(); for (const d of S.ids.values()) if (d && d.src === 'quota') unpack(d).forEach(x => { if (x.ref && x.vin) qVin.set(x.ref, x.vin); });

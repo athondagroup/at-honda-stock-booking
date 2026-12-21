@@ -30,7 +30,8 @@ async function idsGsRun() {
     const meta = idsGsPayload(await mcp.callTool('Google Sheets', 'get_spreadsheet', { spreadsheetId: id, fields: ['sheets.properties.title'] }, { cache: false }));
     const titles = ((meta && meta.sheets) || []).map(s => s.properties && s.properties.title).filter(Boolean);
     if (!titles.length) throw new Error('notabs');
-    const brOf = t => { const m = String(t).toUpperCase().match(/\b(PSC|ATE|SPH|KPA)\b/); return m ? m[1] : null; };
+    // 21/12: "01.2027PSC" (no space before the branch) counts too
+    const brOf = t => { const m = String(t).toUpperCase().match(/(?:^|[^A-Z])(PSC|ATE|SPH|KPA)(?![A-Z])/); return m ? m[1] : null; };
     const tabs = titles.filter(brOf);
     const results = []; let n = 0;
     // a few tabs at a time
