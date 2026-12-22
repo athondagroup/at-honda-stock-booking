@@ -830,6 +830,7 @@ const ACTIONS = {
   async 'flow-down'(el) {
     const a = atById(el.dataset.id);
     if (!a || !stepOpen(a, 'down') || !stepAllowed(a, 'down')) { toast('บันทึกการชำระได้หลังทำ ใบสั่งแต่งรถแล้ว', 'bad'); return; }
+    if (typeof poReqOf === 'function' && poReqOf(a)) { toast('มีคำขอแก้ใบสั่งแต่ง (FOC) รออนุมัติ · อนุมัติหรือไม่อนุมัติก่อนบันทึกชำระเงิน', 'bad'); return; }
     const d = S.modal.down || {}, no = String(d.receipt_no || '').trim(), date = d.date || todayISO();
     if (!no) { toast('ใส่เลขที่ใบเสร็จ', 'bad'); $('#fl-dn')?.focus(); return; }
     if (!validDate(date) || date > todayISO()) { toast('วันที่ชำระต้องไม่เกินวันนี้', 'bad'); return; }
@@ -935,6 +936,14 @@ const ACTIONS = {
     if (gifts.length) toast(`${gifts.map(x => x.name).join(', ')} แถมมากับรถ · ทุน 0 ไม่คิด FOC`);
     if (!items.length) { toast('ใส่รายการแต่งอย่างน้อย 1 รายการ (ถ้าไม่มีแต่ง ใส่ "ไม่มีรายการแต่ง")', 'bad'); return; }
     const prev = a.rec.flow && a.rec.flow.po;
+    // 22/12: the seller's 2nd change onward (before payment): a request, the saved list stays until approved
+    if (typeof poReqMode === 'function' && poReqMode(a)) {
+      const rwhy = String(S.modal.poWhy || '').trim(); if (!rwhy) { toast('ใส่เหตุผลที่ขอแก้', 'bad'); $('#po-why')?.focus(); return; }
+      const ac = po.ac && Object.keys(po.ac).some(k => po.ac[k]) ? po.ac : null, req = poReqBuild(a, items, rwhy, ac);
+      if (!req.diff_n && JSON.stringify(ac || null) === JSON.stringify(prev.ac || null)) { toast('ไม่มีรายการที่เปลี่ยน', 'bad'); return; }
+      if (await saveFlow(a, { flow: { po: { ...prev, req } } }, `ส่งขอแก้ใบสั่งแต่ง · FOC ${req.inc > 0 ? '+' : ''}${money(req.inc)} · ${POREQ_TIER[req.tier]}`)) { S.modal.poWhy = ''; render(); }
+      return;
+    }
     const why = poWhyNeed(a) ? String(S.modal.poWhy || '').trim() : '';
     if (poWhyNeed(a) && !why) { toast('ส่งมอบแล้ว ต้องใส่เหตุผลที่แก้ใบแต่งรถ', 'bad'); $('#po-why')?.focus(); return; }
     // an edit keeps the earlier version's summary (who, when, items) as history
@@ -947,6 +956,7 @@ const ACTIONS = {
     const D = derive(), a = D.at.find(x => x.id === el.dataset.id);
     const idsDv = a && a.rec.flow && a.rec.flow.delivered && a.rec.flow.delivered.src === 'IDS';
     if (!a || !(a.flow.next === 'delivered' || a.flow.lateUpdate || idsDv || (fixOn(a) && !a.flow.done.delivered)) || !stepAllowed(a, 'delivered')) { toast('ส่งมอบได้หลังบันทึกการชำระดาวน์แล้ว', 'bad'); return; }
+    if (typeof poReqOf === 'function' && poReqOf(a)) { toast('มีคำขอแก้ใบสั่งแต่ง (FOC) รออนุมัติ · อนุมัติหรือไม่อนุมัติก่อนบันทึกส่งมอบ', 'bad'); return; }
     const v = S.modal.deliv || {}, prev = (a.rec.flow && a.rec.flow.delivered) || {};
     const date = v.date ?? (a.flow.deliveredDate || '');
     if (!date) { toast('ใส่วันที่ส่งมอบรถ (วันที่ลูกค้ารับรถจริง)', 'bad'); $('#fl-dd')?.focus(); return; }
