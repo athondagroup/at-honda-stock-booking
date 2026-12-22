@@ -211,6 +211,8 @@ function deriveNow(key) {
       const no = x.bk || (i && !i.company && i.no) || (bkByVin.get(vin) || {}).no || (al && al.no) || null;
       cars.set(vin, { vin, br: u.br, model: m || e.m || null, grade: g || e.g || null, color: c || e.c || null, year: e.y || null, st, prod: x.p || e.p || null, prodIds: x.p || e.p || null, bkno: no, bk: no, cust: st === 'invoiced' ? (i.cust || x.cust || (al && al.cust) || null) : x.cust || (al && al.cust) || null,
         gone: { at: u.at, asof: u.asof || null, upload: u.id || null }, src: st === 'review' ? 'ไม่อยู่ในไฟล์ IDS ล่าสุด · รอตรวจ' : 'ออกใบกำกับแล้ว · ไม่อยู่ในไฟล์ Stock IDS ล่าสุด' });
+      // 22/12: a production date keyed on such a car (from the label) counts too (the keyed dates were applied before these cars were added)
+      { const cc = cars.get(vin); cc.prodKey = (o.prod_info && o.prod_info.date) || (o.added && o.added.prod) || null; cc.prodInfo = o.prod_info || null; }
       carEnrich(cars.get(vin));
     } }
   // a car invoiced by a branch is that branch's car (ตกลง 11/11): moved there automatically, the old branch kept as "โอนจาก"
