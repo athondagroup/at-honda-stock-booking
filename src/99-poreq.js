@@ -83,3 +83,44 @@ Object.assign(ACTIONS, {
     if (await saveFlow(a, { flow: { po: rec } }, `ไม่อนุมัติคำขอแก้ใบสั่งแต่ง · ${no}`)) { m.poReqTick = null; m.poReqNo = ''; if (m.po) m.po = poDraft(atById(a.id)); render(); }
   }
 });
+// ---- executive report (22/12): every seller's PO change request, who approved it, how fast, how much FOC it added
+const POREQ_FAST_MIN = 2;   // approved within 2 minutes of the request: flagged "อนุมัติเร็ว"
+function poReqRows(D) {
+  const out = [];
+  for (const a of D.at) {
+    const po = a.rec.flow && a.rec.flow.po; if (!po) continue;
+    const base = { a, br: a.br, sales: a.sales, cust: a.cust, car: `${a.model} ${gradeShort(a.model, a.grade)} ${a.color || ''}` };
+    (po.req_hist || []).forEach(h => { const dec = h.ok || h.no, mins = dec && dec.at && h.at ? Math.max(0, Math.round((new Date(dec.at) - new Date(h.at)) / 60000)) : null;
+      out.push({ ...base, h, st: h.ok ? 'ok' : 'no', dec, mins, fast: !!(h.ok && mins !== null && mins < POREQ_FAST_MIN) }); });
+    if (po.req && po.req.at) out.push({ ...base, h: po.req, st: 'wait', dec: null, mins: null, fast: false });
+  }
+  return out.sort((p, q) => String(q.h.at).localeCompare(String(p.h.at)));
+}
+function viewPoReqReport(D) {
+  const f = S.filters, mon = f.prMon || D.today.slice(0, 7), br = f.prBr || '';
+  const all = poReqRows(D), months = [...new Set(all.map(r => String(r.h.at).slice(0, 7)).concat([D.today.slice(0, 7)]))].sort().reverse();
+  const rows = all.filter(r => (mon === 'all' || String(r.h.at).slice(0, 7) === mon) && (!br || r.br === br));
+  const ok = rows.filter(r => r.st === 'ok'), sumInc = ok.reduce((n, r) => n + Math.max(0, num(r.h.inc)), 0);
+  const byWho = new Map(); ok.forEach(r => { const k = r.dec.role || '–'; const g = byWho.get(k) || { n: 0, inc: 0, fast: 0, mins: [], over: 0 }; g.n++; g.inc += Math.max(0, num(r.h.inc)); if (r.fast) g.fast++; if (r.mins !== null) g.mins.push(r.mins); if (r.h.tier !== 'admin') g.over++; byWho.set(k, g); });
+  const med = xs => { if (!xs.length) return null; const s = [...xs].sort((p, q) => p - q); return s[Math.floor(s.length / 2)]; };
+  const dur = m => m === null ? '–' : m < 60 ? `${m} นาที` : m < 1440 ? `${Math.round(m / 60)} ชม.` : `${Math.round(m / 1440)} วัน`;
+  const pick = (act, v, cur, label) => `<button class="btn btn-sm ${cur === v ? 'btn-red' : 'btn-ghost'}" data-act="${act}" data-v="${esc(v)}">${label}</button>`;
+  const stChip = r => r.st === 'wait' ? chip('รออนุมัติ', 'warn') : r.st === 'no' ? chip('ไม่อนุมัติ', 'neutral') : chip('อนุมัติ', 'good');
+  return `<h1 class="font-head text-2xl font-semibold mb-1">คำขอแก้ใบสั่งแต่ง (FOC)</h1>
+    <p class="text-sm text-muted mb-3">ทุกคำขอแก้ของเซลล์ (ครั้งที่ 2 ขึ้นไป) · ใครอนุมัติ ใช้เวลาเท่าไร FOC เพิ่มเท่าไร · "อนุมัติเร็ว" = อนุมัติภายใน ${POREQ_FAST_MIN} นาทีหลังเซลล์ส่ง (อาจไม่ได้ตรวจจริง)</p>
+    <div class="flex flex-wrap gap-1 mb-2">${months.slice(0, 6).map(m => pick('prq-mon', m, mon, fmtM(m))).join('')}${pick('prq-mon', 'all', mon, 'ทั้งหมด')}</div>
+    <div class="flex flex-wrap gap-1 mb-4">${pick('prq-br', '', br, 'ทุกสาขา')}${BRS.map(b => pick('prq-br', b, br, b)).join('')}</div>
+    ${tiles([tile('คำขอทั้งหมด', fmtN(rows.length)), tile('อนุมัติ', fmtN(ok.length), { tone: 'good' }), tile('ไม่อนุมัติ / รอ', `${fmtN(rows.filter(r => r.st === 'no').length)} / ${fmtN(rows.filter(r => r.st === 'wait').length)}`), tile('FOC เพิ่มจากที่อนุมัติ', money(sumInc), { tone: sumInc ? 'bad' : '' }),
+      tile('อนุมัติเร็ว', fmtN(ok.filter(r => r.fast).length), { tone: ok.some(r => r.fast) ? 'warn' : '', sub2: `ภายใน ${POREQ_FAST_MIN} นาที` }), tile('เกินเงื่อนไข (เกิน 5,000)', fmtN(rows.filter(r => r.h.tier !== 'admin').length))], 'lg:grid-cols-6')}
+    ${sectionBox('ตามผู้อนุมัติ', '', byWho.size ? `<div class="overflow-x-auto bg-surface border border-line rounded-lg"><table class="w-full text-sm"><thead><tr><th class="text-left p-2">ผู้อนุมัติ</th><th class="text-right p-2">อนุมัติ</th><th class="text-right p-2">FOC เพิ่มรวม</th><th class="text-right p-2">เวลาอนุมัติ (กลาง)</th><th class="text-right p-2">อนุมัติเร็ว</th><th class="text-right p-2">เกินเงื่อนไข</th></tr></thead><tbody>
+      ${[...byWho].sort((p, q) => q[1].n - p[1].n).map(([k, g]) => `<tr class="border-t border-line"><td class="p-2">${esc(k)}</td><td class="p-2 text-right num">${g.n}</td><td class="p-2 text-right num">${money(g.inc)}</td><td class="p-2 text-right">${dur(med(g.mins))}</td><td class="p-2 text-right num" style="${g.fast ? 'color:var(--warn);font-weight:600' : ''}">${g.fast}${g.n ? ` (${Math.round(g.fast / g.n * 100)}%)` : ''}</td><td class="p-2 text-right num">${g.over}</td></tr>`).join('')}</tbody></table></div>` : emptyBox('ยังไม่มีการอนุมัติในช่วงนี้', ''))}
+    ${sectionBox('รายการคำขอ', '', rows.length ? `<div class="overflow-x-auto bg-surface border border-line rounded-lg"><table class="w-full text-sm"><thead><tr><th class="text-left p-2">ขอเมื่อ</th><th class="text-left p-2">ลูกค้า / รถ</th><th class="text-left p-2">เซลล์</th><th class="text-right p-2">FOC</th><th class="text-left p-2">ผล</th><th class="text-left p-2">ผู้อนุมัติ · ใช้เวลา</th><th class="text-left p-2">เหตุผล</th></tr></thead><tbody>
+      ${rows.map(r => `<tr class="border-t border-line align-top ${r.fast ? 'bg-surface2' : ''}"><td class="p-2 nowrap">${fmtDT(r.h.at)}</td><td class="p-2"><button class="underline text-left" data-act="po-open" data-id="${esc(r.a.id)}">${esc(r.cust || '')}</button><div class="text-xs text-muted">${esc(r.car)} · ${esc(r.br || '')}</div></td><td class="p-2">${esc(salesName(r.sales || ''))}</td>
+        <td class="p-2 text-right num nowrap">${money(r.h.from)} → <b>${money(r.h.to)}</b><div class="text-xs" style="color:var(--${num(r.h.inc) > 0 ? 'bad' : 'good'})">${num(r.h.inc) > 0 ? '+' : ''}${money(r.h.inc)}${r.h.tier !== 'admin' ? ' · เกินเงื่อนไข' : ''}</div></td>
+        <td class="p-2">${stChip(r)}${r.fast ? ' ' + chip('อนุมัติเร็ว', 'warn') : ''}</td><td class="p-2">${r.dec ? `${esc(r.dec.role || '')}<div class="text-xs text-muted">${dur(r.mins)}</div>` : '–'}</td>
+        <td class="p-2 text-xs">เซลล์: ${esc(r.h.why || '–')}${r.dec && r.dec.why ? `<br>${r.st === 'no' ? 'ไม่อนุมัติ' : 'อนุมัติ'}: ${esc(r.dec.why)}` : ''}${(r.h.diff || []).length ? `<br><span class="text-muted">${esc(r.h.diff.join(' · '))}</span>` : ''}</td></tr>`).join('')}</tbody></table></div>` : emptyBox('ยังไม่มีคำขอแก้ในช่วงนี้', 'คำขอเกิดเมื่อเซลล์แก้ใบสั่งแต่งตั้งแต่ครั้งที่ 2 ก่อนยืนยันชำระเงิน'))}`;
+}
+Object.assign(ACTIONS, {
+  'prq-mon'(el) { S.filters.prMon = el.dataset.v; render(); },
+  'prq-br'(el) { S.filters.prBr = el.dataset.v || ''; render(); }
+});

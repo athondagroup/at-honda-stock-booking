@@ -22,6 +22,7 @@ function viewDash(D) {
   if (r === 'admin') return (campCan() ? dashTabs() : '') + dashAdmin(D);
   if ((sub === 'sales' || sub === 'book' || sub === 'acct' || sub === 'person' || sub === 'cars') && (r === 'exec' || MGR_OF[r])) return (sub === 'sales' ? dataFreshBox(D) : '') + dashScoped(D, sub);
   if (r === 'exec' && sub === 'exec') return dataFreshBox(D) + dashExec(D);
+  if (r === 'exec' && sub === 'poreq') return dashTabs() + viewPoReqReport(D);
   return dataFreshBox(D) + dashManager(D) + (MGR_OF[r] ? dashMgrCompare(D) : '');
 }
 const execSeg = () => dashTabs();
