@@ -12,7 +12,8 @@ function refStatic(k) {
 function poFocNow(x, a) {
   if (!x || x.hon || x.gift || x.svc || (x.grp && !x.gp) || !(num(x.cost) > 0) || /ไม่พ่นสี/.test(x.note || '')) return null;
   const rows = focCatalog().filter(o => focFits(o, a.model));
-  const o = x.gp ? rows.find(o => o.name === x.grp) : x.auto ? rows.find(o => o.name === x.auto && (!x.part || !o.part || o.part === x.part)) : null;
+  // 22/12: an item typed by hand with a part number that is in the FOC list is checked against that list too
+  const o = x.gp ? rows.find(o => o.name === x.grp) : x.auto ? rows.find(o => o.name === x.auto && (!x.part || !o.part || o.part === x.part)) : x.custom && x.part && /^\w{5}-\w{3}-\w{3}/.test(x.part) ? rows.find(o => o.part && o.part === x.part) : null;
   if (!o || o.cost === null || o.cost === undefined || o.cost === '') return null;
   return num(o.cost) !== num(x.cost) ? num(o.cost) : null;
 }

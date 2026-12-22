@@ -13,6 +13,14 @@ function dealMonthly(v) {
 }
 // the car price comes from the web price list (model + grade + colour, as the booking price);
 // the colour surcharge is split out because the margin is worked out on the price without it (23/10)
+// 22/12: the saved price came from the web (not typed) but the allocated car is a ราคาเดิม car and its model-code price differs:
+// the price follows the model code
+function dealPriceDrift(a, D) {
+  const d = (a && a.rec && a.rec.deal) || {}; if (!d.at || !d.price) return null;
+  const src = String(d.price_src || ''); if (!src || src === 'ใส่เอง' || /บวกราคา/.test(src) || num(d.price_add)) return null;
+  const web = dealWeb(a, D || derive()); if (!web || !/^ราคาเดิม/.test(String(web.src || '')) || num(d.price) === web.price) return null;
+  return { from: num(d.price), to: web.price, src: web.src };
+}
 function dealWeb(a, D) {
   const p = bookPrice(a, D); if (!p || !p.price) return null;
   const v = atVin(a), car = v && D ? carAny(v, D) : null;
@@ -69,7 +77,8 @@ function dealBoxIn(a, m, D) {
   const swap = !!(m.deal && (m.dealMode === 'admin' || m.dealMode === 'first') && st.admin && m.deal.purchase_to);
   if (swap) x.cash = m.deal.purchase_to === 'ซื้อสด';
   const cash = x.cash;
-  const title = `<div class="font-medium text-sm">เงื่อนไขการขาย (${cash ? 'ซื้อสด' : 'ไฟแนนซ์'})</div>`;
+  const drift = dealPriceDrift(a, D);
+  const title = `<div class="font-medium text-sm">เงื่อนไขการขาย (${cash ? 'ซื้อสด' : 'ไฟแนนซ์'})</div>${drift ? `<div class="text-xs font-semibold mt-1" style="color:var(--bad)">ราคาไม่ตรง Model code: ที่บันทึก ${money(drift.from)} → ${esc(drift.src)} ${money(drift.to)} · กดแก้เงื่อนไขแล้วบันทึก เว็บใส่ราคาตาม Model code ให้เอง</div>` : ''}`;
   const editing = m.deal && m.dealMode && ((m.dealMode === 'first' && st.mayFirst) || (m.dealMode === 'admin' && st.mayAdmin) || (m.dealMode === 'req' && st.mayReq));
   if (editing) {
     const lockPrice = !!web && !st.admin;
@@ -148,7 +157,7 @@ Object.assign(ACTIONS, {
       if (xx.mold && xx.mbase && num(d.price) - num(d.price_add) === xx.mold.price && xx.mold.base !== xx.mbase && num(dd.margin_car) === Math.round(xx.mbase * stp.pct)) dd.margin_car = ''; }
     // a price taken from the price list under the old grade lookup ("EL+" read as "EL", fixed 11/11): the list price now, and the
     // car margin worked out again from it
-    if (d.at && /^ใบราคา/.test(String(d.price_src || '')) && web && web.price && num(d.price) !== web.price && num(d.price_add) === 0) {
+    if (d.at && (/^ใบราคา/.test(String(d.price_src || '')) || dealPriceDrift(a, derive())) && web && web.price && num(d.price) !== web.price && num(d.price_add) === 0) {
       const xx = termsCtxAt(a, derive()), stp = marginStdFor(xx, dd.campaign_id), oldAuto = Math.round((num(d.price) - num(d.paint)) * stp.pct);
       toast(`ราคาตามใบราคาเป็น ${money(web.price)} บาท (ที่บันทึกไว้ ${money(num(d.price))}) ใส่ราคาใหม่ให้แล้ว ตรวจแล้วกดบันทึก`, 'bad');
       dd.price = web.price; if (num(dd.margin_car) === oldAuto) dd.margin_car = '';
