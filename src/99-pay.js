@@ -52,7 +52,7 @@ function payCostAuto(a) {
     vat: xpArr(d.extra_pay).filter(y => y && num(y.v) && /vat|แวต|ภาษีมูลค่าเพิ่ม/i.test(String(y.l || ''))).map(y => ({ l: String(y.l || 'VAT'), v: num(y.v) })),
     po: poRows,
     // the first instalment paid on collection day (finance, 11/11): estimated from the sale terms, can be typed over
-    adv: !cash && !!d.adv_inst, inst: !cash && d.adv_inst && typeof dealMonthly === 'function' ? dealMonthly(d) || 0 : 0,
+    adv: !cash && !!d.adv_inst, inst: !cash && d.adv_inst && typeof dealMonthly === 'function' ? dealMonthly(dealCtx(d, a)) || 0 : 0,
     downDisc: cash ? 0 : num(d.down_disc), deposit: num(a.deposit), trade: r.trade && r.trade.has && r.trade.deduct !== false ? num(r.trade.sale_price) : 0, tradeNo: !!(r.trade && r.trade.has && r.trade.deduct === false), tradeHas: !!(r.trade && r.trade.has), tradeApp: r.trade && r.trade.has ? num(r.trade.price) : 0
   };
 }

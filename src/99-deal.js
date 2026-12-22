@@ -6,11 +6,26 @@
 // Only function declarations here: the first render runs before this part of the file.
 function poLocked(a) { const fl = a.flow || {}; return !!(fl.done && fl.done.delivered) || !!fl.lateUpdate || !!fl.history || !!a.done; }
 function dealAdmin(a) { return perms().write && (adminOwns(a) || canApproveBr(a.br)); }
+// 22/12: HLTC Double Smile Plus: the last lump (balloon) is a % of the car price (as the quotation page: City series 48/60/84 =
+// 45/40/25%, STEP WGN 50/45/30%, e:N2 60 = 35%, others 40/35/20%), not paid monthly. The balloon and the monthly instalment
+// on the finance paper can be typed (bal_real / inst_real) and win over the estimate.
+const DSP_BAL = { city: { 48: 0.45, 60: 0.4, 84: 0.25 }, step: { 48: 0.5, 60: 0.45, 84: 0.3 }, en2: { 60: 0.35 }, other: { 48: 0.4, 60: 0.35, 84: 0.2 } };
+function dspGroup(model) { const m = String(model || '').toUpperCase(); return /CITY/.test(m) ? 'city' : /STEP/.test(m) ? 'step' : /E:N2|EN2|E: N2/.test(m) ? 'en2' : 'other'; }
+function dealBalloon(v) {
+  if (!v || !v.dsp) return 0;
+  if (num(v.bal_real)) return num(v.bal_real);
+  const pct = (DSP_BAL[dspGroup(v.model)] || {})[parseInt(v.term, 10)] || 0;
+  return pct ? Math.round((num(v.price) - num(v.disc)) * pct) : 0;
+}
 function dealMonthly(v) {
+  if (v && num(v.inst_real)) return num(v.inst_real);
   const amt = num(v.fin_amount), rate = Number(v.rate), term = parseInt(v.term, 10);
   if (!amt || !term || !(rate >= 0)) return null;
-  return Math.round(amt * (1 + rate / 100 * term / 12) / term);
+  const bal = dealBalloon(v);
+  return bal ? Math.max(0, Math.floor((amt + amt * rate / 100 * term / 12 - bal) / term)) : Math.round(amt * (1 + rate / 100 * term / 12) / term);
 }
+// the deal record does not hold the model / DSP tick: add them from the booking
+function dealCtx(d, a) { return a ? { ...d, dsp: !!(a.rec && a.rec.dsp && a.rec.dsp !== 'false'), model: d.model || a.model } : d; }
 // the car price comes from the web price list (model + grade + colour, as the booking price);
 // the colour surcharge is split out because the margin is worked out on the price without it (23/10)
 // 22/12: the saved price came from the web (not typed) but the allocated car is a ราคาเดิม car and its model-code price differs:
@@ -41,7 +56,8 @@ function dealState(a) {
   return { d, first, admin, mayFirst: first && (own || admin), mayAdmin: !first && (admin || mineEdit), mineEdit, clLock, mayReq: false,
     usedReq: !!d.sales_edit, reqOpen, salesWindow };
 }
-function dealRows(d, cash) {
+function dealRows(d, cash, a) {
+  d = dealCtx(d, a);
   const r = [['ราคารถ (ราคาเต็ม)', money(d.price)]];
   if (d.price_add) r.push(['บวกราคารถ', `${money(d.price_add)}${d.price_add_note ? ' · ' + d.price_add_note : ''}`]);
   r.push(['ส่วนลดราคารถ', money(d.disc)]);
@@ -51,7 +67,7 @@ function dealRows(d, cash) {
   if (!cash && d.ins_credit_by === 'down' && num(d.ins_credit)) r.push(['เงินดาวน์สุทธิ', money(num(d.down) - num(d.ins_credit))]);
   if (!cash) r.push(['ส่วนลดดาวน์', money(d.down_disc)], ['ยอดจัด', money(d.fin_amount)], ['ดอกเบี้ย', d.rate !== null && d.rate !== undefined ? d.rate + ' %' : '–'], ['จำนวนงวด', d.term ? d.term + ' งวด' : '–']);
   if (!cash && !termEmpty(d.fn_pct)) { const fa = fnAmount(d) || num(d.fn_amt); r.push(['คอมไฟแนนซ์', `${d.fn_pct} %${fa ? ` · ${fnShareText(d)}${isSales() ? '' : ` · บัญชี (สูงสุด 6 ปี) ${money(fa)} บาท`} (ถอด VAT)` : ''}`]); };
-  const mo = cash ? null : dealMonthly(d); if (mo) r.push(['ค่างวดโดยประมาณ', `${money(mo)} บาท / เดือน${d.adv_inst ? ' · ผ่อนต้นงวด (ชำระงวดแรกวันรับรถ)' : ''}`]);
+  const mo = cash ? null : dealMonthly(d), bal = cash ? 0 : dealBalloon(d); if (mo) r.push([num(d.inst_real) ? 'ค่างวด (ตามใบอนุมัติไฟแนนซ์)' : 'ค่างวดโดยประมาณ', `${money(mo)} บาท / เดือน${bal ? ` · DSP ก้อนสุดท้าย ${money(bal)}${num(d.bal_real) ? ' (ตามใบอนุมัติ)' : ''}` : ''}${d.adv_inst ? ' · ผ่อนต้นงวด (ชำระงวดแรกวันรับรถ)' : ''}`]);
   if (d.paint) r.push(['ค่าสี', money(d.paint)]);
   if (d.sales_camp && d.sales_camp_id !== d.campaign_id) r.push(['เซลล์เลือกแคมเปญ', d.sales_camp]);
   r.push([d.sales_camp && d.sales_camp_id !== d.campaign_id ? 'แคมเปญ Honda (แอดมินเลือก)' : 'แคมเปญ Honda', d.campaign || '–'], ['Margin รถ', money(d.margin_car)]);
@@ -104,7 +120,7 @@ function dealBoxIn(a, m, D) {
   const bySales = h => !!h && (h.rk === 'sales' || /^เซลล์/.test(h.role || ''));
   const hist = isSales() ? hist0.filter(bySales) : hist0, lastEd = isSales() ? (bySales(d) && hist0.length ? d : hist[hist.length - 1]) : d;
   return `<div class="mt-2 p-3 rounded-lg border border-line">${title}
-    <table class="tbl text-sm mt-1"><tbody>${dealRows(d, cash).filter(([k]) => !DEAL_CAMP_ROWS.test(k)).map(([k, v]) => `<tr><td class="text-muted nowrap">${k}</td><td class="num">${esc(v)}</td></tr>`).join('')}</tbody></table>
+    <table class="tbl text-sm mt-1"><tbody>${dealRows(d, cash, a).filter(([k]) => !DEAL_CAMP_ROWS.test(k)).map(([k, v]) => `<tr><td class="text-muted nowrap">${k}</td><td class="num">${esc(v)}</td></tr>`).join('')}</tbody></table>
     ${dealCampTwo(a, d, D)}
     <div class="text-xs text-muted mt-1">ใส่โดย ${who(d.first || d)} ${fmtDT((d.first || d).at)}${d.src ? ` (${esc(d.src)})` : ''}${hist.length && lastEd ? ` · แก้ไขล่าสุด ${who(lastEd)} ${fmtDT(lastEd.at)} (แก้ไข ${hist.length} ครั้ง)` : ''}${st.usedReq ? ' · เซลล์ใช้สิทธิ์ขอแก้ไขแล้ว' : ''}</div>
     ${!d.campaign_id ? `<div class="mt-2 p-2 rounded-lg text-sm" style="background:var(--warn-soft)">ยังไม่ได้เลือกแคมเปญและ Margin (ใส่ไว้ก่อนมีช่องนี้)${st.admin ? ' · กด "แก้ไขเงื่อนไข" เพื่อใส่ให้ครบ' : ' · แจ้งแอดมินสาขาหรือผู้จัดการให้ใส่ หรือกดขอแก้ไข'}</div>` : ''}
@@ -128,7 +144,7 @@ Object.assign(ACTIONS, {
   'deal-open'(el) {
     const a = atById(el.dataset.id); if (!a) return;
     const d = a.rec.deal || {}, cm = a.rec.comm || {}, r = a.rec, web = dealWeb(a, derive());
-    const keep = ['price', 'price_add', 'price_add_note', 'disc', 'down', 'fin_co', 'ins_credit', 'ins_credit_by', 'extra_pay', 'down_disc', 'rate', 'term', 'fn_pct', 'campaign_id', 'campaign_text', 'at_step', 'margin_car', 'margin_at', 'margin_honda', 'priv_gtg', 'priv_ln', 'priv_td', 'priv_hk', 'priv_custom', 'margin_priv', 'ins1_by', 'ins1_kind', 'ins2_by', 'ins3_by', 'ins2_kind', 'ins3_kind', 'reg_by', 'reg_type', 'adv_inst'];
+    const keep = ['price', 'price_add', 'price_add_note', 'disc', 'down', 'fin_co', 'ins_credit', 'ins_credit_by', 'extra_pay', 'down_disc', 'rate', 'term', 'inst_real', 'bal_real', 'fn_pct', 'campaign_id', 'campaign_text', 'at_step', 'margin_car', 'margin_at', 'margin_honda', 'priv_gtg', 'priv_ln', 'priv_td', 'priv_hk', 'priv_custom', 'margin_priv', 'ins1_by', 'ins1_kind', 'ins2_by', 'ins3_by', 'ins2_kind', 'ins3_kind', 'reg_by', 'reg_type', 'adv_inst'];
     // a first entry starts from what the booking or the old commission data already has
     S.modal.deal = d.at ? Object.fromEntries(keep.map(k => [k, k === 'extra_pay' ? xpArr(d.extra_pay).map(y => ({ ...y })) : k === 'priv_custom' ? privCustom(d).map(y => ({ ...y })) : d[k] ?? ''])) : { price: (web && web.price) || num(cm.price) || num(r.price) || '', ...(isCash(r) ? { disc: num(r.discount) || num(cm.discount) || '', down_disc: num(cm.down_disc) || '' } : { disc: '', down_disc: num(cm.down_disc) || num(r.discount) || num(cm.discount) || '' }), down: num(cm.down) || '', rate: cm.rate ?? '', term: cm.term ?? '', campaign_id: '', at_step: '' };
     // the sales' own campaign pick is kept; the admin decides the one that counts (same as the sales / own pick / uploaded sheet)
