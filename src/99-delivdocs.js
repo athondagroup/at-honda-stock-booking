@@ -40,7 +40,7 @@ function printInsNote(a) {
     { space: 20 },
     { sign3: [{ t: 'ลูกค้า (ผู้เอาประกัน)', name: a.cust || '' }, { t: 'พนักงานขาย', name: a.sales || '' }] }
   ];
-  const spec = { title: `ใบแจ้งประกันภัย ${a.br || ''}`, font: '"Sarabun"', fs: 15, rowGap: 42, onePage: true, brTag: a.br, letter: { lines: brLetter(a.br), logo: hondaLogo(), logoH: 26 }, blocks };
+  const spec = { title: 'ใบแจ้งประกันภัย', font: '"Sarabun"', fs: 15, rowGap: 42, onePage: true, brTag: a.br, letter: { lines: brLetter(a.br), logo: hondaLogo(), logoH: 26 }, blocks };
   openDoc(spec, docName('ใบแจ้งประกันภัย', a.cust, x.vin || ''), S.modal && S.modal.kind === 'at' ? { ...S.modal } : { kind: 'at', id: a.id });
 }
 function printRegNote(a) {
