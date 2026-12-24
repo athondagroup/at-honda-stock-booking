@@ -421,21 +421,21 @@ function lockRow(l, D, o = {}) {
   if (canDecide) acts.push(`<button class="btn btn-ghost btn-sm" data-act="reject-open" data-id="${l.id}">ไม่อนุมัติ</button>`);
   if (l.status === 'pending' && p.write && requester && !o.compact) acts.push(`<button class="btn btn-ghost btn-sm" data-act="withdraw" data-id="${l.id}">ถอนคำขอ</button>`);
   if (canUndo(l) && p.write && !o.compact) acts.push(`<button class="btn btn-ghost btn-sm" data-act="undo" data-id="${l.id}" title="ย้อนกลับได้ภายใน ${UNDO_HOURS} ชั่วโมง">↶ ย้อนกลับ: ${esc(l.undo.act)}</button>`);
-  if (l.status === 'approved' && p.write && !o.compact && took && (canAllocBr(br) || mine)) acts.push(`<button class="btn btn-red btn-sm" data-act="release-open" data-id="${l.id}">ปล่อยล็อก</button>`);
+  if (l.status === 'approved' && p.write && !o.compact && took && (canAllocBr(br) || lockBrs(l).some(canAllocBr) || mine)) acts.push(`<button class="btn btn-red btn-sm" data-act="release-open" data-id="${l.id}">ปล่อยล็อก</button>`);
   // a dealer trade: พี่อั้ม (who approves trades for every branch) and the car's branch can change or cancel it
   const dealerMgr = l.type === 'dealer' && (p.approveDealer || canAllocBr(br));
   if (l.type === 'dealer' && p.write && !o.compact && (dealerMgr || requester) && ['pending', 'approved', 'allocated'].includes(l.status)) acts.push(`<button class="btn btn-ghost btn-sm" data-act="dealer-edit" data-id="${l.id}">แก้ไขดีลเลอร์</button>`);
   if (l.type === 'dealer' && p.write && !o.compact && dealerMgr && ['approved', 'allocated'].includes(l.status)) acts.push(`<button class="btn btn-red btn-sm" data-act="dealer-sold" data-id="${l.id}">ขายสำเร็จ · นำรถออก</button>`);
   if (l.type === 'dealer' && p.write && !o.compact && dealerMgr && ['approved', 'allocated'].includes(l.status) && !(l.live && canAllocBr(br))) acts.push(`<button class="btn btn-ghost btn-sm" data-act="release-open" data-id="${l.id}">ยกเลิกการแลก/ขาย</button>`);
   // a booking lock that is sold: the delivery is recorded in the booking (or comes from the IDS delivery file)
-  if (l.type === 'booking' && p.write && !o.compact && ['approved', 'allocated'].includes(l.status) && bk && bk.app && (canAllocBr(br) || mine)) acts.push(`<button class="btn btn-ghost btn-sm" data-act="at-open" data-id="${esc(bk.app.id)}">ขายสำเร็จ · บันทึกส่งมอบ</button>`);
+  if (l.type === 'booking' && p.write && !o.compact && ['approved', 'allocated'].includes(l.status) && bk && bk.app && (canAllocBr(br) || lockBrs(l).some(canAllocBr) || mine)) acts.push(`<button class="btn btn-ghost btn-sm" data-act="at-open" data-id="${esc(bk.app.id)}">ขายสำเร็จ · บันทึกส่งมอบ</button>`);
   if (l.status === 'approved' && p.write && !o.compact && l.live) {
     if (l.mgrDue && canLockMgr(l) && (l.finWait || (l.ext || 0) < MAX_EXT)) acts.push(`<button class="btn btn-red btn-sm" data-act="extend" data-id="${l.id}">ต่อ ${l.days} วัน${l.finWait ? ' (ไฟแนนซ์ยังไม่ผ่าน)' : ` (${l.ext || 0}/${MAX_EXT})`}</button>`);
     else if (false && !l.mgrDue && canLockMgr(l) && (l.ext || 0) < MAX_EXT && !l.hold) acts.push(`<button class="btn btn-ghost btn-sm" data-act="extend" data-id="${l.id}">ต่ออายุ ${l.days} วัน (${l.ext || 0}/${MAX_EXT})</button>`);
     if (l.type === 'temp' && mine && !l.bumped) acts.push(`<button class="btn btn-dark btn-sm" data-act="lock-convert" data-id="${l.id}">ลูกค้ามาจองแล้ว</button>`);
     if (rec && mine && l.finDue) acts.push(`<button class="btn btn-ghost btn-sm" data-act="at-open" data-id="${esc(bk.app.id)}">อัปเดตไฟแนนซ์</button>`);
     // no "จัดสรรใน IDS แล้ว" button (ตกลง 2/11): a lock stays a lock until the uploaded IDS file shows the car under the booking
-    if (canAllocBr(br) || mine) acts.push(`<button class="btn btn-ghost btn-sm" data-act="release-open" data-id="${l.id}">${l.type === 'dealer' ? 'ยกเลิกการแลก/ขาย' : 'ยกเลิกล็อก (ปล่อยรถ)'}</button>`);
+    if (canAllocBr(br) || lockBrs(l).some(canAllocBr) || mine) acts.push(`<button class="btn btn-ghost btn-sm" data-act="release-open" data-id="${l.id}">${l.type === 'dealer' ? 'ยกเลิกการแลก/ขาย' : 'ยกเลิกล็อก (ปล่อยรถ)'}</button>`);
   }
   if (!o.compact && l.type === 'booking' && l.vin && ['approved', 'allocated'].includes(l.status) && canSwap(swapCtx(D, { lockId: l.id }))) acts.push(`<button class="btn btn-ghost btn-sm" data-act="swap-open" data-lock="${esc(l.id)}">เปลี่ยนคัน</button>`);
   const unit = l.vin ? vinLink({ vin: l.vin }) : `<button class="code font-medium underline decoration-dotted text-left" data-act="quota-open" data-ref="${esc(l.ref)}" title="ดูรายละเอียด Quota">Quota ${esc(l.ref)}</button> <span class="text-xs text-muted">${q ? fmtM(q.m) : ''}</span>`;

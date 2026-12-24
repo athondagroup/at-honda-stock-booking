@@ -147,7 +147,8 @@ const mgrRoleOf = br => Object.keys(MGR_OF).find(k => MGR_OF[k].includes(br)) ||
 const isMgrRole = () => S.role.role === 'exec' || !!MGR_OF[S.role.role];
 const canApproveBr = br => perms().approve && !!br && mgrBranches().includes(br);
 const inChargeBr = canApproveBr;
-const lockBrs = l => [l && l.car_br, l && l.booking && (l.booking.br || (l.booking.app && l.booking.app.br))].filter(Boolean);
+// 24/12: also the branch of the booking's sales (bk_br), e.g. a SPH sales booking an ATE car: the SPH manager can manage the lock
+const lockBrs = l => [...new Set([l && l.car_br, l && l.booking && (l.booking.br || (l.booking.app && l.booking.app.br)), l && l.bk_br].filter(Boolean))];
 const canLockMgr = l => perms().approve && lockBrs(l).some(b => mgrBranches().includes(b));
 // allocating a car: the branch admin, or the manager of that branch
 // a branch admin also owns the bookings of her own branch's sales booked at another branch (e.g. a sales moved to book at PSC) and the ones
