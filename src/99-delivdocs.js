@@ -34,9 +34,10 @@ function printInsNote(a) {
       [{ t: 'ออกใบเสร็จในนาม', v: by1 === 'Honda แถม' ? 'HONDA' : '', left: true }],
       [{ t: 'เงื่อนไขปีที่ 1' }, { box: by1 === 'ลูกค้าซื้อ', t: 'ลูกค้าซื้อเอง' }, { box: by1 === 'AT แถม', t: 'บริษัทแถม' }, { box: by1 === 'Honda แถม', t: 'เบี้ยแคมเปญ HONDA' }],
       [{ t: 'ลูกค้าชำระเพิ่ม', v: '', w: 0.3 }, { t: 'บาท   หมายเหตุ', v: x.d.ins1_kind || x.r.insurance_kind || '', left: true }],
-      [{ t: 'ปีที่ 2', v: yr(d.ins2_by, d.ins2_kind), w: 0.36, left: true }, { t: 'ปีที่ 3', v: yr(d.ins3_by, d.ins3_kind), left: true }],
-      [{ t: 'แคมเปญ', v: d.campaign || '', left: true }]
+      [{ t: 'ปีที่ 2', v: yr(d.ins2_by, d.ins2_kind), w: 0.36, left: true }, { t: 'ปีที่ 3', v: yr(d.ins3_by, d.ins3_kind), left: true }]
     ] },
+    // 24/12: the campaign text can be long: a wrapping paragraph, not a one-line field (it ran off the page)
+    d.campaign ? { para: `แคมเปญ: ${d.campaign}`, indent: 0, after: 6 } : { lines: [[{ t: 'แคมเปญ', v: '', left: true }]] },
     { space: 20 },
     { sign3: [{ t: 'ลูกค้า (ผู้เอาประกัน)', name: a.cust || '' }, { t: 'พนักงานขาย', name: a.sales || '' }] }
   ];
