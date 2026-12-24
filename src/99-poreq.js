@@ -26,9 +26,18 @@ function poReqDiff(oldItems, newItems) {
   (oldItems || []).forEach(x => om.set(key(x), x));
   (newItems || []).forEach(x => { const o = om.get(key(x)); om.delete(key(x));
     if (!o) out.push({ k: 'add', x, foc: poFocCost(x) });
-    else if (num(o.cost) !== num(x.cost) || num(o.qty) !== num(x.qty) || !!o.cpay !== !!x.cpay) out.push({ k: 'chg', x, o, foc: poFocCost(x) - poFocCost(o) }); });
+    // 24/12: changed only when what it costs differs (FOC / qty / customer pays): a line re-typed at the same cost (e.g. 0 → 0) is not a change
+    else if (poFocCost(o) !== poFocCost(x) || num(o.qty) !== num(x.qty) || !!o.cpay !== !!x.cpay) out.push({ k: 'chg', x, o, foc: poFocCost(x) - poFocCost(o) }); });
   for (const o of om.values()) out.push({ k: 'del', x: o, foc: -poFocCost(o) });
   return out;
+}
+// 24/12: approve line by line: the ticked changes are applied, the unticked ones stay as in the current order (not approved)
+function poReqPartial(oldItems, newItems, tick) {
+  const diff = poReqDiff(oldItems, newItems), key = x => [x.grp || '', x.part || '', String(x.name || '').trim()].join('|');
+  const by = new Map(diff.map((d, i) => [key(d.x), { d, ok: !!tick[i] }])), out = [];
+  (newItems || []).forEach(x => { const h = by.get(key(x)); if (!h) out.push(x); else if (h.d.k === 'add') { if (h.ok) out.push(x); } else if (h.d.k === 'chg') out.push(h.ok ? x : h.d.o); });
+  diff.forEach((d, i) => { if (d.k === 'del' && !tick[i]) out.push(d.x); });
+  return { items: out, diff, okN: diff.filter((_, i) => tick[i]).length };
 }
 function poReqBuild(a, items, why, ac) {
   const prev = a.rec.flow.po, from = poFocOf(a, prev.items || [], prev.ac), to = poFocOf(a, items, ac), inc = to - from;
@@ -54,8 +63,8 @@ function poReqBox(a, m) {
     <div class="mt-2">${diff.map(line).join('') || '<p class="text-sm text-muted">ไม่มีรายการที่เปลี่ยน</p>'}</div>
     ${can ? `${req.inc > 0 || (leftNew !== null && leftNew < 0) ? `<div class="field mt-2"><label for="poreq-why" class="req">เหตุผลที่อนุมัติ (FOC เพิ่มขึ้น)</label><input id="poreq-why" data-modal="poReqWhy" value="${esc((m && m.poReqWhy) || '')}" autocomplete="off"></div>` : ''}
       <div class="field mt-2"><label for="poreq-no">เหตุผลถ้าไม่อนุมัติ</label><input id="poreq-no" data-modal="poReqNo" value="${esc((m && m.poReqNo) || '')}" autocomplete="off"></div>
-      <div class="flex flex-wrap gap-2 mt-2"><button class="btn btn-red btn-sm" data-act="poreq-ok" data-id="${esc(a.id)}">อนุมัติการแก้ (${diff.filter((_, i) => tick[i]).length}/${diff.length} ตรวจแล้ว)</button><button class="btn btn-ghost btn-sm" data-act="poreq-no" data-id="${esc(a.id)}">ไม่อนุมัติ</button>
-      ${allTicked ? '' : '<span class="text-xs self-center" style="color:var(--warn)">ติ๊กทุกบรรทัดที่เปลี่ยนก่อนอนุมัติ</span>'}</div>`
+      <div class="flex flex-wrap gap-2 mt-2"><button class="btn btn-red btn-sm" data-act="poreq-ok" data-id="${esc(a.id)}">${allTicked ? 'อนุมัติการแก้' : `อนุมัติ ${diff.filter((_, i) => tick[i]).length}/${diff.length} รายการ`}</button><button class="btn btn-ghost btn-sm" data-act="poreq-no" data-id="${esc(a.id)}">ไม่อนุมัติ</button>
+      <span class="text-xs self-center" style="color:var(--warn)">${allTicked ? 'อนุมัติทุกรายการ' : diff.some((_, i) => tick[i]) ? 'อนุมัติเฉพาะที่ติ๊ก · ที่ไม่ติ๊กใช้ของเดิม (ไม่อนุมัติ)' : 'ติ๊กรายการที่อนุมัติ (ทีละรายการได้)'}</span></div>`
       : `<div class="text-xs mt-2 text-muted">${isSales() ? 'ใบเดิมยังใช้อยู่จนกว่าจะอนุมัติ · แก้แล้วกด "ส่งขอแก้" อีกครั้งเพื่อแทนคำขอเดิม' : req.by && S.me && req.by === S.me.id ? 'อนุมัติคำขอของตัวเองไม่ได้' : 'ไม่มีสิทธิ์อนุมัติคำขอนี้'}</div>`}
   </div>`;
 }
@@ -65,15 +74,17 @@ Object.assign(ACTIONS, {
     const a = atById(el.dataset.id), req = poReqOf(a), m = S.modal; if (!a || !req) return;
     if (!poReqCan(a, req)) { toast(req.tier === 'mgr' ? 'เกินเงื่อนไข ต้องให้ผู้จัดการอนุมัติ' : req.tier === 'exec' ? 'เกินเงื่อนไข ต้องให้ผู้บริหารอนุมัติ' : 'ไม่มีสิทธิ์อนุมัติ', 'bad'); return; }
     const prev = a.rec.flow.po, diff = poReqDiff(prev.items, req.items), tick = m.poReqTick || {};
-    if (!diff.every((_, i) => tick[i])) { toast('ติ๊กตรวจทุกบรรทัดที่เปลี่ยนก่อนอนุมัติ', 'bad'); return; }
-    const dd = a.rec.deal || {}, disc = poAuto(a, prev).reduce((n, x) => n + (num(x.amt) || 0), 0), leftNew = dd.at ? num(dd.margin) - disc - req.to : null;
+    if (diff.length && !diff.some((_, i) => tick[i])) { toast('ติ๊กรายการที่อนุมัติอย่างน้อย 1 รายการ', 'bad'); return; }
+    const part = poReqPartial(prev.items, req.items, tick), all = part.okN === diff.length, items = all ? req.items : part.items;
+    const ac = req.ac !== undefined ? req.ac : prev.ac, to = all ? req.to : poFocOf(a, items, ac), inc = to - req.from;
+    const dd = a.rec.deal || {}, disc = poAuto(a, prev).reduce((n, x) => n + (num(x.amt) || 0), 0), leftNew = dd.at ? num(dd.margin) - disc - to : null;
     const okWhy = String(m.poReqWhy || '').trim();
-    if ((req.inc > 0 || (leftNew !== null && leftNew < 0)) && !okWhy) { toast('FOC เพิ่มขึ้น ต้องใส่เหตุผลที่อนุมัติ', 'bad'); $('#poreq-why')?.focus(); return; }
+    if ((inc > 0 || (leftNew !== null && leftNew < 0)) && !okWhy) { toast('FOC เพิ่มขึ้น ต้องใส่เหตุผลที่อนุมัติ', 'bad'); $('#poreq-why')?.focus(); return; }
     const hist = [...(prev.hist || []), { at: prev.at, by: prev.by, role: prev.role, ...(prev.why ? { why: prev.why } : {}), items: (prev.items || []).map(x => `${x.name} ×${x.qty}`) }];
     const ok = { ...actor(), why: okWhy || null };
-    const rec = { ...prev, items: req.items, ac: req.ac !== undefined ? req.ac : prev.ac, at: req.at, by: req.by, role: req.role, rk: req.rk, hist, why: `คำขอแก้ของเซลล์: ${req.why || ''} · อนุมัติโดย ${ok.role || ''}${okWhy ? ' · ' + okWhy : ''}`,
-      sales_edits: num(prev.sales_edits) + 1, req: null, req_hist: [...(prev.req_hist || []), { ...req, items: undefined, ok, diff: diff.map(d => `${d.k === 'add' ? '+' : d.k === 'del' ? '−' : '~'} ${d.x.name}`) }] };
-    if (await saveFlow(a, { flow: { po: rec } }, `อนุมัติคำขอแก้ใบสั่งแต่ง (FOC ${req.inc > 0 ? '+' : ''}${money(req.inc)})`)) { m.poReqTick = null; m.poReqWhy = ''; if (m.po) m.po = poDraft(atById(a.id)); render(); }
+    const rec = { ...prev, items, ac, at: req.at, by: req.by, role: req.role, rk: req.rk, hist, why: `คำขอแก้ของเซลล์: ${req.why || ''} · อนุมัติโดย ${ok.role || ''}${okWhy ? ' · ' + okWhy : ''}`,
+      sales_edits: num(prev.sales_edits) + 1, req: null, req_hist: [...(prev.req_hist || []), { ...req, items: undefined, ok, ...(all ? {} : { partial: true, to, inc }), diff: diff.map((d, i) => `${d.k === 'add' ? '+' : d.k === 'del' ? '−' : '~'} ${d.x.name}${all || tick[i] ? '' : ' (ไม่อนุมัติ)'}`) }] };
+    if (await saveFlow(a, { flow: { po: rec } }, `อนุมัติคำขอแก้ใบสั่งแต่ง${all ? '' : ` ${part.okN}/${diff.length} รายการ`} (FOC ${inc > 0 ? '+' : ''}${money(inc)})`)) { m.poReqTick = null; m.poReqWhy = ''; if (m.po) m.po = poDraft(atById(a.id)); render(); }
   },
   async 'poreq-no'(el) {
     const a = atById(el.dataset.id), req = poReqOf(a), m = S.modal; if (!a || !req) return;
