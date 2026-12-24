@@ -60,8 +60,8 @@ const money = n => (n === null || n === undefined || n === '' || isNaN(Number(n)
 const specKey = (m, g, c) => `${m || '?'}|${g || '?'}|${(c || '?').toUpperCase()}`;
 const gradeShort = (m, g) => { const t = String(m || '').split(' ').pop(); return t && t !== m && String(g || '').startsWith(t + ' ') ? g.slice(t.length + 1) : g; };
 // 24/12: interior from the colour code: ACCORD codes ending in X (LUX/MTX/UBX/CBX/PMX) = white interior;
-// City e:HEV SV CBX / MTX = platinum-grey interior (30/11)
-const interiorOf = (m, c) => { const mm = String(m || '').toUpperCase(), cc = String(c || '').toUpperCase(); if (!/^[A-Z0-9]{3}$/.test(cc) || !cc.endsWith('X')) return ''; return /ACCORD/.test(mm) ? 'ภายในขาว' : /^CITY/.test(mm) && /^(CBX|MTX)$/.test(cc) ? 'ภายในเทาแพลทินัม' : ''; };
+// City e:HEV SV / RS CBX / MTX / PMX = platinum-grey interior (30/11, 2/12); HR-V e:HEV EL X codes = grey-beige interior (2/12)
+const interiorOf = (m, c) => { const mm = String(m || '').toUpperCase(), cc = String(c || '').toUpperCase(); if (!/^[A-Z0-9]{3}$/.test(cc) || !cc.endsWith('X')) return ''; return /ACCORD/.test(mm) ? 'ภายในขาว' : /^CITY/.test(mm) ? 'ภายในเทาแพลทินัม' : /^HR-V/.test(mm) ? 'ภายในเทาเบจ' : ''; };
 const colorTxt = (m, c) => { const i = interiorOf(m, c); return `${c || ''}${i ? ` · ${i}` : ''}`; };
 const specLabel = k => { const [m, g, c] = String(k || '?|?|?').split('|'); const i = interiorOf(m, c); return `${esc(m)} ${esc(gradeShort(m, g))} <span class="code text-muted">${esc(c)}</span>${i ? ` <span class="text-xs" style="color:var(--warn)">${i}</span>` : ''}`; };
 const VIN_RE = /^[A-HJ-NPR-Z0-9]{17}$/;
