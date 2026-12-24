@@ -575,7 +575,15 @@ const markUndo = (l, act, from, side) => { l.undo = { act, from, side: side || [
 function setHash() { const s = S.sub[S.view]; const h = '#' + S.view + (s && S.view !== 'stock' ? '/' + s : ''); if (location.hash !== h) history.replaceState(null, '', h); }
 function setBr(b) { S.br = BR[b] ? b : ''; lsSet('ath-br', S.br); }
 const atById = id => derive().at.find(x => x.id === id);
-function poCarGift(model, name) { const m = String(model || ''), n = String(name || ''); return (/พรม/.test(n) && /^(CIVIC|HR-V|CR-V|ACCORD|AVANCIER)/i.test(m)) || (/ผ้ายาง/.test(n) && /^CITY/i.test(m)); }
+// 24/12: only the Honda genuine mats count (not aftermarket พรม 6D / ใยสังเคราะห์ / ผ้ายางกระดุม / VCP):
+// CITY (all) = ยางปูพื้น (also typed ผ้ายาง / ผ้ายางปูพื้น); CIVIC / HR-V / CR-V / ACCORD / AVANCIER = พรมปูพื้น
+function poCarGift(model, name, vendor) {
+  const m = String(model || ''), n = String(name || '').replace(/\s+/g, ''), v = String(vendor || '');
+  if (v && !/Honda/i.test(v)) return false;
+  if (/6D|ใยสังเคราะห์|กระดุม|PVC|VCP|SUB/i.test(n)) return false;
+  if (/^CITY/i.test(m)) return /^(ผ้า)?ยาง(ปูพื้น)?/.test(n);
+  return /^(CIVIC|HR-V|CR-V|ACCORD|AVANCIER)/i.test(m) && /^พรม(ปูพื้น)?/.test(n);
+}
 async function saveFlow(a, patch, msg) {
   const r = S.bookings.get(a.id); if (!r) return false;
   // 29/11: cars sent for the commission claim are locked for sales and managers (sale terms, accessories order, payments)
@@ -905,6 +913,7 @@ const ACTIONS = {
     const inPkg = x.part ? m.po.items.filter(i => i.grp && i.part === x.part) : [];
     if (inPkg.length && !same) toast(`ชิ้นนี้อยู่ในชุดที่เลือกแล้ว: ${inPkg[0].grp} · ตรวจก่อนบันทึก ไม่ให้นับทุนซ้ำ`, 'bad');
     if (same) same.qty = (Number(same.qty) || 1) + 1;
+    else if (poCarGift(a.model, x.name, x.vendor)) m.po.items.push({ name: x.name, part: x.part || '', vendor: x.vendor || '', cat: x.cat || '', cost: 0, sale: 0, qty: 1, gift: true, rem: 'แถมมากับรถ · ไม่คิด FOC' });
     else m.po.items.push({ name: x.name, part: x.part || '', vendor: x.vendor || '', cat: x.cat || '', cost: Number(x.cost) || 0, sale: Number(x.sale) || 0, qty: 1 });
     render();
   },
@@ -931,7 +940,7 @@ const ACTIONS = {
     const noUlt = items.find(x => poUlt(x) && !x.hon && !(Number(x.cost) > 0)); if (noUlt) { toast('Ultimate Care ที่ AT แถม ต้องใส่มูลค่า (ทุน) · ถ้า Honda แถม ให้ติ๊ก "Honda แถม" แทน', 'bad'); return; }
     items.forEach(x => { if (x.hon) { x.cost = 0; x.sale = 0; if (!/Honda แถม/.test(x.name)) x.name += ' (Honda แถม)'; } });
     // 15/12: floor mats come with CIVIC / HR-V / CR-V / ACCORD / AVANCIER, rubber mats with every CITY: keyed, they cost no FOC
-    const gifts = items.filter(x => !x.grp && !x.hon && poCarGift(a.model, x.name));
+    const gifts = items.filter(x => !x.grp && !x.hon && poCarGift(a.model, x.name, x.vendor));
     gifts.forEach(x => { x.cost = 0; x.gift = true; if (!/แถมมากับรถ/.test(x.rem || '')) x.rem = [x.rem, 'แถมมากับรถ · ไม่คิด FOC'].filter(Boolean).join(' · '); });
     if (gifts.length) toast(`${gifts.map(x => x.name).join(', ')} แถมมากับรถ · ทุน 0 ไม่คิด FOC`);
     if (!items.length) { toast('ใส่รายการแต่งอย่างน้อย 1 รายการ (ถ้าไม่มีแต่ง ใส่ "ไม่มีรายการแต่ง")', 'bad'); return; }
