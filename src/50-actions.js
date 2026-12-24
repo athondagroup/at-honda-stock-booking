@@ -150,7 +150,7 @@ function lockModal(m, D) {
   const model = spec ? String(spec).split('|')[0] : null;
   const allCars = m.all && model ? [...D.cars.values()].filter(c => c.model === model && carVisible(c)).sort((x, y) => (y.spec === spec) - (x.spec === spec) || (carLockable(y) - carLockable(x)) || (y.age ?? -1) - (x.age ?? -1)) : [];
   const offCar = c => `<div class="pick opacity-60" aria-disabled="true"><span class="flex-1 min-w-0"><span class="code font-medium">${esc(vinMask(c.vin))}</span> ${statusChip(CAR_STATUS, c.status)}${c.spec !== spec ? ' ' + chip('สเปกไม่ตรง', 'warn') : ''}
-      <span class="block text-xs text-muted">${c.br} ${BR[c.br]?.name || ''} · ${esc(gradeShort(c.model, c.grade))} ${esc(c.color || '')} · อายุ ${c.age ?? '–'} วัน · ล็อกไม่ได้</span></span></div>`;
+      <span class="block text-xs text-muted">${c.br} ${BR[c.br]?.name || ''} · ${esc(gradeShort(c.model, c.grade))} ${esc(colorTxt(c.model, c.color))} · อายุ ${c.age ?? '–'} วัน · ล็อกไม่ได้</span></span></div>`;
   const chk = lockChecks(m, D);
   const days = LOCK_DAYS_BY[m.type] || 15;
   const direct = m.type !== 'dealer' ? p.approve : (p.approveDealer); // manager locks any branch's car; approving others' requests stays own-branch

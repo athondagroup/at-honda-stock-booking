@@ -23,7 +23,8 @@ function priceGroups() {
 // Prices saved before 14/10 have no tier: they count as current.
 function priceTier(p) { return p.tier === 'old' ? 'old' : 'cur'; }
 // City e:HEV SV ภายในเทาแพลทินัม: CBX / MTX ราคาเท่ากับ CBL / MTG ในใบราคา (30/11)
-const PRICE_COLOR_ALIAS = { CBX: 'CBL', MTX: 'MTG' };
+// 24/12: Accord e:HEV RS ภายในขาว LUX / UBX / PMX = LUS / UBG / PMW (when the list has no own price)
+const PRICE_COLOR_ALIAS = { CBX: 'CBL', MTX: 'MTG', LUX: 'LUS', UBX: 'UBG', PMX: 'PMW' };
 function priceOf(model, grade, color, year, old) {
   if (!model || !grade) return null;
   const G = priceGroups(), all = G.get('=' + model + '|' + gradeExact(grade)) || G.get(model + '|' + gradeLoose(grade)); if (!all || !all.length) return null;
@@ -230,8 +231,8 @@ function dashAcct(D) {
 // catalog.quote = { models: { MODEL: { label, fee, camp } }, colors: { CODE: { th, hex } } }
 const QB_BUILTIN = ['CITY', 'CITY e:HEV', 'CITY HATCHBACK', 'CITY HATCHBACK e:HEV', 'CIVIC e:HEV', 'HR-V e:HEV', 'CR-V e:HEV', 'ACCORD e:HEV', 'e:N2', 'STEP WGN e:HEV'];
 const QB_GROUPS = [['city', 'City'], ['cityHb', 'City Hatchback'], ['civic', 'Civic e:HEV'], ['civicEL', 'Civic e:HEV EL'], ['hrv', 'HR-V e:HEV'], ['crv', 'CR-V e:HEV'], ['accord', 'Accord e:HEV'], ['en2', 'e:N2'], ['step', 'STEP WGN'], ['avancier', 'Avancier']];
-const QC_TH = { TTW: 'สีขาวทาฟเฟต้า', PMW: 'สีขาวแพลทินัม', MTG: 'สีเทาเมทิเออรอยด์', MTX: 'สีเทาเมทิเออรอยด์', CBL: 'สีดำคริสตัล', CBX: 'สีดำคริสตัล', BSB: 'สีน้ำเงินบริลเลียนท์สปอร์ตตี้', BZR: 'สีแดงเบลซิง', UBG: 'สีเทาเออร์เบิน', UBB: 'สีเทาเออร์เบิน หลังคาดำ', CYB: 'สีน้ำเงินแคนยอนริเวอร์', LUS: 'สีเงินลูน่า', IRB: 'สีแดง Ignite', PSW: 'สีขาว Sunlight', SKC: 'สี Sand Khaki', DMD: 'สีขาวไดมอนด์', TWB: 'สีน้ำเงิน Twilight', PMB: 'สีขาวแพลทินัม หลังคาดำ', RSG: 'สีเทา' };
-const QC_HEX = { TTW: '#f5f5f5', PMW: '#ffffff', PMB: '#ffffff', MTG: '#656868', MTX: '#656868', CBL: '#000000', CBX: '#000000', BSB: '#1f3a60', BZR: '#9e0e1b', UBG: '#787c83', UBB: '#787c83', CYB: '#2c3e57', LUS: '#c0c4c8', DMD: '#f2f2f0' };
+const QC_TH = { LUX: 'สีเงินลูน่า', UBX: 'สีเทาเออร์เบิน', PMX: 'สีขาวแพลทินัม', TTW: 'สีขาวทาฟเฟต้า', PMW: 'สีขาวแพลทินัม', MTG: 'สีเทาเมทิเออรอยด์', MTX: 'สีเทาเมทิเออรอยด์', CBL: 'สีดำคริสตัล', CBX: 'สีดำคริสตัล', BSB: 'สีน้ำเงินบริลเลียนท์สปอร์ตตี้', BZR: 'สีแดงเบลซิง', UBG: 'สีเทาเออร์เบิน', UBB: 'สีเทาเออร์เบิน หลังคาดำ', CYB: 'สีน้ำเงินแคนยอนริเวอร์', LUS: 'สีเงินลูน่า', IRB: 'สีแดง Ignite', PSW: 'สีขาว Sunlight', SKC: 'สี Sand Khaki', DMD: 'สีขาวไดมอนด์', TWB: 'สีน้ำเงิน Twilight', PMB: 'สีขาวแพลทินัม หลังคาดำ', RSG: 'สีเทา' };
+const QC_HEX = { LUX: '#c0c4c8', UBX: '#787c83', PMX: '#ffffff', TTW: '#f5f5f5', PMW: '#ffffff', PMB: '#ffffff', MTG: '#656868', MTX: '#656868', CBL: '#000000', CBX: '#000000', BSB: '#1f3a60', BZR: '#9e0e1b', UBG: '#787c83', UBB: '#787c83', CYB: '#2c3e57', LUS: '#c0c4c8', DMD: '#f2f2f0' };
 function catQuote() { return (S.ref.get('catalog') || {}).quote || {}; }
 function catQuoteBox(m, cs) {
   if (QB_BUILTIN.includes(String(m.model || '').trim())) return '<p class="text-xs text-muted mt-3">หน้าใบเสนอราคา: รุ่นนี้ใช้ชื่อเกรด สี และแคมเปญที่ตั้งไว้ในใบเสนอราคาแล้ว ราคาจากตารางนี้</p>';

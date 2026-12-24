@@ -856,7 +856,7 @@ function buildAlerts(D) {
   }
   return out;
 }
-const specLabelText = k => { const [m, g, c] = String(k || '?|?|?').split('|'); return `${m} ${gradeShort(m, g)} ${c}`; };
+const specLabelText = k => { const [m, g, c] = String(k || '?|?|?').split('|'); return `${m} ${gradeShort(m, g)} ${colorTxt(m, c)}`; };
 function myAlerts(D) {
   const r = S.role.role, mine = [];
   for (const a of D.alerts) {
