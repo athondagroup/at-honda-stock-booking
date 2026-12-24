@@ -46,6 +46,8 @@ function payCostAuto(a) {
     main: d.at ? (cash ? num(d.price) - num(d.disc) : num(d.down)) : null,
     insCredit: !cash && d.ins_credit_by === 'pay' ? num(d.ins_credit) : 0,
     // 15/12: ลูกค้าจดเอง = the customer registers the car: nothing charged, no FOC (shown like a gift: the label, no amount)
+    // 24/12: ลูกค้าจดเอง = a registration-kit deposit (ตั้งต้น 5,500, a deposit, not income)
+    regOwn: d.reg_by === 'ลูกค้าจดเอง',
     regGift: gift(d.reg_by) || d.reg_by === 'ลูกค้าจดเอง' ? d.reg_by : null, regDef: gift(d.reg_by) || d.reg_by === 'ลูกค้าจดเอง' ? 0 : feeReg(a, d.reg_type),
     insGift: gift(d.ins1_by) ? d.ins1_by : null, insDef: d.ins1_by === 'ลูกค้าซื้อ' ? feeIns(a, 1, d) : 0,
     // VAT keyed under "ลูกค้าชำระเพิ่ม" in the sale terms is paid on collection day (11/11)
@@ -61,12 +63,12 @@ function payCostVals(a, m) {
   // registration / insurance from the fee tables follow the sale terms (person / company, plan): a figure still at the table value it
   // had is replaced when the terms change; one typed by hand stays (10/11)
   const auto = { reg: A.regDef || '', ins: A.insDef || '' }, keep = k => sv[k] != null && !(sv[k + 'Auto'] != null && num(sv[k]) === num(sv[k + 'Auto']) && num(sv[k + 'Auto']) !== num(auto[k]));
-  if (!m.cost || m.cost.id !== a.id) m.cost = { id: a.id, auto, reg: keep('reg') ? sv.reg : auto.reg, plate: sv.plate ?? 5000, ins: keep('ins') ? sv.ins : auto.ins, acc: sv.acc ?? '', vat: sv.vat ?? '', inst: A.adv && num(sv.inst) ? sv.inst : (A.inst || ''), dep: num(sv.dep) ? sv.dep : (A.deposit || ''), plus: (sv.plus || []).map(y => ({ ...y })), minus: (sv.minus || []).map(y => ({ ...y })) };
+  if (!m.cost || m.cost.id !== a.id) m.cost = { id: a.id, auto, reg: keep('reg') ? sv.reg : auto.reg, plate: sv.plate ?? 5000, regDep: sv.regDep ?? 5500, ins: keep('ins') ? sv.ins : auto.ins, acc: sv.acc ?? '', vat: sv.vat ?? '', inst: A.adv && num(sv.inst) ? sv.inst : (A.inst || ''), dep: num(sv.dep) ? sv.dep : (A.deposit || ''), plus: (sv.plus || []).map(y => ({ ...y })), minus: (sv.minus || []).map(y => ({ ...y })) };
   const v = m.cost;
   for (const k of ['reg', 'ins']) if (v.auto && num(v.auto[k]) !== num(auto[k]) && num(v[k]) === num(v.auto[k])) v[k] = auto[k];
   v.auto = auto;
   const plus = [[A.cash ? 'ค่ารถยนต์ (ราคาสุทธิ)' : 'เงินดาวน์', A.main], ...(A.insCredit ? [['ค่าประกันคุ้มครองสินเชื่อ (ชำระวันรับรถ)', A.insCredit]] : []),
-    ['ค่าจดทะเบียน', A.regGift ? 0 : num(v.reg)], ['ค่ามัดจำป้ายแดง', num(v.plate)], ['ค่าเบี้ยประกันภัย', A.insGift ? 0 : num(v.ins)],
+    ['ค่าจดทะเบียน', A.regGift ? 0 : num(v.reg)], ['ค่ามัดจำป้ายแดง', num(v.plate)], ...(A.regOwn ? [['ค่ามัดจำชุดจดทะเบียน (ลูกค้าจดเอง)', num(v.regDep)]] : []), ['ค่าเบี้ยประกันภัย', A.insGift ? 0 : num(v.ins)],
     ...(A.vat.length ? A.vat.map(y => [y.l, y.v]) : [['VAT', num(v.vat)]]), ...(A.adv ? [['ค่างวด งวดแรก (ต้นงวด)', num(v.inst)]] : []), ...(A.po ? A.po.map(y => ['อุปกรณ์ · ' + y.l, y.v]) : [['ค่าอุปกรณ์ตกแต่ง', num(v.acc)]]), ...v.plus.map(y => ['อื่น ๆ · ' + (y.l || ''), num(y.v)])];
   const minus = [...(A.downDisc ? [['ส่วนลดเงินดาวน์', A.downDisc]] : []), ['เงินมัดจำ', num(v.dep)], ...(A.trade ? [['รถเก่าเทิร์น (ราคาขายให้เต็นท์)', A.trade]] : []), ...v.minus.map(y => ['อื่น ๆ · ' + (y.l || ''), num(y.v)])];
   const tp = plus.reduce((n, x) => n + num(x[1]), 0), tm = minus.reduce((n, x) => n + num(x[1]), 0);
@@ -87,6 +89,7 @@ function payCostBox(a, m) {
     ${A.insCredit ? row('ค่าประกันคุ้มครองสินเชื่อ (ชำระวันรับรถ)', ro(A.insCredit), tag('จากเงื่อนไข', 'good')) : ''}
     ${row('ค่าจดทะเบียน', A.regGift ? `<span class="w-32 text-right">${esc(A.regGift)}</span>` : inp('reg', 'reg'), A.regGift ? '' : tag('ตารางค่าจด', 'good'))}
     ${row('ค่ามัดจำป้ายแดง', inp('plate', 'plate'), tag('ค่าตั้งต้น', 'warn'))}
+    ${A.regOwn ? row('ค่ามัดจำชุดจดทะเบียน (ลูกค้าจดเอง)', inp('regDep', 'regDep'), tag('ค่าตั้งต้น · เงินมัดจำ ไม่ใช่รายได้', 'warn')) : ''}
     ${row('ค่าเบี้ยประกันภัย', A.insGift ? `<span class="w-32 text-right">${esc(A.insGift)} 1 ปี</span>` : inp('ins', 'ins'), A.insGift ? '' : tag('จากเงื่อนไข', 'good'))}
     ${A.vat.length ? A.vat.map(y => row(esc(y.l), ro(y.v), tag('จากลูกค้าชำระเพิ่ม (เงื่อนไขการขาย)', 'good'))).join('') : row('VAT', inp('vat', 'vat'), '')}
     ${!A.adv ? '' : row('ค่างวด งวดแรก (ต้นงวด)', inp('inst', 'inst'), !num(v.inst) ? (A.inst ? '' : tag('ใส่ยอดค่างวด', 'warn')) : A.inst && num(v.inst) === A.inst ? tag('ประมาณจากเงื่อนไข', 'good') : tag(A.inst ? `ใส่เอง · ประมาณ ${money(A.inst)}` : 'ใส่เอง', 'warn'))}
@@ -130,7 +133,7 @@ Object.assign(ACTIONS, {
     const t = payCostVals(a, S.modal);
     const dep = num(v.dep), fillDep = !num(a.deposit) && dep > 0;
     // the booking had no deposit amount: the one typed here fills the booking too (10/11)
-    if (await saveFlow(a, { ...(fillDep ? { deposit: dep, receipt_hist: [...(a.rec.receipt_hist || []), { old: { receipt_no: a.rec.receipt_no || null, deposit: a.rec.deposit || null }, why: 'ใส่ยอดมัดจำจากค่าใช้จ่ายวันรับรถ (ใบจองไม่ระบุยอด)', ...actor() }] } : {}), flow: { cost: { dep, regAuto: num(v.auto && v.auto.reg), insAuto: num(v.auto && v.auto.ins), reg: num(v.reg), plate: num(v.plate), ins: num(v.ins), acc: num(v.acc), vat: num(v.vat), inst: t.A.adv ? num(v.inst) : 0, plus: clean(v.plus), minus: clean(v.minus), total: t.tp, net: t.net, ...actor() } } }, 'บันทึกค่าใช้จ่ายวันรับรถแล้ว')) { S.modal.cost = null; render(); }
+    if (await saveFlow(a, { ...(fillDep ? { deposit: dep, receipt_hist: [...(a.rec.receipt_hist || []), { old: { receipt_no: a.rec.receipt_no || null, deposit: a.rec.deposit || null }, why: 'ใส่ยอดมัดจำจากค่าใช้จ่ายวันรับรถ (ใบจองไม่ระบุยอด)', ...actor() }] } : {}), flow: { cost: { dep, regAuto: num(v.auto && v.auto.reg), insAuto: num(v.auto && v.auto.ins), reg: num(v.reg), plate: num(v.plate), regDep: t.A.regOwn ? num(v.regDep) : 0, ins: num(v.ins), acc: num(v.acc), vat: num(v.vat), inst: t.A.adv ? num(v.inst) : 0, plus: clean(v.plus), minus: clean(v.minus), total: t.tp, net: t.net, ...actor() } } }, 'บันทึกค่าใช้จ่ายวันรับรถแล้ว')) { S.modal.cost = null; render(); }
   },
   async 'flow-down'(el) {
     const a = atById(el.dataset.id), m = S.modal || {};
