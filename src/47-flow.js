@@ -218,7 +218,7 @@ function flowPanel(m, a, D) {
   const poBody = () => {
     const locked = poRO(a);
     if (fl.done.po) return `<div class="text-sm text-muted">สั่งแต่ง ${(f.po.items || []).length} รายการ ${fmtD(f.po.date)} · ${who(f.po)}${(f.po.hist || []).length ? ` · แก้ไขแล้ว ${f.po.hist.length} ครั้ง` : ''}${f.po.req && f.po.req.at ? ` · ${chip(f.po.req.tier === 'admin' ? 'รออนุมัติแก้ FOC' : 'รอผู้จัดการอนุมัติแก้ FOC', 'warn')}` : ''}</div>
-      <div class="flex flex-wrap gap-2 mt-1"><button class="btn btn-ghost btn-sm" data-act="po-open" data-id="${esc(a.id)}">${locked || !stepAllowed(a, 'po') ? 'ดูใบแต่งรถ' : 'แก้ใบแต่งรถ'}</button><button class="btn btn-ghost btn-sm" data-act="po-print" data-id="${esc(a.id)}">พิมพ์ใบแต่งรถ</button>${discBtn(a, 'po')}</div>${poSalesNote(a)}${poWhyNeed(a) && stepAllowed(a, 'po') ? `<div class="text-xs text-muted mt-1">${locked ? 'ส่งมอบแล้ว แอดมินขึ้นไปแก้ใบแต่งรถได้ (ต้องใส่เหตุผล)' : 'ส่งมอบแล้ว แก้ใบแต่งรถได้ ต้องใส่เหตุผล'}</div>` : ''}${discBox(a, m, D, 'po')}`;
+      <div class="flex flex-wrap gap-2 mt-1"><button class="btn btn-ghost btn-sm" data-act="po-open" data-id="${esc(a.id)}">${locked || !stepAllowed(a, 'po') ? 'ดูใบแต่งรถ' : 'แก้ใบแต่งรถ'}</button><button class="btn btn-ghost btn-sm" data-act="po-print" data-id="${esc(a.id)}">พิมพ์ใบแต่งรถ</button><button class="btn btn-ghost btn-sm" data-act="ins-print" data-id="${esc(a.id)}">พิมพ์ใบแจ้งประกัน</button><button class="btn btn-ghost btn-sm" data-act="reg-print" data-id="${esc(a.id)}">พิมพ์ใบแจ้งจดทะเบียน</button>${discBtn(a, 'po')}</div>${poSalesNote(a)}${poWhyNeed(a) && stepAllowed(a, 'po') ? `<div class="text-xs text-muted mt-1">${locked ? 'ส่งมอบแล้ว แอดมินขึ้นไปแก้ใบแต่งรถได้ (ต้องใส่เหตุผล)' : 'ส่งมอบแล้ว แก้ใบแต่งรถได้ ต้องใส่เหตุผล'}</div>` : ''}${discBox(a, m, D, 'po')}`;
     if (fl.poSkip) return `<div class="text-sm" style="color:var(--warn)">ข้ามใบสั่งแต่งรถ ไว้ก่อน · ${who(f.po_skip)} ${fmtDT(f.po_skip.at)} · ยังไม่ได้ทำใบสั่งแต่งรถ</div>
       ${stepAllowed(a, 'po') && !locked ? `<div class="mt-1"><button class="btn btn-dark btn-sm" data-act="po-open" data-id="${esc(a.id)}">ทำใบสั่งแต่งรถ</button></div>` : ''}`;
     // delivered already (e.g. from the IDS DL file): admin and above can still make the order or skip it (11/11)
@@ -420,7 +420,7 @@ function printPO(a) {
   const au = poAuto(a, po).map(x => [x.name + (x.amt ? ` ${money(x.amt)}` : ''), '', '1', x.by]);
   const lines = [...au, ...po.items.map(x => [x.name, poPart(x), String(x.qty), [x.note, String(x.rem || '').trim(), poChargeNote(x)].filter(Boolean).join(' · ')])];
   const rows = [...lines.map((l, i) => [String(i + 1), ...l]), ...Array.from({ length: Math.max(0, 15 - lines.length) }, (_, i) => [String(lines.length + i + 1), '', '', '', ''])];
-  const spec = { title: 'ใบสั่งแต่งรถ', sub: `บริษัท เอที ฮอนด้า ออโตโมบิล จำกัด สาขา${BR[a.br]?.name || ''}`, blocks: [
+  const spec = { title: 'ใบสั่งแต่งรถ', brTag: a.br, sub: `บริษัท เอที ฮอนด้า ออโตโมบิล จำกัด สาขา${BR[a.br]?.name || ''}`, blocks: [
     { kv: [['วันที่สั่งอุปกรณ์', fmtD(po.date), 'พนักงานขาย', a.sales || ''], ['เลขที่ใบจอง', a.no || '', 'ชื่อลูกค้า', a.cust || ''], ['รุ่นรถ', a.model || '', 'แบบรถ / สีรถ', `${a.grade || ''} / ${a.color || ''}`],
       ['วันที่ส่งมอบ', `${fmtD(po.ddate)} ${po.dtime || ''}`, 'ผู้สั่งอุปกรณ์', po.by || ''], ['หมายเลขตัวถัง', vin || '', 'หมายเลขเครื่องยนต์', car.engine || '']] },
     { h: 'รายการแต่งอุปกรณ์' },

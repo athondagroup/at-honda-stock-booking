@@ -176,6 +176,10 @@ async function docCanvas(spec) {
   if (k < 1) { ctx.translate((PW - DOC_W * k) / 2, 0); ctx.scale(k, k); }
   ctx.strokeStyle = '#000'; ctx.lineWidth = 1;
   run(ctx, true);
+  // 24/12: the branch code, big in the top-right corner of the first page (ใบสั่งแต่งรถ / ใบแจ้งประกัน / ใบแจ้งจดทะเบียน)
+  if (spec.brTag) { ctx.save(); ctx.setTransform(DOC_SCALE, 0, 0, DOC_SCALE, 0, 0); ctx.font = `800 40px ${FF}`; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+    const t = String(spec.brTag), w = ctx.measureText(t).width, x = PW - 34 - w - 14, y0 = 16;
+    ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.strokeRect(x, y0, w + 28, 52); ctx.fillStyle = '#000'; ctx.fillText(t, x + 14, y0 + 6); ctx.restore(); }
   cv.landscape = !!spec.landscape;
   return cv;
 }
