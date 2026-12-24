@@ -36,7 +36,10 @@ function saleSumBox(a, D) {
       ${(() => { const two = s.com && !s.com.same && !isSales(); return cell(two ? 'Margin (ค่าคอม)' : 'Margin รวม', s.margin === null ? '–' : money(s.margin), !s.has ? 'ยังไม่ใส่เงื่อนไข' : two ? `บัญชี ${money(s.marginAcct)}` : '', two ? 'warn' : ''); })()}
       ${cell('ส่วนลด', s.disc === null ? '–' : money(s.disc), s.has && num(s.d.down_disc) ? `รวมส่วนลดดาวน์ ${money(s.d.down_disc)}` : '')}
       ${cell('FOC รวม', s.foc.v === null ? '–' : money(s.foc.v), s.foc.src)}
-      ${cell('เหลือ / เกิน', balTxt, s.needPo && s.has ? 'FOC ในใบจองอาจรวมส่วนลดแล้ว จึงยังไม่คิด' : 'Margin − ส่วนลด − FOC', s.needPo && s.has ? 'warn' : s.bal === null ? '' : s.bal < 0 ? 'bad' : 'good')}
+      ${(() => { // 24/12: when the accounting margin differs from the seller's, its left-over is shown under the seller's
+        const two = s.com && !s.com.same && !isSales() && s.bal !== null && !s.needPo && num(s.marginAcct), ba = two ? s.bal + (num(s.marginAcct) - num(s.margin)) : null;
+        const sub = s.needPo && s.has ? 'FOC ในใบจองอาจรวมส่วนลดแล้ว จึงยังไม่คิด' : `Margin − ส่วนลด − FOC${two ? `<div class="num font-semibold" style="color:var(--${ba < 0 ? 'bad' : 'good'})">บัญชี ${ba < 0 ? 'เกิน' : 'เหลือ'} ${money(Math.abs(ba))}</div>` : ''}`;
+        return cell(two ? 'เหลือ / เกิน (ค่าคอม)' : 'เหลือ / เกิน', balTxt, sub, s.needPo && s.has ? 'warn' : s.bal === null ? '' : s.bal < 0 ? 'bad' : 'good'); })()}
     </div>
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
       <div><div class="text-muted">ออกใบกำกับ</div><div class="num">${fmtD(s.idate)}${s.adv ? ' (Advance)' : ''}</div></div>
