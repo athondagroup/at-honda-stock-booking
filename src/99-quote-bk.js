@@ -76,7 +76,7 @@ function qbkPoBox(d) {
     <p class="text-xs text-muted mt-2">บันทึกใบจองแล้ว รายการนี้ขึ้นในใบสั่งแต่งรถของใบจองนี้ให้เลย (แก้เพิ่มได้ที่ขั้น "ใบสั่งแต่งรถ")</p></fieldset>`;
 }
 // the accessories order of a booking from the quotation starts from the quotation's gifts
-function qbkPoItems(a) { const q = a && a.rec && a.rec.quote; return q && Array.isArray(q.po) ? focFill(q.po, a.model, a.grade).map(x => ({ qty: 1, part: '', vendor: '', sale: 0, ...x, custom: true, cat: x.cat || 'จากใบเสนอราคา' })) : []; }
+function qbkPoItems(a) { const q = a && a.rec && a.rec.quote; return q && Array.isArray(q.po) ? poGpFix(focFill(q.po, a.model, a.grade).map(x => ({ qty: 1, part: '', vendor: '', sale: 0, ...x, custom: true, cat: x.cat || 'จากใบเสนอราคา' }))) : []; }
 // ---- stock per spec for the quotation page: free cars, quota on the way, bookings waiting (counts only)
 function qbkAvail(D) {
   const out = {};

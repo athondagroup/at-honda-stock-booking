@@ -352,11 +352,15 @@ function poDraft(a) {
   return poDraftFees(a, d);   // 11/12: a saved order too, for a fee line added later in the sale terms
 }
 function poDraftFees(a, p) { poAuto(a, p).forEach(x => { if (x.fee && x.def && (p.ac[x.key] === undefined || p.ac[x.key] === '')) p.ac[x.key] = x.def; }); return p; }
+// 24/12: a package from the quotation page came without the "first line carries the set price" mark (gp): the set price was hidden
+// ("รวมในชุด" on every line) and the set was missing from the sale-approval sheet. The first line of each set gets it.
+function poGpFix(items) { const seen = new Set(); (items || []).forEach(x => { if (x && x.grp && !seen.has(x.grp)) { seen.add(x.grp); if (!items.some(y => y.grp === x.grp && y.gp)) x.gp = true; } }); return items; }
 function poEditor(m, a, D) {
   ucRows();   // starts loading the Ultimate Care list so the button finds the price
   const po = m.po, codes = [...(MODEL_CODES[a.model] || []), 'OT', 'ALL'];
   // 24/12: mats that come with the car cost 0 in the open order too (not only once saved), so the totals are right at once
   if (po && Array.isArray(po.items) && typeof poCarGift === 'function') po.items.forEach(x => { if (!x.grp && !x.hon && poCarGift(a.model, x.name, x.vendor) && (Number(x.cost) || 0) !== 0) { x.cost = 0; x.sale = 0; x.gift = true; } });
+  if (po && Array.isArray(po.items)) poGpFix(po.items);
   const cat = focCatalog();
   const q = (m.poq || '').trim().toLowerCase();
   const hits = cat.filter(x => codes.includes(x.model) && focFits(x, a.model) && (!q || q.split('|').map(w => w.trim()).filter(Boolean).some(w => x.name.toLowerCase().includes(w) || (x.part || '').toLowerCase().includes(w) || (x.cat || '').toLowerCase().includes(w)))).sort((x, y) => (/^(DVP|แพ็คเกจ|ชุดอะไหล่)/.test(y.cat || '')) - (/^(DVP|แพ็คเกจ|ชุดอะไหล่)/.test(x.cat || ''))).slice(0, 60);

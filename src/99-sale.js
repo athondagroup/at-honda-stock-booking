@@ -53,7 +53,7 @@ function saleSumBox(a, D) {
 // the sale terms and the accessories order saved here; a sheet not yet confirmed by the manager prints with a yellow box.
 function saleAppData(a, D) {
   const s = saleSum(a, D), d = s.d, r = a.rec, fl = r.flow || {}, vin = atVin(a) || '', c = vin ? (carIdsFill(carAny(vin, D), D) || {}) : {}, cash = isCash(r);
-  const po = fl.po || {}, items = po.at ? (po.items || []) : [], com = s.com && !s.com.same ? s.com : null;
+  const po = fl.po || {}, items = po.at ? poGpFix((po.items || []).map(x => ({ ...x }))) : [], com = s.com && !s.com.same ? s.com : null;
   const conf = !!(a.flow && a.flow.done && a.flow.done.confirmed), cf = fl.confirm || null;
   const st = d.at && typeof marginStdFor === 'function' && typeof termsCtxAt === 'function' ? marginStdFor(termsCtxAt(a, D), d.campaign_id) : null;
   const q = x => Number(x.qty) || 1, M0 = v => num(v) ? money(v) : '-';
