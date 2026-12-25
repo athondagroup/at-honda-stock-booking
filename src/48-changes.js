@@ -190,6 +190,13 @@ function cancelledBox(m, a) {
     ${c.at ? `<div class="text-xs mt-1">${c.req ? `ขอโดย ${who(c.req)} · ` : ''}อนุมัติโดย ${who(c)}${c.note ? ` · ${esc(c.note)}` : ''}</div>` : ''}
     ${c.refund ? `<div class="mt-1">เงินมัดจำ: <b>${esc(REFUND[c.refund] || c.refund)}</b>${c.refund === 'refund' ? ` ${money(c.amount)} บาท` : ''}</div>` : ''}
     ${trOutBox(a, derive())}
+    ${c.at && !c.refund && can ? (() => { // 25/12: cancelled with no deposit choice (from the "หายจาก IDS" list): choose it here, then the refund paper
+      const f = (m && m.cxd) || {}, rv = f.refund || 'refund';
+      return `<div class="mt-2 p-2 rounded-lg" style="background:var(--warn-soft)"><div class="text-sm font-semibold" style="color:var(--warn)">ยังไม่ได้เลือกเรื่องเงินมัดจำ</div>
+        <div class="grid sm:grid-cols-3 gap-2 mt-1 items-end"><div class="field"><label for="cxd-rf">เงินมัดจำ</label><select id="cxd-rf" data-modal="cxd.refund">${[['refund', REFUND.refund], ['forfeit', REFUND.forfeit]].map(([k, t]) => `<option value="${k}" ${rv === k ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
+        ${rv === 'refund' ? `<div class="field"><label for="cxd-am">ยอดคืน (บาท)</label><input id="cxd-am" type="number" min="0" step="100" inputmode="decimal" data-modal="cxd.amount" value="${esc(f.amount ?? (num(a.rec.deposit) || ''))}"></div>` : ''}
+        <div><button class="btn btn-dark btn-sm" data-act="cxd-save" data-id="${esc(a.id)}">บันทึก</button></div></div>
+        <div class="text-xs text-muted mt-1">โอนไปใช้กับใบจองอื่น ใช้ปุ่มโอนมัดจำตามปกติ</div></div>`; })() : ''}
     ${c.refund === 'refund' ? (rf && rf.at ? `<div class="text-xs mt-1">บัญชีคืนเงิน: ${esc(rf.bank)} ${esc(rf.account_no)} ${esc(rf.account_name)} · ${who(rf)} ${fmtDT(rf.at)}</div>` : '<div class="text-xs mt-1" style="color:var(--warn)">ยังไม่ได้กรอกบัญชีคืนเงินลูกค้า</div>') : ''}
     ${c.doc_no ? `<div class="text-xs mt-1">เลขที่เอกสาร <span class="code">${esc(c.doc_no)}</span></div>` : ''}
     <div class="flex flex-wrap gap-2 mt-2">${c.refund === 'refund' && can ? `<button class="btn btn-dark btn-sm" data-act="refund-open" data-id="${esc(a.id)}">${rf && rf.at ? 'แก้ข้อมูลบัญชี' : 'กรอกบัญชีคืนเงิน แล้วพิมพ์เอกสาร'}</button>` : ''}

@@ -207,7 +207,7 @@ async function bkOutCancel(id, idxs) {
     }
     if (done.length) await bkOutMark(id, done, `ยกเลิกใบจองแล้ว · ${note}`);
   } finally { F.busy = false; }
-  F.sel = {}; toast(`ยกเลิกแล้ว ${n} ใบ${sheetBad ? ` · แก้ชีตไม่ได้ ${sheetBad} ใบ` : ''}`, sheetBad ? 'bad' : 'good'); render();
+  F.sel = {}; toast(`ยกเลิกแล้ว ${n} ใบ · เปิดใบจองเพื่อเลือกเรื่องเงินมัดจำ (คืน / ริบ) และทำเอกสารคืนเงิน${sheetBad ? ` · แก้ชีตไม่ได้ ${sheetBad} ใบ` : ''}`, sheetBad ? 'bad' : 'good'); render();
 }
 Object.assign(ACTIONS, {
   'bkout-all'(el) { const F = bkOutState(el.dataset.id), u = S.uploads.get(el.dataset.id); F.sel = {}; if (el.dataset.v && u) (u.out || []).forEach((o, i) => { if (bkOutPending(o)) F.sel[i] = true; }); render(); },

@@ -312,6 +312,13 @@ Object.assign(ACTIONS, {
   },
 
   // ---- refund form for accounting
+  async 'cxd-save'(el) {
+    const a = atById(el.dataset.id), m = S.modal; if (!a || !a.cancelled || !(canEditBooking(a) && perms().write)) return;
+    const f = (m && m.cxd) || {}, rv = f.refund || 'refund', amt = rv === 'refund' ? num(f.amount ?? a.rec.deposit) : 0;
+    if (rv === 'refund' && !(amt > 0)) { toast('ใส่ยอดคืน', 'bad'); $('#cxd-am')?.focus(); return; }
+    const ok = await saveBk(a.id, 'เลือกเรื่องเงินมัดจำ (ใบที่ยกเลิกแล้ว)', rv === 'refund' ? `คืนเงินมัดจำ ${money(amt)} บาท` : 'ไม่คืน (ริบมัดจำ)', x => { x.cancel = { ...(x.cancel || {}), refund: rv, amount: rv === 'refund' ? amt : null, dep_by: actor() }; });
+    if (ok) { if (m) m.cxd = null; toast(rv === 'refund' ? 'บันทึกแล้ว กรอกบัญชีคืนเงินต่อได้เลย' : 'บันทึกแล้ว', 'good'); render(); }
+  },
   'refund-open'(el) {
     const a = atById(el.dataset.id); if (!a || !a.cancelled || !canEditBooking(a)) return;
     const rf = a.rec.refund || {};
