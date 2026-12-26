@@ -234,12 +234,28 @@
     return syncing;
   }
   function onChanStatus(stt) {
+    if (paused) return;
     if (stt === 'CHANNEL_ERROR' || stt === 'TIMED_OUT' || stt === 'CLOSED') {
       chanBroken = true;
       if (!retryT) retryT = setTimeout(() => { retryT = null; syncAll(30e3); }, 3000);
     } else if (stt === 'SUBSCRIBED' && chanBroken) { chanBroken = false; syncAll(0); } // back online: pick up what was missed
   }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncAll(3000); });
+  // 25/12: ลด Realtime egress: (1) รับเฉพาะ collection ที่หน้านี้ฟังอยู่ (filter col=in.(...))
+  // (2) แท็บถูกซ่อนเกิน 2 นาที = ปิด Realtime ไว้ก่อน กลับมาที่แท็บ = ต่อใหม่ แล้วดึงเฉพาะแถวที่เปลี่ยน (แถวที่ถูกแก้หลายรอบระหว่างนั้นโหลดครั้งเดียว)
+  let paused = false, hideT = null, chanCols = '', chanT = null;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      if (!hideT) hideT = setTimeout(() => {
+        hideT = null;
+        if (document.visibilityState !== 'hidden' || !channel) return;
+        paused = true; const old = channel; channel = null; chanCols = ''; sb.removeChannel(old);
+      }, 2 * 60e3);
+      return;
+    }
+    clearTimeout(hideT); hideT = null;
+    if (paused) { paused = false; chanBroken = true; ensureChannel(); } // SUBSCRIBED → syncAll(0) picks up what was missed
+    syncAll(3000);
+  });
   window.addEventListener('online', () => syncAll(3000));
   async function refreshOne(col, id) {
     const { data, error } = await sb.from('docs').select('data,updated_at').eq('col', col).eq('id', id).maybeSingle();
@@ -248,15 +264,25 @@
     (subs[col] || []).forEach(s => s.put(id, data ? data.data : undefined));
   }
   function ensureChannel() {
-    if (channel) return;
-    channel = sb.channel('quote-docs').on('postgres_changes', { event: '*', schema: 'public', table: 'docs' }, p => {
+    clearTimeout(chanT);
+    chanT = setTimeout(() => {
+      if (paused) return;
+      const cols = Object.keys(subs).filter(c => (subs[c] || []).length).sort().join(',');
+      if (!cols || (channel && cols === chanCols)) return;
+      if (channel) { const old = channel; channel = null; sb.removeChannel(old); }
+      chanCols = cols;
+      const ch = sb.channel('quote-' + Date.now()).on('postgres_changes', { event: '*', schema: 'public', table: 'docs', filter: `col=in.(${cols})` }, onRow);
+      channel = ch;
+      ch.subscribe(stt => { if (ch === channel) onChanStatus(stt); });
+    }, 300);
+  }
+  function onRow(p) {
       const row = p.new && p.new.col ? p.new : p.old; if (!row || !row.col) return;
       const mine = row.col !== 'ref' || REF_IDS.includes(row.id);
       if (p.eventType === 'DELETE') { if (mine) keepRow(row.col, row.id, undefined); (subs[row.col] || []).forEach(s => s.put(row.id, undefined)); return; }
       if (!subs[row.col]) return;
       if (p.new && p.new.data) { if (mine) keepRow(row.col, row.id, p.new.data, p.new.updated_at); (subs[row.col] || []).forEach(s => s.put(row.id, p.new.data)); }
       else refreshOne(row.col, row.id);
-    }).subscribe(onChanStatus);
   }
   const snapOf = (id, d) => ({ id, exists: d !== undefined, data: () => d });
   function listen(col, onChange, onErr) {
@@ -324,14 +350,25 @@
     }
   };
 
+  async function toJpeg(blob, max = 1800, q = 0.85) {
+    if (!blob || blob.type !== 'image/png') return blob;
+    try {
+      const bm = await createImageBitmap(blob), s = Math.min(1, max / Math.max(bm.width, bm.height));
+      const cv = document.createElement('canvas'); cv.width = Math.round(bm.width * s); cv.height = Math.round(bm.height * s);
+      const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(bm, 0, 0, cv.width, cv.height);
+      const out = await new Promise(r => cv.toBlob(r, 'image/jpeg', q));
+      return out && out.size < blob.size ? out : blob;
+    } catch (e) { return blob; }
+  }
   async function start(session, m) {
     gate.hidden = true; gate.innerHTML = '';
     UID = session.user.id;
     const email = session.user.email.toLowerCase(), isExec = m.role === 'exec';
     const me = { id: session.user.id, name: m.name || email, email, isOwner: isExec, canEdit: isExec };
-    window.__QWEB = { email, role: m.role, branch: m.branch || '', salesName: m.sales_name || '', name: m.name || '', logout: async () => { await idb.clear(); await sb.auth.signOut(); location.reload(); },
+    window.__QWEB = { email, role: m.role, branch: m.branch || '', salesName: m.sales_name || '', name: m.name || '', logout: async () => { await idb.clear(); try { await caches.delete('at-honda-assets-v1'); } catch (e) { /* no cache api */ } await sb.auth.signOut(); location.reload(); },
       // ใบจอง → เว็บ AT stock: รูปใบจองเก็บใน Storage เดียวกัน · สถานะใบจองที่ลงจากใบเสนอราคา (เลขที่ / ยกเลิก)
-      uploadImage: async blob => { const id = hex(16); const { error } = await sb.storage.from('assets').upload(id, blob, { contentType: blob.type || 'image/png', upsert: false }); if (error) throw err(error); return id; },
+      // 25/12: ลด Storage egress: รูปใบจอง PNG (เฉลี่ย ~770 KB) แปลงเป็น JPEG ก่อนเก็บ (ใช้ไฟล์เดิมถ้าแปลงไม่ได้หรือไม่เล็กลง)
+      uploadImage: async blob => { const id = hex(16), b = await toJpeg(blob); const { error } = await sb.storage.from('assets').upload(id, b, { contentType: b.type || 'image/png', upsert: false, cacheControl: '31536000' }); if (error) throw err(error); return id; },
       bookingsFor: async ids => {
         const { data, error } = await sb.from('docs').select('id,q:data->>quote_id,no:data->>booking_no,rc:data->>receipt_no,st:data->>status').eq('col', 'bookings').in('data->>quote_id', ids);
         if (error) throw err(error);

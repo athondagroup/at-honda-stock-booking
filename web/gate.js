@@ -225,12 +225,28 @@
     return syncing;
   }
   function onChanStatus(stt) {
+    if (paused) return;
     if (stt === 'CHANNEL_ERROR' || stt === 'TIMED_OUT' || stt === 'CLOSED') {
       chanBroken = true;
       if (!retryT) retryT = setTimeout(() => { retryT = null; syncAll(30e3); }, 3000);
     } else if (stt === 'SUBSCRIBED' && chanBroken) { chanBroken = false; syncAll(0); } // back online: pick up what was missed
   }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncAll(3000); });
+  // 25/12: ลด Realtime egress: (1) รับเฉพาะ collection ที่หน้านี้ฟังอยู่ (filter col=in.(...))
+  // (2) แท็บถูกซ่อนเกิน 2 นาที = ปิด Realtime ไว้ก่อน กลับมาที่แท็บ = ต่อใหม่ แล้วดึงเฉพาะแถวที่เปลี่ยน (แถวที่ถูกแก้หลายรอบระหว่างนั้นโหลดครั้งเดียว)
+  let paused = false, hideT = null, chanCols = '', chanT = null;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      if (!hideT) hideT = setTimeout(() => {
+        hideT = null;
+        if (document.visibilityState !== 'hidden' || !channel) return;
+        paused = true; const old = channel; channel = null; chanCols = ''; sb.removeChannel(old);
+      }, 2 * 60e3);
+      return;
+    }
+    clearTimeout(hideT); hideT = null;
+    if (paused) { paused = false; chanBroken = true; ensureChannel(); } // SUBSCRIBED → syncAll(0) picks up what was missed
+    syncAll(3000);
+  });
   window.addEventListener('online', () => syncAll(3000));
   async function refreshOne(col, id) {
     const { data, error } = await sb.from('docs').select('data,updated_at').eq('col', col).eq('id', id).maybeSingle();
@@ -238,15 +254,26 @@
     keepRow(col, id, data ? data.data : undefined, data && data.updated_at);
     (subs[col] || []).forEach(s => { if (data) s.map.set(id, data.data); else s.map.delete(id); s.emit(); });
   }
+  // the channel follows the collections that have a listener; a new collection = a new channel with the new filter
   function ensureChannel() {
-    if (channel) return;
-    channel = sb.channel('docs-all').on('postgres_changes', { event: '*', schema: 'public', table: 'docs' }, p => {
+    clearTimeout(chanT);
+    chanT = setTimeout(() => {
+      if (paused) return;
+      const cols = Object.keys(subs).filter(c => (subs[c] || []).length).sort().join(',');
+      if (!cols || (channel && cols === chanCols)) return;
+      if (channel) { const old = channel; channel = null; sb.removeChannel(old); }
+      chanCols = cols;
+      const ch = sb.channel('docs-' + Date.now()).on('postgres_changes', { event: '*', schema: 'public', table: 'docs', filter: `col=in.(${cols})` }, onRow);
+      channel = ch;
+      ch.subscribe(stt => { if (ch === channel) onChanStatus(stt); });
+    }, 300);
+  }
+  function onRow(p) {
       const row = p.new && p.new.col ? p.new : p.old; if (!row || !row.col) return;
       if (p.eventType === 'DELETE') { keepRow(row.col, row.id, undefined); (subs[row.col] || []).forEach(s => { s.map.delete(row.id); s.emit(); }); return; }
       if (!subs[row.col]) return;
       if (p.new && p.new.data) { keepRow(row.col, row.id, p.new.data, p.new.updated_at); (subs[row.col] || []).forEach(s => { s.map.set(row.id, p.new.data); s.emit(); }); }
       else refreshOne(row.col, row.id);
-    }).subscribe(onChanStatus);
   }
   const db = {
     collection(col) {
@@ -271,15 +298,21 @@
   };
 
   // ---- assets: private bucket, signed links (cached), swapped into <img> when ready
+  // 25/12: ลด Storage egress: ลิงก์รูปเดิมใช้ซ้ำได้ 7 วัน (เก็บในเครื่อง) รูปเดิมจึงมาจาก cache ของเครื่อง/CDN แทนการโหลดใหม่ทุกครั้งที่เปิดเว็บ
+  const SIGN_FOR = 7 * 86400, URL_KEY = 'ath-asset-urls';
   const urls = {}, want = new Set(); let timer = null;
+  const urlExp = {};
+  try { const o = JSON.parse(localStorage.getItem(URL_KEY) || '{}'); Object.keys(o).forEach(k => { if (o[k][1] - Date.now() > 864e5) { urls[k] = o[k][0]; urlExp[k] = o[k][1]; } }); } catch (e) { /* first visit */ }
+  let urlSaveT = null;
+  const keepUrl = (id, u) => { if (!u) return; urls[id] = u; urlExp[id] = Date.now() + SIGN_FOR * 1000; if (!urlSaveT) urlSaveT = setTimeout(() => { urlSaveT = null; try { const o = {}; Object.keys(urls).forEach(k => { if (urlExp[k]) o[k] = [urls[k], urlExp[k]]; }); localStorage.setItem(URL_KEY, JSON.stringify(o)); } catch (e) { /* storage full: in-memory only */ } }, 1000); };
   const PH = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
   function fill() {
     document.querySelectorAll('img[src*="#asset="]').forEach(im => { const id = im.getAttribute('src').split('#asset=')[1]; if (urls[id]) im.src = urls[id]; });
   }
   async function sign() {
     timer = null; const ids = [...want]; want.clear(); if (!ids.length) return;
-    const { data } = await sb.storage.from('assets').createSignedUrls(ids, 6 * 3600);
-    (data || []).forEach(x => { if (x.signedUrl) urls[x.path] = x.signedUrl; });
+    const { data } = await sb.storage.from('assets').createSignedUrls(ids, SIGN_FOR);
+    (data || []).forEach(x => { if (x.signedUrl) keepUrl(x.path, x.signedUrl); });
     fill();
   }
   window.__assetUrl = id => { if (urls[id]) return urls[id]; want.add(id); if (!timer) timer = setTimeout(sign, 30); return PH + '#asset=' + id; };
@@ -287,10 +320,11 @@
   const assets = {
     async upload(blob, o) {
       const id = hex(16), type = (o && o.type) || blob.type || 'image/jpeg';
-      const { error } = await sb.storage.from('assets').upload(id, blob, { contentType: type, upsert: false });
+      // a photo never changes after upload (new id each time), so the browser may keep it for a year
+      const { error } = await sb.storage.from('assets').upload(id, blob, { contentType: type, upsert: false, cacheControl: '31536000' });
       if (error) throw err(error, /exceeded|too large/i.test(error.message || '') ? 'too_large' : undefined);
-      const { data } = await sb.storage.from('assets').createSignedUrl(id, 6 * 3600);
-      urls[id] = data && data.signedUrl;
+      const { data } = await sb.storage.from('assets').createSignedUrl(id, SIGN_FOR);
+      keepUrl(id, data && data.signedUrl);
       return { id, url: urls[id], sizeBytes: blob.size, contentType: type };
     }
   };
@@ -360,7 +394,7 @@
     let role = { role: m.role, branch: m.branch || 'PSC', sales: m.sales_name || '' };
     if (canSwitch) { try { const prev = JSON.parse(localStorage.getItem('ath-role') || 'null'); if (prev && prev.role) role = prev; } catch (e) { /* first visit */ } }
     localStorage.setItem('ath-role', JSON.stringify(role));
-    window.__WEB = { email, name: m.name || email, role: m.role, canSwitch, logout: async () => { await idb.clear(); await sb.auth.signOut(); localStorage.removeItem('ath-role'); location.reload(); },
+    window.__WEB = { email, name: m.name || email, role: m.role, canSwitch, logout: async () => { await idb.clear(); try { await caches.delete('at-honda-assets-v1'); } catch (e) { /* no cache api */ } try { localStorage.removeItem(URL_KEY); } catch (e) { /* ignore */ } await sb.auth.signOut(); localStorage.removeItem('ath-role'); location.reload(); },
       setPassword: () => showSetPass(email, () => { gate.hidden = true; gate.innerHTML = ''; }),
       // the executive manages who may sign in (RLS lets only the executive change this table)
       members: {

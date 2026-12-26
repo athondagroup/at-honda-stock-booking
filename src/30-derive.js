@@ -1004,7 +1004,7 @@ const who = h => {
 };
 
 // ------------------------------------------------------------------ photos and AI reading
-async function shrink(file, max = 2000, q = 0.85) {
+async function shrink(file, max = 1600, q = 0.8) {
   // decode with createImageBitmap, falling back to an <img> element (iPhone gallery photos are often HEIC,
   // which some phones only decode that way); always hand back a JPEG so storage and AI accept it
   let src = null, w = 0, h = 0, url = null;
