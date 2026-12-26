@@ -152,14 +152,14 @@ function recvDupModal(m) {
 
 // ---------- every cancellation, with what happened to the deposit and the documents to print again
 function cancelHistory(D) {
-  const f = S.filters, months = [...new Set(D.at.filter(a => a.cancelled).map(a => ((a.rec.cancel && a.rec.cancel.at) || a.rec.cancelled_at || '').slice(0, 7)).filter(Boolean))].sort().reverse();
+  const f = S.filters, months = [...new Set(D.at.filter(a => a.cancelled).map(a => cxDayOf(a.rec).slice(0, 7)).filter(Boolean))].sort().reverse();
   let list = D.at.filter(a => a.cancelled && !a.demo && atVisible(a) && inBr(a));
-  if (f.cxM) list = list.filter(a => ((a.rec.cancel && a.rec.cancel.at) || a.rec.cancelled_at || '').startsWith(f.cxM));
+  if (f.cxM) list = list.filter(a => cxDayOf(a.rec).startsWith(f.cxM));
   if (f.cxR) list = list.filter(a => (a.rec.cancel || {}).refund === f.cxR);
-  list.sort((x, y) => ((y.rec.cancel && y.rec.cancel.at) || y.rec.cancelled_at || '').localeCompare((x.rec.cancel && x.rec.cancel.at) || x.rec.cancelled_at || ''));
+  list.sort((x, y) => cxDayOf(y.rec).localeCompare(cxDayOf(x.rec)));
   const rows = list.map(a => { const c = a.rec.cancel || {}, rf = a.rec.refund;
     const dep = c.refund === 'transfer' ? `โอน ${money((c.transfer || {}).amount ?? c.amount)} บาท ${c.to ? chip('ผูกใบใหม่แล้ว', 'good') : chip('มัดจำรอโอน', 'warn')}` : c.refund === 'refund' ? `คืน ${money(c.amount)} บาท ${rf && rf.at ? chip('ทำใบคืนเงินแล้ว', 'good') : chip('ยังไม่ทำใบคืนเงิน', 'warn')}` : c.refund ? esc(REFUND[c.refund] || c.refund) : '<span class="text-muted">ไม่มีข้อมูล (ฟอร์มเดิม)</span>';
-    return `<tr><td class="num nowrap">${fmtD(((c.at || a.rec.cancelled_at || '')).slice(0, 10))}</td><td>${custCell(a.cust, a.sales)}<div class="text-xs text-muted">${specLabelText(a.spec)} · จอง ${fmtD(a.date)}</div></td>
+    return `<tr><td class="num nowrap">${fmtD(cxDayOf(a.rec))}</td><td>${custCell(a.cust, a.sales)}<div class="text-xs text-muted">${specLabelText(a.spec)} · จอง ${fmtD(a.date)}</div></td>
       <td class="nowrap">${esc(a.sales || '')}<div class="text-xs text-muted">${esc(a.br || '')}</div></td><td>${esc(c.reason || '–')}${c.req_note ? `<div class="text-xs text-muted">${esc(c.req_note)}</div>` : ''}</td>
       <td class="text-xs">${c.req ? `ขอ: ${who(c.req)}<br>` : ''}${c.at ? `อนุมัติ: ${who(c)}` : ''}</td><td class="text-sm">${dep}</td>
       <td class="nowrap text-right"><button class="btn btn-ghost btn-sm" data-act="at-open" data-id="${esc(a.id)}">เปิด</button>${c.at ? ` <button class="btn btn-ghost btn-sm" data-act="cancel-print" data-id="${esc(a.id)}">ใบอนุมัติยกเลิก</button>` : ''}${rf && rf.at ? ` <button class="btn btn-ghost btn-sm" data-act="refund-print" data-id="${esc(a.id)}">ใบคืนเงิน</button>` : ''}</td></tr>`; }).join('');
@@ -207,7 +207,7 @@ function inboxRowFor(x, D) {
   const a = x.a, ch = a.change, k = x.kind;
   if (k === 'cancel') return inboxRow(a, '', esc(`${ch.reason}${ch.note ? ' · ' + ch.note : ''}`), `ขอโดย ${who(ch)} ${fmtDT(ch.at)}`, 'เปิดเพื่ออนุมัติ');
   if (k === 'edit') return inboxRow(a, '', esc(changeText(ch)) + (ch.reason ? `<div>เหตุผล: ${esc(ch.reason)}</div>` : ''), `ขอโดย ${who(ch)} ${fmtDT(ch.at)}`, 'เปิดเพื่ออนุมัติ');
-  if (k === 'cxdoc') { const cx = a.rec.cancel, rf = cx.refund === 'refund'; return inboxRow(a, rf ? 'อนุมัติจ่ายคืนเงินจอง' : 'อนุมัติเอกสารยกเลิก', esc(`${cx.reason || ''}${rf ? ` · คืน ${money(cx.amount)} บาท` : ''} · กดเมื่อเอกสารเซ็นครบ`), `ยกเลิกโดย ${who(cx)} ${fmtDT(cx.at)}`, 'เปิดเพื่ออนุมัติ'); }
+  if (k === 'cxdoc') { const cx = a.rec.cancel, rf = cx.refund === 'refund'; return cxSelBox(a) + inboxRow(a, rf ? 'อนุมัติจ่ายคืนเงินจอง' : 'อนุมัติเอกสารยกเลิก', esc(`${cx.reason || ''}${rf ? ` · คืน ${money(cx.amount)} บาท` : ''} · กดเมื่อเอกสารเซ็นครบ`), `ยกเลิกโดย ${who(cx)} ${fmtDT(cx.at)}`, 'เปิดเพื่ออนุมัติ'); }
   if (k === 'owner') return inboxRow(a, '', `IDS คีย์ด้วย ID ${esc(a.idsSales)}${a.rec.owner_dispute.note ? ' · ' + esc(a.rec.owner_dispute.note) : ''}`, `แจ้งโดย ${who(a.rec.owner_dispute)} ${fmtDT(a.rec.owner_dispute.at)}`, 'เลือกเจ้าของเคส');
   const dv = (a.rec.flow && a.rec.flow.delivered) || {};
   return inboxRow(a, '', `ส่งมอบ ${fmtD(dv.date)} · ป้ายแดง ${esc(dv.plate || '–')}`, dv.at ? `บันทึกโดย ${who(dv)} ${fmtDT(dv.at)}` : '', 'เปิดเพื่อยืนยัน');
@@ -224,7 +224,7 @@ function viewInboxMgr(D) {
     <div class="flex gap-1 border-b border-line mb-3 overflow-x-auto" role="tablist">
       <button role="tab" class="tab" aria-selected="${tab === 'all'}" data-act="sub" data-key="inbox" data-sub="all">รวม <span class="badge">${items.length}</span></button>
       ${topics.filter(([k]) => n(k)).map(([k, t]) => `<button role="tab" class="tab" aria-selected="${tab === k}" data-act="sub" data-key="inbox" data-sub="${k}">${t} <span class="badge">${n(k)}</span></button>`).join('')}</div>
-    <div class="bg-surface border border-line rounded-lg divide-y divide-line">${list.map(row).join('') || emptyBox(tab === 'all' ? 'ไม่มีอะไรรออนุมัติ' : `ไม่มีรายการ "${label(tab)}"`, 'เมื่อเซลล์หรือแอดมินส่งคำขอ รายการจะขึ้นที่นี่และในแจ้งเตือน')}</div>`;
+    <div class="bg-surface border border-line rounded-lg divide-y divide-line">${cxBatchBar(list)}${list.map(row).join('') || emptyBox(tab === 'all' ? 'ไม่มีอะไรรออนุมัติ' : `ไม่มีรายการ "${label(tab)}"`, 'เมื่อเซลล์หรือแอดมินส่งคำขอ รายการจะขึ้นที่นี่และในแจ้งเตือน')}</div>`;
 }
 
 Object.assign(ACTIONS, {

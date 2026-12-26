@@ -58,9 +58,9 @@ function dioBuild(k, D, c) {
   if (k === 'lock') return [['id', 'รถ / Quota', 'สาขา', 'ประเภท', 'สถานะ', 'เซลล์', 'ลูกค้า / ดีลเลอร์', 'ขอเมื่อ', 'หมดล็อก', 'ผู้ขอ', 'เอาออก'],
     ...[...S.locks.entries()].filter(([, l]) => brOk(l.car_br) && dioIn(l.requested_at, c)).sort((x, y) => String(y[1].requested_at || '').localeCompare(String(x[1].requested_at || '')))
       .map(([id, l]) => [id, l.vin || 'Quota ' + (l.ref || ''), l.car_br || '', lab(LOCK_TYPE, l.type), adLockSt()[l.status] || l.status || '', l.sales || l.sales_nick || '', l.prospect || l.dealer_name || '', String(l.requested_at || '').slice(0, 10), l.end || '', l.role || '', l.hidden ? 'Y' : ''])];
-  if (k === 'cancel') return [['วันที่ยกเลิก', 'สาขา', 'ลูกค้า', 'เซลล์', 'รุ่น', 'เหตุผล', 'มัดจำ (บาท)', 'เงินมัดจำ', 'ยอดคืน (บาท)', 'คืนแล้วเมื่อ'],
-    ...[...S.bookings.values()].filter(r => r.status === 'cancelled' && brOk(r.br) && dioIn(r.cancelled_at || r.booking_date, c))
-      .map(r => { const x = r.cancel || {}; return [String(r.cancelled_at || '').slice(0, 10), r.br || '', r.customer || '', r.sales || '', r.model || '', [x.reason, x.note].filter(Boolean).join(' · '), r.deposit ?? '', REFUND[x.refund] || x.refund || '', x.amount ?? '', r.refund && r.refund.at ? String(r.refund.at).slice(0, 10) : '']; })];
+  if (k === 'cancel') return [['วันที่ยกเลิก (วันส่งขอ)', 'สาขา', 'ลูกค้า', 'เซลล์', 'รุ่น', 'เหตุผล', 'มัดจำ (บาท)', 'เงินมัดจำ', 'ยอดคืน (บาท)', 'คืนแล้วเมื่อ'],
+    ...[...S.bookings.values()].filter(r => r.status === 'cancelled' && brOk(r.br) && dioIn(cxDayOf(r) || r.booking_date, c))
+      .map(r => { const x = r.cancel || {}; return [cxDayOf(r), r.br || '', r.customer || '', r.sales || '', r.model || '', [x.reason, x.note].filter(Boolean).join(' · '), r.deposit ?? '', REFUND[x.refund] || x.refund || '', x.amount ?? '', r.refund && r.refund.at ? String(r.refund.at).slice(0, 10) : '']; })];
   if (k === 'recv') return [['วันที่เอกสาร', 'เลขที่เอกสาร', 'สาขา', 'VIN', 'รุ่น', 'เกรด', 'สี', 'สถานะ'],
     ...D.receipts.filter(r => brOk(r.br) && dioIn(r.doc_date, c)).flatMap(r => (r.cars || []).map(x => [r.doc_date || '', r.doc_no || '', r.br || '', x.vin || '', ...spec(x), r.status || '']))];
   if (k === 'sales') { const r = rosterOf(); return [[dioEd('ชื่อ-นามสกุล'), dioEd('สาขา'), dioEd('ชื่อเล่น (คั่นด้วยจุลภาค)'), dioEd('ลาออก (Y)')], ...r.list.filter(x => !x.br || brOk(x.br)).map(x => [x.name, x.br || '', nicksOf(x.name, r).join(', '), x.left ? 'Y' : ''])]; }

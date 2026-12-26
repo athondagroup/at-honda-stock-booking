@@ -714,7 +714,7 @@ function buildAlerts(D) {
     if (a.cancelled && a.rec.cancel && a.rec.cancel.refund === 'refund' && !(a.rec.refund && a.rec.refund.at) && daysBetween((a.rec.cancel.at || '').slice(0, 10) || today, today) <= 30)
       add('refund:' + a.id, { sales: a.sales, br: a.br, roles: ['sales', 'admin'] }, 'warn', 'ยกเลิกแล้ว กรอกบัญชีคืนเงิน แล้วพิมพ์เอกสารให้เซ็น', `${car} · คืน ${money(a.rec.cancel.amount)} บาท แนบเลขที่บัญชีและรูปหน้าสมุดบัญชี`, go);
     // the paper form: the executive presses once it is signed; the sales hears back
-    const cx = a.cancelled && a.rec.cancel && a.rec.cancel.at ? a.rec.cancel : null;
+    const cx = a.cancelled && a.rec.cancel && a.rec.cancel.at && !a.rec.cancel.exec_skip ? a.rec.cancel : null;   // moved to another booking: ends at the manager (26/12)
     if (cx && !cx.exec_ok && (cx.refund !== 'refund' || (a.rec.refund && a.rec.refund.at)) && daysBetween(cx.at.slice(0, 10), today) <= 60)
       add('cxexec:' + a.id, { br: a.br, roles: ['exec'] }, 'warn', cx.refund === 'refund' ? 'รอผู้บริหารอนุมัติจ่ายคืนเงินจอง' : 'รอผู้บริหารอนุมัติเอกสารยกเลิก', `${car} · เซลล์ ${a.sales}${cx.refund === 'refund' ? ` · คืน ${money(cx.amount)} บาท` : ''} · กดเมื่อเอกสารเซ็นครบ`, go);
     if (cx && cx.exec_ok && daysBetween(cx.exec_ok.at.slice(0, 10), today) <= 3)
