@@ -363,7 +363,9 @@ function poEditor(m, a, D) {
   if (po && Array.isArray(po.items)) poGpFix(po.items);
   const cat = focCatalog();
   const q = (m.poq || '').trim().toLowerCase();
-  const hits = cat.filter(x => codes.includes(x.model) && focFits(x, a.model) && (!q || q.split('|').map(w => w.trim()).filter(Boolean).some(w => x.name.toLowerCase().includes(w) || (x.part || '').toLowerCase().includes(w) || (x.cat || '').toLowerCase().includes(w)))).sort((x, y) => (/^(DVP|แพ็คเกจ|ชุดอะไหล่)/.test(y.cat || '')) - (/^(DVP|แพ็คเกจ|ชุดอะไหล่)/.test(x.cat || ''))).slice(0, 60);
+  // 24/12: spaces / hyphens / dots ignored ("xtra cole" finds "XTRA-COLE Ceramic Air"); every word of a search must be found
+  const nz = t => String(t || '').toLowerCase().replace(/[\s\-_.]/g, '');
+  const hits = cat.filter(x => codes.includes(x.model) && focFits(x, a.model) && (!q || q.split('|').map(w => w.trim()).filter(Boolean).some(w => { const hay = nz(`${x.name} ${x.part || ''} ${x.cat || ''}`); return x.name.toLowerCase().includes(w) || (x.part || '').toLowerCase().includes(w) || (x.cat || '').toLowerCase().includes(w) || hay.includes(nz(w)) || w.split(/\s+/).every(t => hay.includes(nz(t))); }))).sort((x, y) => (/^(DVP|แพ็คเกจ|ชุดอะไหล่)/.test(y.cat || '')) - (/^(DVP|แพ็คเกจ|ชุดอะไหล่)/.test(x.cat || ''))).slice(0, 60);
   const cost = poAutoCost(a, po) + po.items.reduce((n, x) => n + poFocCost(x), 0);
   const sale = po.items.reduce((n, x) => n + (Number(x.sale) || 0) * (Number(x.qty) || 1), 0);
   const focBudget = Number(a.rec.foc_total) || 0;

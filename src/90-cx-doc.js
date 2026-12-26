@@ -30,8 +30,8 @@ async function cxEnsureNo(a) {
   const now = atById(a.id);
   return (r && r.cancel && r.cancel.doc_no) || (now && now.rec.cancel && now.rec.cancel.doc_no) || no;
 }
-async function printCancelDoc(a) {
-  const no = await cxEnsureNo(a), fresh = atById(a.id) || a;
+async function printCancelDoc(a, pending) {   // pending (26/12): the request form, printed before the manager approves
+  const no = await cxEnsureNo(a), fresh = pending ? a : atById(a.id) || a;
   const c = fresh.rec.cancel || {}, req = c.req || null, rf = fresh.rec.refund || {}, refund = cxRefund(fresh);
   const to = c.to ? derive().at.find(x => x.id === c.to) : null;
   const resMoney = c.refund === 'refund' ? 'คืนมัดจำ' : c.refund === 'transfer' ? `โอนมัดจำไปใบจอง ${to ? `${to.no || ''} ${to.cust || ''}`.trim() : '(ค้างไว้ รอใบจองใหม่)'}` : 'ไม่คืนมัดจำ';
@@ -49,8 +49,8 @@ async function printCancelDoc(a) {
       ['รายละเอียด', [req ? c.req_note : c.note].filter(Boolean).join(' · ') || '–'],
       ['เอกสารแนบ', cxDocList(c).map(([k, t]) => `${(c.docs || {})[k] || (k === 'passbook' && rf.passbook_ok) ? '[✓]' : '[  ]'} ${t}`).join('\n')]] },
     // the manager's approval (9/11): date and approver on one row, the deposit result and the note each on their own row, so nothing runs into anything
-    { sec: 3, h: 'ผู้จัดการอนุมัติยกเลิก', by: 'อนุมัติในระบบ' },
-    { kv: [['วันที่อนุมัติ', c.at ? fmtD(c.at.slice(0, 10)) : '–', 'ผู้อนุมัติ', mgrName || '–'], ['ผลเรื่องเงินจอง', resMoney],
+    { sec: 3, h: 'ผู้จัดการอนุมัติยกเลิก', by: pending ? 'รออนุมัติในระบบ (ดูรูปใบนี้ที่แนบ)' : 'อนุมัติในระบบ' },
+    { kv: [['วันที่อนุมัติ', c.at && !pending ? fmtD(c.at.slice(0, 10)) : '–', 'ผู้อนุมัติ', mgrName || '–'], ['ผลเรื่องเงินจอง', pending ? `${resMoney} (ตามที่ขอ)` : resMoney],
       ...(req && c.note ? [['หมายเหตุผู้จัดการ', c.note]] : [])] }
   ];
   let n = 4;
@@ -62,12 +62,13 @@ async function printCancelDoc(a) {
   blocks.push({ sec: n++, h: 'ลายเซ็น' },
     { note: 'เงื่อนไขการถอนจอง: 1. บริษัทขอสงวนสิทธิ์ในการโอนเงิน ตามเลขที่บัญชีในนาม "ชื่อลูกค้า" ที่ระบุในใบจองเท่านั้น  2. เมื่อถอนจองแล้ว บริษัทจะยกเลิกการจองและเงื่อนไขทั้งหมดทันที\nข้าพเจ้าได้รับทราบเงื่อนไขของบริษัทฯ และยืนยันที่จะถอนจอง' },
     { sign3: [{ t: refund ? 'ลูกค้า (ผู้รับเงิน)' : 'ลูกค้า (ผู้จอง)', name: fresh.cust }, { t: 'พนักงานขาย', name: fresh.sales }, { t: 'ผู้จัดการสาขา', name: (c.by && S.profiles[c.by]) || '' }] },
+    ...(c.refund === 'transfer' ? [] : [   // moved to another booking: ends at the manager, no executive (26/12)
     { sec: n++, h: refund ? 'ผู้บริหารอนุมัติจ่าย' : 'ผู้บริหารอนุมัติ' },
     { exec: refund ? { ok: 'อนุมัติจ่ายคืนเงินจอง ตามยอดและบัญชีในข้อ 4', foot: 'ส่งฝ่ายบัญชีทำจ่ายเมื่อมีลายเซ็นผู้บริหาร (ไม่ต้องมีลายเซ็นฝ่ายบัญชี)', label: 'ผู้บริหาร (ผู้อนุมัติจ่าย)' }
-      : { ok: c.refund === 'transfer' ? 'อนุมัติยกเลิกการจอง (โอนมัดจำไปใบจองใหม่)' : 'อนุมัติยกเลิกการจอง (ไม่คืนมัดจำ)', foot: 'ส่งฝ่ายบัญชีบันทึกยอดมัดจำตามผลอนุมัติ', label: 'ผู้บริหาร (ผู้อนุมัติ)' } },
+      : { ok: c.refund === 'transfer' ? 'อนุมัติยกเลิกการจอง (โอนมัดจำไปใบจองใหม่)' : 'อนุมัติยกเลิกการจอง (ไม่คืนมัดจำ)', foot: 'ส่งฝ่ายบัญชีบันทึกยอดมัดจำตามผลอนุมัติ', label: 'ผู้บริหาร (ผู้อนุมัติ)' } }]),
     ...(refund ? [{ sec: n++, h: 'สำหรับเจ้าหน้าที่ฝ่ายบัญชี (ต้องมีใบลดหนี้แนบเท่านั้น)' }, { acct: true }] : []),
     { small: `เลขที่เอกสารระบบออกให้อัตโนมัติ ใช้อ้างอิงกับบัญชี · เมื่อเอกสารครบ ผู้บริหารกด "${refund ? 'อนุมัติจ่าย' : 'อนุมัติ'}" ในระบบเพื่อแจ้งเซลล์` });
-  const title = refund ? 'ใบอนุมัติยกเลิกการจอง และขอคืนเงินจอง' : 'ใบอนุมัติยกเลิกการจอง';
+  const title = pending ? (refund ? 'ใบขอยกเลิกการจอง และขอคืนเงินจอง' : 'ใบขอยกเลิกการจอง') : refund ? 'ใบอนุมัติยกเลิกการจอง และขอคืนเงินจอง' : 'ใบอนุมัติยกเลิกการจอง';
   const spec = { title, compact: true, onePage: true, sub: cxCompany(fresh.br), meta: [`เลขที่เอกสาร ${no}`, `วัน/เดือน/ปี ที่ขออนุมัติ ${reqDay ? fmtD(reqDay) : '–'} · พิมพ์จากระบบ ${fmtDT(new Date().toISOString())}`], blocks };
   openDoc(spec, docName(title, fresh.cust, todayISO()), S.modal && S.modal.kind === 'at' ? { ...S.modal, refund: null } : null);
 }

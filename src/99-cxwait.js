@@ -6,6 +6,7 @@
 function canCxWait(a) { return !!(a && a.active && perms().write && (canAdminEdit(a) || canApproveBr(a.br))); }
 function cxWaitBox(m, a) {
   const w = a.rec.cancel_wait;
+  if (w && a.change && a.change.type === 'cancel' && a.change.out) return '';   // 26/12: the cancel request box shows it
   if (w) {
     const asked = a.change && a.change.type === 'cancel';
     return box('bad', `<b>รอยกเลิกใบจอง · ไม่นับคิว</b> <span class="text-sm">${esc(w.reason || '')}${w.note ? ' · ' + esc(w.note) : ''}</span>

@@ -248,7 +248,7 @@ Object.assign(ACTIONS, {
       const tr = refund === 'transfer' ? trRecord(c, a) : null;
       const r = await saveBk(a.id, 'ยกเลิกใบจอง (ผู้จัดการ)', `${c.reason} · ${note}${tr ? ` · โอนมัดจำ ${money(tr.amount)}${tr.to ? '' : ' (ค้างไว้)'}` : ''}`, x => {
         x.status = 'cancelled'; x.cancelled_at = new Date().toISOString();
-        x.cancel = { reason: c.reason, req_note: null, req: null, note, phone, refund, amount: tr ? tr.amount : amount, ...(tr ? { transfer: tr, to: tr.to } : {}), ...cxExtra(c), ...actor() };
+        x.cancel = { reason: c.reason, req_note: null, req: null, note, phone, refund, amount: tr ? tr.amount : amount, ...(tr ? { transfer: tr, to: tr.to, exec_skip: true } : {}), ...cxExtra(c), ...actor() };
         cxBkPatch(c, x);
       }, x => x.status !== 'cancelled' && pendingFree(x));
       if (!r) return;
@@ -257,10 +257,18 @@ Object.assign(ACTIONS, {
       S.modal.cancel = null; toast(refund === 'refund' ? 'ยกเลิกแล้ว เซลล์กรอกบัญชีคืนเงินแล้วพิมพ์เอกสาร' : 'ยกเลิกแล้ว พิมพ์ใบอนุมัติยกเลิกได้จากใบจองนี้'); render();
       return;
     }
-    const r = await saveBk(a.id, 'ขอยกเลิกใบจอง', `${c.reason}${note ? ' · ' + note : ''}`, x => {
-      x.change = { id: rid(), type: 'cancel', reason: c.reason, note, phone, refund: /ซ้ำ|เปลี่ยนรุ่น/.test(c.reason) ? 'transfer' : 'refund', status: 'pending', ...cxExtra(c), bk: { paper_no: c.bk_paper_no ?? null, receipt_no: c.bk_receipt_no ?? null, deposit: c.bk_deposit ?? null }, ...actor() };
+    // 26/12: filled once → รอยกเลิก at once (out of the queue, lock released), then print the paper for signing and attach its photo
+    const rq = cxReqCheck(c, a); if (rq) { toast(rq[0], 'bad'); if (rq[1]) $(rq[1])?.focus(); return; }
+    const rec = cxReqRecord(c, a);
+    const r = await saveBk(a.id, 'ขอยกเลิกใบจอง (รอยกเลิก)', `${c.reason}${note ? ' · ' + note : ''} · ${REFUND[rec.refund]}${rec.refund === 'refund' ? ' ' + money(rec.amount) : ''}`, x => {
+      x.change = { id: rid(), type: 'cancel', reason: c.reason, note, phone, status: 'pending', ...cxExtra(c), bk: { paper_no: c.bk_paper_no ?? null, receipt_no: c.bk_receipt_no ?? null, deposit: c.bk_deposit ?? null }, ...rec, ...actor() };
+      if (!x.cancel_wait) x.cancel_wait = { reason: c.reason, note, by_req: true, ...actor() };
     }, x => x.status !== 'cancelled' && pendingFree(x));
-    if (r) { S.modal.cancel = null; toast('ส่งคำขอยกเลิกให้ผู้จัดการอนุมัติแล้ว'); render(); }
+    if (!r) return;
+    await releaseFor(a, 'ขอยกเลิกใบจอง (รอยกเลิก)');
+    S.modal.cancel = null; render();
+    toast('ใบจองเป็น "รอยกเลิก" แล้ว พิมพ์ใบขอยกเลิกให้ลูกค้าเซ็น แล้วแนบรูป');
+    const fresh = atById(a.id); if (fresh && fresh.change) await printCxReq(fresh);
   },
   // replaced by a request that a manager approves
   'booking-cancel'(el) { ACTIONS['cancel-open'](el); },
@@ -270,23 +278,29 @@ Object.assign(ACTIONS, {
     const a = atById(el.dataset.id); if (!a || !a.change || !canDecideBooking(a)) return;
     const ch = a.change, cx = S.modal.cx || {}, note = (cx.note || '').trim(), stillThere = x => x.change && x.change.id === ch.id && x.change.status === 'pending';
     if (ch.type === 'cancel') {
-      const refund = cx.refund || ch.refund || 'refund', amount = refund === 'refund' ? num(cx.amount ?? a.deposit) : 0;
+      if (ch.out && !(ch.signed || []).length) { toast('ยังไม่มีรูปใบขอยกเลิกที่เซ็นแล้ว แนบรูปก่อน', 'bad'); return; }
+      const refund = cx.refund || ch.refund || 'refund', amount = refund === 'refund' ? num(cx.amount ?? ch.amount ?? a.deposit) : 0;
       if (!note) { toast('ใส่เหตุผลที่อนุมัติยกเลิก', 'bad'); $('#cx-nt')?.focus(); return; }
       if (refund === 'refund' && !(amount > 0)) { toast('ใส่ยอดเงินที่คืน', 'bad'); return; }
-      const cxt = { ...cx, tto: cx.tto ?? ch.to ?? '' };
+      const cxt = { ...(ch.tr_in || {}), ...cx, tto: cx.tto ?? ch.to ?? '' };
       const trBad = refund === 'transfer' ? trCheck(cxt, a) : null; if (trBad) { toast(trBad, 'bad'); return; }
       const tr = refund === 'transfer' ? trRecord(cxt, a) : null;
       const r = await saveBk(a.id, 'อนุมัติยกเลิกใบจอง', `${REFUND[refund]}${refund === 'refund' ? ' ' + money(amount) : tr ? ` ${money(tr.amount)}${tr.to ? '' : ' (ค้างไว้)'}` : ''} · ${note}`, x => {
         x.status = 'cancelled'; x.cancelled_at = new Date().toISOString();
         x.cancel = { reason: x.change.reason, req_note: x.change.note || null, req: { by: x.change.by, role: x.change.role, at: x.change.at }, note, phone: x.change.phone || x.phone || null, refund, amount: tr ? tr.amount : amount, ...(tr ? { transfer: tr, to: tr.to } : {}),
-          req_date: x.change.req_date || null, fin_tried: x.change.fin_tried || [], docs: x.change.docs || {}, ...actor() };
+          req_date: x.change.req_date || null, fin_tried: x.change.fin_tried || [], docs: x.change.docs || {},
+          ...(x.change.doc_no ? { doc_no: x.change.doc_no } : {}), ...(x.change.signed ? { signed: x.change.signed } : {}), ...(x.change.cr ? { cr: x.change.cr } : {}),
+          ...(refund === 'transfer' ? { exec_skip: true } : {}), ...actor() };
+        // the customer account given with the request becomes the refund form (26/12)
+        if (refund === 'refund' && x.change.acct && x.change.acct.account_no && !(x.refund && x.refund.at)) x.refund = { ...x.change.acct, img: null, passbook_ok: true, by: x.change.by, role: x.change.role, at: x.change.at };
+        x.cancel_wait = null;
         if (x.change.bk) cxBkPatch({ bk_paper_no: x.change.bk.paper_no, bk_receipt_no: x.change.bk.receipt_no, bk_deposit: x.change.bk.deposit }, x);
         finishChange(x, 'approved', note);
       }, stillThere);
       if (!r) return;
       if (tr && tr.to) await trLinkTo({ ...a, rec: r }, tr.to);
       await releaseFor(a, 'ยกเลิกใบจอง');
-      S.modal.cx = null; toast(refund === 'refund' ? 'อนุมัติยกเลิกแล้ว เซลล์กรอกบัญชีคืนเงินแล้วพิมพ์เอกสาร' : 'อนุมัติยกเลิกแล้ว'); render();
+      S.modal.cx = null; toast(refund === 'transfer' ? 'อนุมัติยกเลิกแล้ว จบที่ผู้จัดการ' : 'อนุมัติยกเลิกแล้ว ส่งเอกสารให้ผู้บริหารเซ็น แล้วผู้บริหารกดอนุมัติ'); render();
       return;
     }
     const specEdit = SPEC_KEYS.some(k => k in ch.fields);
@@ -301,17 +315,24 @@ Object.assign(ACTIONS, {
     const a = atById(el.dataset.id); if (!a || !a.change || !canDecideBooking(a)) return;
     const ch = a.change, note = ((S.modal.cx || {}).note || '').trim();
     if (!note) { toast('ใส่เหตุผลที่ไม่อนุมัติ (เซลล์จะเห็น)', 'bad'); $('#cx-nt')?.focus(); return; }
-    const r = await saveBk(a.id, ch.type === 'cancel' ? 'ไม่อนุมัติยกเลิก' : 'ไม่อนุมัติแก้ไข', note, x => finishChange(x, 'rejected', note), x => x.change && x.change.id === ch.id && x.change.status === 'pending');
+    const r = await saveBk(a.id, ch.type === 'cancel' ? 'ไม่อนุมัติยกเลิก' : 'ไม่อนุมัติแก้ไข', note, x => { if (x.change.type === 'cancel' && x.cancel_wait && x.cancel_wait.by_req) x.cancel_wait = null; finishChange(x, 'rejected', note); }, x => x.change && x.change.id === ch.id && x.change.status === 'pending');
     if (r) { S.modal.cx = null; toast('บันทึกว่าไม่อนุมัติแล้ว'); render(); }
   },
   async 'chg-withdraw'(el) {
     const a = atById(el.dataset.id); if (!a || !a.change || !isRequester(a.change)) return;
     const ch = a.change;
-    const r = await saveBk(a.id, 'ถอนคำขอ', ch.type === 'cancel' ? 'ยกเลิก' : 'แก้ไข', x => finishChange(x, 'withdrawn', ''), x => x.change && x.change.id === ch.id && x.change.status === 'pending');
+    const r = await saveBk(a.id, 'ถอนคำขอ', ch.type === 'cancel' ? 'ยกเลิก' : 'แก้ไข', x => { if (x.change.type === 'cancel' && x.cancel_wait && x.cancel_wait.by_req) x.cancel_wait = null; finishChange(x, 'withdrawn', ''); }, x => x.change && x.change.id === ch.id && x.change.status === 'pending');
     if (r) toast('ถอนคำขอแล้ว');
   },
 
   // ---- refund form for accounting
+  async 'cxd-save'(el) {
+    const a = atById(el.dataset.id), m = S.modal; if (!a || !a.cancelled || !(canEditBooking(a) && perms().write)) return;
+    const f = (m && m.cxd) || {}, rv = f.refund || 'refund', amt = rv === 'refund' ? num(f.amount ?? a.rec.deposit) : 0;
+    if (rv === 'refund' && !(amt > 0)) { toast('ใส่ยอดคืน', 'bad'); $('#cxd-am')?.focus(); return; }
+    const ok = await saveBk(a.id, 'เลือกเรื่องเงินมัดจำ (ใบที่ยกเลิกแล้ว)', rv === 'refund' ? `คืนเงินมัดจำ ${money(amt)} บาท` : 'ไม่คืน (ริบมัดจำ)', x => { x.cancel = { ...(x.cancel || {}), refund: rv, amount: rv === 'refund' ? amt : null, dep_by: actor() }; });
+    if (ok) { if (m) m.cxd = null; toast(rv === 'refund' ? 'บันทึกแล้ว กรอกบัญชีคืนเงินต่อได้เลย' : 'บันทึกแล้ว', 'good'); render(); }
+  },
   'refund-open'(el) {
     const a = atById(el.dataset.id); if (!a || !a.cancelled || !canEditBooking(a)) return;
     const rf = a.rec.refund || {};

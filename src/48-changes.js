@@ -104,12 +104,14 @@ function changeBox(m, a) {
         ${(cx.refund || ch.refund || 'refund') === 'refund' ? `<div class="field"><label for="cx-am">ยอดคืน (บาท)</label><input id="cx-am" type="number" min="0" step="100" data-modal="cx.amount" value="${esc(cx.amount ?? a.deposit ?? '')}"></div>` : '<div></div>'}
         <div class="field"><label for="cx-nt" class="req">เหตุผลที่อนุมัติ</label><input id="cx-nt" data-modal="cx.note" value="${esc(cx.note || '')}"></div>
         ${(cx.refund || ch.refund || 'refund') === 'transfer' ? `<div class="sm:col-span-3">${trFields('cx', { ...cx, to: cx.tto ?? ch.to ?? '' }, a, derive())}</div>` : ''}</div>
-      <div class="flex flex-wrap gap-2 mt-2"><button class="btn btn-red btn-sm" data-act="chg-approve" data-id="${esc(a.id)}">อนุมัติยกเลิก</button><button class="btn btn-ghost btn-sm" data-act="chg-reject" data-id="${esc(a.id)}">ไม่อนุมัติ</button></div>`
+      ${(ch.signed || []).length ? '' : '<div class="text-xs mt-2" style="color:var(--bad)">ยังไม่มีรูปใบขอยกเลิกที่ลูกค้าเซ็น · แนบรูปก่อนจึงอนุมัติได้</div>'}
+      <div class="flex flex-wrap gap-2 mt-2"><button class="btn btn-red btn-sm" data-act="chg-approve" data-id="${esc(a.id)}" ${(ch.signed || []).length ? '' : 'disabled'}>${(cx.refund || ch.refund || 'refund') === 'transfer' ? 'อนุมัติยกเลิก (จบที่ผู้จัดการ)' : 'อนุมัติยกเลิก · ส่งผู้บริหาร'}</button><button class="btn btn-ghost btn-sm" data-act="chg-reject" data-id="${esc(a.id)}">ไม่อนุมัติ</button></div>`
     : `${SPEC_KEYS.some(k => k in ch.fields) ? queuePick('cx', cx, a) : ''}<div class="field mt-3"><label for="cx-nt">หมายเหตุ (ต้องใส่เมื่อไม่อนุมัติ)</label><input id="cx-nt" data-modal="cx.note" value="${esc(cx.note || '')}"></div>
       <div class="flex flex-wrap gap-2 mt-2"><button class="btn btn-red btn-sm" data-act="chg-approve" data-id="${esc(a.id)}">อนุมัติการแก้ไข</button><button class="btn btn-ghost btn-sm" data-act="chg-reject" data-id="${esc(a.id)}">ไม่อนุมัติ</button></div>`;
-  return box(ch.type === 'cancel' ? 'bad' : 'warn', `<b>${ch.type === 'cancel' ? 'ขอยกเลิกใบจอง' : 'ขอแก้ไขใบจอง'} รอผู้จัดการอนุมัติ</b>
+  return box(ch.type === 'cancel' ? 'bad' : 'warn', `<b>${ch.type === 'cancel' ? (ch.out ? 'รอยกเลิก · รอผู้จัดการอนุมัติ' : 'ขอยกเลิกใบจอง') : 'ขอแก้ไขใบจอง'}${ch.type === 'cancel' && ch.out ? '' : ' รอผู้จัดการอนุมัติ'}</b>
     <div>${ch.type === 'cancel' ? `เหตุผล: ${esc(ch.reason)}${ch.note ? ` · ${esc(ch.note)}` : ''}` : `เหตุผล: ${esc(ch.reason || '–')}`}</div>${diff}
-    <div class="text-xs mt-1">ขอโดย ${who(ch)} ${fmtDT(ch.at)}</div>
+    <div class="text-xs mt-1">ขอโดย ${who(ch)} ${fmtDT(ch.at)}${ch.type === 'cancel' && ch.out ? ' · ใบจองออกจากคิวแล้ว (รอยกเลิก)' : ''}</div>
+    ${ch.type === 'cancel' && ch.out ? cxReqBox(m, a, ch) : ''}
     ${dec ? decide : `<div class="text-xs mt-1">รอ${MGR_NAME[a.br] || 'ผู้จัดการ'}อนุมัติ (สาขา ${esc(a.br || '')})</div>`}
     ${mine && p_write() ? `<div class="mt-2"><button class="btn btn-ghost btn-sm" data-act="chg-withdraw" data-id="${esc(a.id)}">ถอนคำขอ</button></div>` : ''}`);
 }
@@ -169,7 +171,7 @@ function editKeyDiff(e, a) {
 function cancelPanel(m, a) {
   const c = m.cancel, direct = canApproveBr(a.br);
   if (c.reason === 'ลงฟอร์มซ้ำ') return cxDupPanel(c, a);
-  return box('bad', `<b>${direct ? 'ยกเลิกใบจอง' : 'ขอยกเลิกใบจอง'}</b>${direct ? '' : ' ผู้จัดการเป็นคนอนุมัติ'}
+  return box('bad', `<b>${direct ? 'ยกเลิกใบจอง' : 'ขอยกเลิกใบจอง'}</b>${direct ? '' : ' กรอกครั้งเดียว ใบจองเป็น "รอยกเลิก" ทันที แล้วผู้จัดการอนุมัติ'}
     <div class="grid sm:grid-cols-2 gap-3 mt-2"><div class="field"><label for="cn-r">เหตุผล</label><select id="cn-r" data-modal="cancel.reason">${opt(CANCEL_REASONS, c.reason)}</select></div>
       <div class="field"><label for="cn-n" class="${c.reason === 'อื่น ๆ' || c.reason === 'ไฟแนนซ์ไม่ผ่าน' || direct ? 'req' : ''}">${direct ? 'เหตุผลแบบเต็ม (ตามใบถอนจอง)' : 'รายละเอียด (ตามใบถอนจอง)'}</label><textarea id="cn-n" rows="2" data-modal="cancel.note">${esc(c.note || '')}</textarea></div>
       <div class="field"><label for="cn-ph" class="req">เบอร์โทรลูกค้า (ให้ CR โทรตรวจสอบ)</label><input id="cn-ph" type="tel" inputmode="tel" data-modal="cancel.phone" value="${esc(c.phone || a.rec.phone || '')}" placeholder="08x-xxx-xxxx"></div>
@@ -179,8 +181,8 @@ function cancelPanel(m, a) {
       <div class="sm:col-span-2">${cxDocTicks(c)}</div>
       ${direct ? `<div class="field"><label for="cn-rf">เงินมัดจำ</label><select id="cn-rf" data-modal="cancel.refund">${Object.entries(REFUND).map(([k, t]) => `<option value="${k}" ${(c.refund || 'refund') === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
         ${(c.refund || 'refund') === 'refund' ? `<div class="field"><label for="cn-am">ยอดคืน (บาท)</label><input id="cn-am" type="number" min="0" step="100" data-modal="cancel.amount" value="${esc(c.amount ?? a.deposit ?? '')}"></div>` : ''}
-        ${c.refund === 'transfer' ? trFields('cancel', c, a, derive()) : ''}` : ''}</div>
-    <div class="flex flex-wrap gap-2 mt-3"><button class="btn btn-red btn-sm" data-act="cancel-submit" data-id="${esc(a.id)}">${direct ? 'ยืนยันยกเลิกใบจอง' : 'ส่งคำขอยกเลิก'}</button><button class="btn btn-ghost btn-sm" data-act="cancel-close">กลับ</button></div>`);
+        ${c.refund === 'transfer' ? trFields('cancel', c, a, derive()) : ''}` : cxReqFields(c, a)}</div>
+    <div class="flex flex-wrap gap-2 mt-3"><button class="btn btn-red btn-sm" data-act="cancel-submit" data-id="${esc(a.id)}">${direct ? 'ยืนยันยกเลิกใบจอง' : 'ส่งคำขอ · ใบจองเป็นรอยกเลิก'}</button><button class="btn btn-ghost btn-sm" data-act="cancel-close">กลับ</button></div>`);
 }
 // after a cancel is approved: what happened to the deposit, and the refund form for accounting
 function cancelledBox(m, a) {
@@ -190,11 +192,19 @@ function cancelledBox(m, a) {
     ${c.at ? `<div class="text-xs mt-1">${c.req ? `ขอโดย ${who(c.req)} · ` : ''}อนุมัติโดย ${who(c)}${c.note ? ` · ${esc(c.note)}` : ''}</div>` : ''}
     ${c.refund ? `<div class="mt-1">เงินมัดจำ: <b>${esc(REFUND[c.refund] || c.refund)}</b>${c.refund === 'refund' ? ` ${money(c.amount)} บาท` : ''}</div>` : ''}
     ${trOutBox(a, derive())}
+    ${c.at && !c.refund && can ? (() => { // 25/12: cancelled with no deposit choice (from the "หายจาก IDS" list): choose it here, then the refund paper
+      const f = (m && m.cxd) || {}, rv = f.refund || 'refund';
+      return `<div class="mt-2 p-2 rounded-lg" style="background:var(--warn-soft)"><div class="text-sm font-semibold" style="color:var(--warn)">ยังไม่ได้เลือกเรื่องเงินมัดจำ</div>
+        <div class="grid sm:grid-cols-3 gap-2 mt-1 items-end"><div class="field"><label for="cxd-rf">เงินมัดจำ</label><select id="cxd-rf" data-modal="cxd.refund">${[['refund', REFUND.refund], ['forfeit', REFUND.forfeit]].map(([k, t]) => `<option value="${k}" ${rv === k ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
+        ${rv === 'refund' ? `<div class="field"><label for="cxd-am">ยอดคืน (บาท)</label><input id="cxd-am" type="number" min="0" step="100" inputmode="decimal" data-modal="cxd.amount" value="${esc(f.amount ?? (num(a.rec.deposit) || ''))}"></div>` : ''}
+        <div><button class="btn btn-dark btn-sm" data-act="cxd-save" data-id="${esc(a.id)}">บันทึก</button></div></div>
+        <div class="text-xs text-muted mt-1">โอนไปใช้กับใบจองอื่น ใช้ปุ่มโอนมัดจำตามปกติ</div></div>`; })() : ''}
     ${c.refund === 'refund' ? (rf && rf.at ? `<div class="text-xs mt-1">บัญชีคืนเงิน: ${esc(rf.bank)} ${esc(rf.account_no)} ${esc(rf.account_name)} · ${who(rf)} ${fmtDT(rf.at)}</div>` : '<div class="text-xs mt-1" style="color:var(--warn)">ยังไม่ได้กรอกบัญชีคืนเงินลูกค้า</div>') : ''}
     ${c.doc_no ? `<div class="text-xs mt-1">เลขที่เอกสาร <span class="code">${esc(c.doc_no)}</span></div>` : ''}
     <div class="flex flex-wrap gap-2 mt-2">${c.refund === 'refund' && can ? `<button class="btn btn-dark btn-sm" data-act="refund-open" data-id="${esc(a.id)}">${rf && rf.at ? 'แก้ข้อมูลบัญชี' : 'กรอกบัญชีคืนเงิน แล้วพิมพ์เอกสาร'}</button>` : ''}
       ${c.at && (c.refund !== 'refund' || (rf && rf.at)) ? `<button class="btn btn-ghost btn-sm" data-act="cx-print" data-id="${esc(a.id)}">${c.refund === 'refund' ? 'พิมพ์ใบอนุมัติยกเลิก และขอคืนเงินจอง' : 'พิมพ์ใบอนุมัติยกเลิกการจอง'} (PDF / รูป)</button>` : ''}</div>
-    ${c.at ? cxExecBox(a) : ''}
+    ${c.at && !c.exec_skip ? cxExecBox(a) : c.exec_skip ? '<div class="text-xs mt-1" style="color:var(--good)">โอนมัดจำไปใบจองอื่น จบที่ผู้จัดการ ไม่ต้องส่งผู้บริหาร</div>' : ''}
+    ${c.at ? cxCrLine(a, c.cr, 'done') : ''}${(c.signed || []).length ? `<div class="flex flex-wrap gap-2 mt-1">${c.signed.map((id, i) => `<a href="${imgSrc(id)}" target="_blank" rel="noopener"><img class="thumb" src="${imgSrc(id)}" alt="ใบขอยกเลิกที่เซ็น รูปที่ ${i + 1}"></a>`).join('')}</div>` : ''}
     <div class="text-xs mt-1 text-muted">ยกเลิกใบจองใน IDS ด้วย ถ้ายังไม่ได้ยกเลิก</div>`);
 }
 function refundPanel(m, a) {

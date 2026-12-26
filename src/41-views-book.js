@@ -10,6 +10,7 @@ const monthStartISO = () => todayISO().slice(0, 8) + '01';
 function matchChip(a) {
   const m = a.match;
   if (a.cancelled) return a.idsLeft ? chip(`ยกเลิกแล้ว · IDS ยังมีใบจอง ${a.idsLeft.no || ''} รอยกเลิกใน IDS`, 'warn') : a.idsGone ? chip(`ยกเลิก · IDS ${a.idsGone.no || ''} รอยกเลิกออกจากระบบแล้ว`, 'muted') : chip('ยกเลิก', 'muted');
+  if (a.rec.cancel_wait && !a.demo) return chip(a.change && a.change.type === 'cancel' ? (a.change.signed || []).length ? 'รอยกเลิก · รอผู้จัดการอนุมัติ' : 'รอยกเลิก · รอแนบใบที่เซ็น' : 'รอยกเลิก · ไม่นับคิว', 'bad');   // 26/12
   if (!m) {
     if (a.demo) return chip('รถทดลองขับ', 'muted');
     if (a.flow.history) return chip('ส่งมอบแล้ว (ฟอร์มเดิม)', 'muted');

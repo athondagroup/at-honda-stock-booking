@@ -1201,7 +1201,7 @@ document.addEventListener('change', async ev => {
     if (kind === 'ids') { handleIdsFiles(files); return; }
     if (kind === 'recv') { if (files.length > 1) handleReceiveFiles(files); else handleReceiveFile(files[0]); return; }
     if (kind === 'passbook') { S.files.passbook.forEach(x => { try { URL.revokeObjectURL(x.url); } catch (e) { /* ignore */ } }); S.files.passbook = []; S.ai.refund = null; }
-    const max = kind === 'bk' ? 3 : kind === 'fin' || kind === 'trade' ? 4 : kind === 'passbook' ? 1 : 2, room = max - S.files[kind].length;
+    const max = kind === 'bk' ? 3 : kind === 'fin' || kind === 'trade' || kind === 'cxdoc' ? 4 : kind === 'passbook' ? 1 : 2, room = max - S.files[kind].length;
     if (files.length > room) toast(`แนบได้สูงสุด ${max} รูป`, 'bad');
     for (const f of files.slice(0, Math.max(0, room))) {
       let blob;
