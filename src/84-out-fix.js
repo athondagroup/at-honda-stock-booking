@@ -90,7 +90,9 @@ async function outFixSave(id) {
       if (F.reason === 'still') {
         // the Stock file was incomplete: the car is still here, so it goes back into this branch's stock now (until a complete Stock file lists it)
         const cur = S.vehicles.get(vin) || { added: null, removed: null, branch: null }, o = (u0.out || []).find(x => x.vin === vin) || {}, [m, g, c] = String(o.spec || '').split('|'), q = v => (v && v !== '?' ? v : null);
-        if (!cur.removed && !derive().cars.has(vin)) await write('vehicles', vin, { ...cur, added: { br: u0.br, model: q(m), grade: q(g), color: q(c), stockin: todayISO(), prod: o.p || null, restore: true, from_upload: id, ...actor() } });
+        // 28/12: a car shown only as "รอตรวจ" (gone from the newest Stock file) is not in stock: it has to be written back too
+        const dc = derive().cars.get(vin);
+        if (!cur.removed && (!dc || dc.gone)) await write('vehicles', vin, { ...cur, added: { br: u0.br, model: q(m), grade: q(g), color: q(c), stockin: todayISO(), prod: o.p || null, restore: true, from_upload: id, ...actor() } });
       }
       if (F.reason !== 'still') {
         const cur = S.vehicles.get(vin) || { added: null, removed: null, branch: null };
