@@ -34,7 +34,7 @@ async function gseRun() {
           sheetStock.set(x.vin, { br: r.br, x }); if (x.bknote) seen(x.bknote, r.br, x.vin, x.vin);
           const o = old.get(x.vin);
           // 23/11: a car received in this web (waiting for the IDS file) that the sheet's stock tab already lists: its row joins the stock copy
-          if (!o) { const rc = recvCars.get(x.vin); if (rc) edits.push({ src: 'stock', docId, br: r.br, key: x.vin, add: x, ch: [{ f: 'bknote', from: null, to: x.bknote || null }], recv: true }); else newCars++; continue; }
+          if (!o) { const rc = recvCars.get(x.vin); if (rc) edits.push({ src: 'stock', docId, br: r.br, key: x.vin, add: x, ch: [{ f: 'bknote', from: null, to: x.bknote || null }], recv: true, cu: gseN(x.cust) || null }); else newCars++; continue; }
           // a blank in the sheet clears only the typed name: booking no. / customer / dates come from IDS and the sheet columns are often left empty (17/11)
           const ch = GSE_STOCK.filter(f => gseN(x[f]) !== gseN(o[f]) && (f === 'bknote' || gseN(x[f]))).map(f => ({ f, from: o[f] ?? null, to: x[f] ?? null }));
           // 19/11: the car is allocated in IDS (booking no. in the web): a name typed in the sheet is not a new queue —
@@ -44,7 +44,7 @@ async function gseRun() {
             if (c && c.to && fn.length >= 3 && searchKey(c.to).includes(fn)) ch.splice(ch.indexOf(c), 1);
             else if (c) { c.ids = `IDS จัดสรรแล้ว: ${o.bkno}${o.cust ? ' · ' + o.cust : ''}`; c.off = true; }
           }
-          if (ch.length) edits.push({ src: 'stock', docId, br: r.br, key: x.vin, ch, ...(ch.some(c => c.off) ? { idsAl: true } : {}) });
+          if (ch.length) edits.push({ src: 'stock', docId, br: r.br, key: x.vin, ch, cu: gseN(x.cust) || null, ...(ch.some(c => c.off) ? { idsAl: true } : {}) });
         }
       } else if (r.src === 'quota') {
         for (const m of r.months || []) {
@@ -90,7 +90,7 @@ async function gseRun() {
       const st = sheetStock.get(q.vin); if (!st) continue;
       if (gseN(st.x.bkno) || (gseN(st.x.bknote) && gseKey(st.x.bknote) !== gseKey(q.text))) { if (!gseN(st.x.bkno) && gseN(st.x.bknote)) edits.push({ src: 'warn', br: st.br, key: q.vin, ch: [{ f: 'bknote', from: st.x.bknote, to: q.text }], note: `Quota ${q.ref} มีชื่อ "${q.text}" แต่แถว Stock มี "${st.x.bknote}" ผู้จัดการตัดสิน`, on: false }); continue; }
       if (gseN(st.x.bknote)) continue;   // both sheets already hold it
-      edits.push({ src: 'match', docId: idsDocId('stock', st.br), br: st.br, key: q.vin, ref: q.ref, text: q.text, ch: [{ f: 'bknote', from: null, to: q.text }], on: true, dup: [] });
+      edits.push({ src: 'match', docId: idsDocId('stock', st.br), br: st.br, key: q.vin, ref: q.ref, text: q.text, ch: [{ f: 'bknote', from: null, to: q.text }], on: true, dup: [], cu: gseN(st.x.cust) || null });
     }
     // 6/12: compared with what the web holds NOW (its locks, IDS allocations), by the same rule as the stock page (shWebSame), not with
     // the web's old copy of the sheet. A cell that already says what the web says is only a copy update (hidden, kept in the save, never
@@ -103,6 +103,7 @@ async function gseRun() {
         const car = vin ? DD.cars.get(vin) : null, l = (vin && lockAt.get(vin)) || (e.src === 'quota' ? lockAt.get('Q:' + e.key) : null) || null;
         const no = car && (car.bkno || car.bk || car.advBk), cu = car && (car.cust || car.advCust);
         c.webNow = l ? ltTextOf(l) : no ? `IDS ${no}${cu ? ' · ' + cu : ''}` : '';
+        { const lb = l && l.bkref ? DD.bookingByKey.get(l.bkref) : null; c.webCu = (lb && lb.cust) || (l && l.prospect) || cu || null; }
         c.webNowWhat = l ? `${l.type === 'temp' ? 'ล็อกชั่วคราว' : l.type === 'dealer' ? 'ล็อกดีลเลอร์' : 'ล็อก'}${l.status === 'pending' ? ' (รออนุมัติ)' : ''} ในเว็บ` : no ? 'IDS จัดสรร' : 'เว็บไม่มีล็อก';
         if (shWebSame(c.to, l, car)) { c.quiet = true; if (e.ch.every(x => x.quiet || (x.f !== 'bknote' && x.f !== 'vnote' && !gseN(x.to)))) { e.quiet = true; e.on = true; } }
         else if (!gseN(c.to) && l) { e.on = false; c.blank = true; }
@@ -111,12 +112,18 @@ async function gseRun() {
     render();
   } catch (e) { S.idsGs = { ...S.idsGs, busy: null, err: `อ่านชีตไม่ได้${e && e.status ? ` (Google ตอบ ${e.status})` : ''}` }; render(); }
 }
+// 28/12: next to the booking no. / text typed in column K, the customer's name in column M of the same row, against the web's customer
+function gseCuLine(e, c) {
+  if (!['stock', 'match', 'warn'].includes(e.src) || !['bkno', 'bknote'].includes(c.f)) return '';
+  const cu = e.cu, w = c.webCu, same = cu && w && typeof keyScore === 'function' && keyScore(nameKey(String(cu)), nameKey(String(w).split('/').pop().trim())) >= 2;
+  return `<div class="text-xs mt-1">ชื่อลูกค้าในชีต (ช่อง M): <b>${cu ? esc(cu) : '<span class="text-muted">(ว่าง)</span>'}</b>${cu && w ? (same ? ' <span style="color:var(--good)">✓ ตรงกับเว็บ</span>' : ` <span style="color:var(--bad)">✗ เว็บเป็น ${esc(w)}</span>`) : ''}</div>`;
+}
 function gseBox() {
   const G = S.idsGs || {}, E = G.edits; if (!E || !E.length) return '';
   const v = x => x === null || x === '' ? '<span class="text-muted">(ว่าง)</span>' : esc(String(x));
   return `<div class="mt-3 p-3 rounded-lg" style="background:var(--surface-2)"><b>ช่องในชีตที่ไม่ตรงกับเว็บ ${E.filter(e => !e.quiet).length} รายการ</b>${E.some(e => e.quiet) ? ` <span class="text-xs text-muted">· อีก ${E.filter(e => e.quiet).length} ช่องตรงกับเว็บแล้ว (อัปเดตสำเนาชีตตอนนำเข้า ไม่แตะล็อก)</span>` : ''} <span class="text-sm text-muted">เทียบกับล็อก / การจัดสรร IDS ในเว็บตอนนี้ (กติกาเดียวกับหน้ารถ) · ข้อความที่พิมพ์กลายเป็นล็อกตามกติกาเดิม · ช่องที่ถูกลบ ปล่อยล็อกที่มาจากข้อความนั้น</span>
     <div class="scroll-x mt-2 max-h-80 overflow-auto"><table class="tbl text-sm"><thead><tr><th><input type="checkbox" data-gseall="1" ${E.every(e => e.on) ? 'checked' : ''} aria-label="เลือกทั้งหมด"></th><th>สาขา</th><th>รถ / Quota</th><th>ช่อง</th><th>ในเว็บ</th><th>ในชีตตอนนี้</th></tr></thead><tbody>
-    ${E.flatMap((e, ei) => e.quiet ? [] : e.ch.map((c, ci) => `<tr${e.on ? '' : ' style="opacity:.5"'}><td>${ci || e.src === 'warn' ? '' : `<input type="checkbox" data-gse="${ei}" ${e.on ? 'checked' : ''} aria-label="นำเข้า">`}</td><td>${esc(e.br)}</td><td class="code nowrap">${esc(e.src === 'quota' ? 'Quota ' + e.key : e.key)}${e.recv ? `<div class="text-xs" style="color:var(--good);font-family:inherit">รถที่รับเข้าในเว็บ · ชีตมีแถวนี้แล้ว นำเข้า = เพิ่มแถวรถคันนี้จากชีต</div>` : ''}${e.src === 'match' ? `<div class="text-xs" style="color:var(--good);font-family:inherit">match จาก Quota ${esc(e.ref)} → Stock · ล็อกที่รถทันที</div>` : e.src === 'warn' ? `<div class="text-xs" style="color:var(--bad);font-family:inherit">${esc(e.note)}</div>` : ''}</td><td class="nowrap">${GSE_T[c.f] || c.f}</td><td>${c.webNowWhat != null ? `${v(c.webNow)}<div class="text-xs text-muted">${esc(c.webNowWhat)}</div>${c.blank ? '<div class="text-xs" style="color:var(--warn)">ชีตว่าง แต่ล็อกในเว็บยังอยู่ · ไม่ได้เลือกไว้ (ถ้านำเข้าจะปล่อยล็อก) · กด "เขียนล็อกลงชีต" ที่หน้ารถแทน</div>' : ''}` : `${c.ids && !gseN(c.from) ? '' : v(c.webTxt || c.from)}${c.web ? `<div class="text-xs" style="color:var(--accent,#2563eb)">เว็บ: ${esc(c.web)}</div>` : ''}`}${c.ids ? `<div class="text-xs" style="color:var(--warn)">${esc(c.ids)} · ชื่อในชีตไม่ตรง ตรวจก่อนนำเข้า</div>` : ''}</td><td><b>${v(c.to)}</b>${(c.f === 'bknote' || c.f === 'vnote') && e.dup && e.dup.length ? `<div class="text-xs" style="color:var(--bad)">ชื่อซ้ำกับ ${e.dup.map(u => esc(u.br + ' ' + u.unit)).join(', ')}</div>` : ''}</td></tr>`)).join('')}</tbody></table></div>
+    ${E.flatMap((e, ei) => e.quiet ? [] : e.ch.map((c, ci) => `<tr${e.on ? '' : ' style="opacity:.5"'}><td>${ci || e.src === 'warn' ? '' : `<input type="checkbox" data-gse="${ei}" ${e.on ? 'checked' : ''} aria-label="นำเข้า">`}</td><td>${esc(e.br)}</td><td class="code nowrap">${esc(e.src === 'quota' ? 'Quota ' + e.key : e.key)}${e.recv ? `<div class="text-xs" style="color:var(--good);font-family:inherit">รถที่รับเข้าในเว็บ · ชีตมีแถวนี้แล้ว นำเข้า = เพิ่มแถวรถคันนี้จากชีต</div>` : ''}${e.src === 'match' ? `<div class="text-xs" style="color:var(--good);font-family:inherit">match จาก Quota ${esc(e.ref)} → Stock · ล็อกที่รถทันที</div>` : e.src === 'warn' ? `<div class="text-xs" style="color:var(--bad);font-family:inherit">${esc(e.note)}</div>` : ''}</td><td class="nowrap">${GSE_T[c.f] || c.f}</td><td>${c.webNowWhat != null ? `${v(c.webNow)}<div class="text-xs text-muted">${esc(c.webNowWhat)}</div>${c.blank ? '<div class="text-xs" style="color:var(--warn)">ชีตว่าง แต่ล็อกในเว็บยังอยู่ · ไม่ได้เลือกไว้ (ถ้านำเข้าจะปล่อยล็อก) · กด "เขียนล็อกลงชีต" ที่หน้ารถแทน</div>' : ''}` : `${c.ids && !gseN(c.from) ? '' : v(c.webTxt || c.from)}${c.web ? `<div class="text-xs" style="color:var(--accent,#2563eb)">เว็บ: ${esc(c.web)}</div>` : ''}`}${c.ids ? `<div class="text-xs" style="color:var(--warn)">${esc(c.ids)} · ชื่อในชีตไม่ตรง ตรวจก่อนนำเข้า</div>` : ''}</td><td><b>${v(c.to)}</b>${gseCuLine(e, c)}${(c.f === 'bknote' || c.f === 'vnote') && e.dup && e.dup.length ? `<div class="text-xs" style="color:var(--bad)">ชื่อซ้ำกับ ${e.dup.map(u => esc(u.br + ' ' + u.unit)).join(', ')}</div>` : ''}</td></tr>`)).join('')}</tbody></table></div>
     ${G.newCars ? `<p class="text-xs text-muted mt-1">มีรถในชีตที่ยังไม่อยู่ในเว็บ ${G.newCars} คัน ไม่ได้เพิ่ม (ใช้ "ดึงจาก Google Sheet" แบบเต็ม)</p>` : ''}
     <div class="flex gap-2 mt-2"><button class="btn btn-red btn-sm" data-act="gse-save" ${G.saving ? 'disabled' : ''}>${G.saving ? '<span class="spin"></span> กำลังบันทึก…' : `นำเข้า ${E.filter(e => e.on && e.src !== 'warn' && !e.quiet).length} รายการที่เลือก${E.some(e => e.quiet) ? ' + อัปเดตสำเนา' : ''}`}</button><button class="btn btn-ghost btn-sm" data-act="gse-cancel">ยกเลิก</button></div></div>`;
 }

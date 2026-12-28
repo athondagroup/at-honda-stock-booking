@@ -144,7 +144,17 @@ function sheetStCell(c, D) {
   else if (s.k === 'wait') body = `<div class="text-xs text-muted">${esc(s.why)}</div>${can && s.l ? btn('lt-force', 'เขียนลงชีตตอนนี้', `data-id="${esc(s.l.id)}"`) : ''}`;
   else body = `<div class="text-xs">${s.where ? `<span class="text-muted">${esc(s.where)}</span><br>` : ''}เว็บ: <b>${s.web ? q(s.web) : '(ว่าง)'}</b><br>ชีต: <b>${s.sheet ? q(s.sheet) : '(ว่าง)'}</b></div>
     ${can ? `<div class="flex flex-wrap gap-1 mt-1">${s.l ? btn('lt-force', 'ใช้ของเว็บ (เขียนทับชีต)', `data-id="${esc(s.l.id)}"`, true) : ''}${s.sheet ? btn('sheet-use', s.l ? 'ใช้ของชีต (แก้ล็อก)' : 'ล็อกตามชีต', `data-vin="${esc(c.vin)}"`) : ''}</div>` : ''}`;
-  return `${chip(SHEET_ST[s.k][0], SHEET_ST[s.k][1])}${body}`;
+  return `${chip(SHEET_ST[s.k][0], SHEET_ST[s.k][1])}${body}${shCuLine(c, s, body)}`;
+}
+// 28/12: the customer's name in column M of the car's row (the real sheet when read, else the web's copy of it), so a booking no. in
+// column K shows whose it is; checked against the web's customer (the lock's booking / IDS allocation)
+function shCuLine(c, s, body) {
+  if (!s || s.k === 'na') return '';
+  const lv = typeof shLiveGet === 'function' ? shLiveGet(c.vin) : null, cu = String(lv ? lv.cu || '' : c.src === 'IDS' ? c.cust || '' : '').trim();
+  if (!cu || String(body || '').includes(esc(cu))) return '';
+  const l = s.l || null, b = l && l.bkref ? derive().bookingByKey.get(l.bkref) : null, w = String((b && b.cust) || (l && l.prospect) || c.cust || c.advCust || '').split('/').pop().trim();
+  const same = w && keyScore(nameKey(cu), nameKey(w)) >= 2;
+  return `<div class="text-xs mt-1">ชื่อลูกค้าในชีต (M): <b>${esc(cu)}</b>${w && w !== cu ? (same ? ' <span style="color:var(--good)">✓</span>' : ` <span style="color:var(--bad)">✗ เว็บ: ${esc(w)}</span>`) : ''}</div>`;
 }
 // 26/11: the four stock tabs of the real sheet, read once (and on the button) for the cars the pasted Stock copy does not list
 var SH_LIVE = null;
