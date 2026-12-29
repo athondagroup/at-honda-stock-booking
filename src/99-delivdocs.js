@@ -13,25 +13,25 @@ function ddInfo(a) {
     grade: gradeShort(a.model, a.grade) || a.grade || '', gear: hev ? 'e-CVT' : 'CVT', phone: r.phone || '' };
 }
 function printInsNote(a) {
+  const N = a.rec.insn || {}, sums = N.sums || [], prems = N.prems || [], M0 = v => v ? money(v) : '', M2 = v => v ? Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '';
   const x = ddInfo(a), d = x.d, by1 = d.ins1_by || (['AT แถม', 'Honda แถม', 'ลูกค้าซื้อ'].includes(x.r.insurance) ? x.r.insurance : '');
   const yr = (by, k) => by ? `${by}${k ? ` (${k})` : ''}` : '';
   const blocks = [
     { lines: [Object.assign([{ t: 'วันที่ส่งมอบ', v: fmtD((S.modal && S.modal.po && S.modal.po.ddate) || (x.r.flow && x.r.flow.po && x.r.flow.po.ddate) || ''), w: 0.25 }], { indent: 430, gap: 40 })] },
     { lines: [
       [{ t: 'พนักงานขาย', v: a.sales || '', w: 0.42, left: true }, { t: 'เลขที่ใบจอง', v: a.no || x.r.booking_no || '' }],
-      [{ t: 'ชื่อผู้เอาประกัน', v: a.cust || '', left: true }],
-      [{ t: 'เลขบัตรประชาชน / เลขผู้เสียภาษี', v: '' }],
-      [{ t: 'เบอร์โทร', v: x.phone, w: 0.36 }, { t: 'รหัสไปรษณีย์', v: '' }],
-      [{ t: 'ที่อยู่', v: '' }],
-      [{ t: '', v: '' }],
+      [{ t: 'ชื่อผู้เอาประกัน', v: a.cust || '', w: 0.6, left: true }, { t: '', v: N.who === 'j' ? 'นิติบุคคล' : N.who === 'p' ? 'บุคคลธรรมดา' : '', left: true }],
+      // 29/12: no ID / phone / address lines: the copy of the ID card goes with the form
+      [{ box: false, t: 'แนบสำเนาบัตรประชาชนผู้เอาประกัน' }],
       [{ t: 'รถยนต์รุ่น', v: a.model || '', w: 0.34 }, { t: 'แบบ', v: x.grade, w: 0.18 }, { t: 'สี', v: a.color || '' }],
       [{ t: 'ราคารถยนต์', v: x.M(x.price), w: 0.24 }, { t: 'บาท' }],
       [{ t: 'หมายเลขตัวถัง', v: x.vin, w: 0.38 }, { t: 'หมายเลขเครื่องยนต์', v: x.engine }],
       [{ box: !!x.cash, t: 'ซื้อสด' }, { box: !x.cash, t: 'ไฟแนนซ์', v: x.cash ? '' : x.fin, w: 0.2 }, { t: 'ดาวน์', v: x.cash ? '' : x.downPct, w: 0.1 }, { t: 'ดอกเบี้ย', v: x.cash ? '' : x.rate, w: 0.1 }, { t: 'ผ่อน', v: x.cash ? '' : x.term }],
-      [{ t: 'บริษัทประกันภัย', v: '', w: 0.42 }, { t: 'ทุนประกัน', v: '', w: 0.22 }, { t: 'บาท' }],
-      [{ t: 'เบี้ยประกัน', v: '', w: 0.25 }, { t: 'บาท' }],
-      [{ t: 'ประเภท' }, { box: false, t: 'ระบุชื่อ' }, { box: false, t: 'ไม่ระบุชื่อ' }, { box: false, t: 'รถประจำตำแหน่ง' }],
-      [{ t: 'ออกใบเสร็จในนาม', v: by1 === 'Honda แถม' ? 'HONDA' : '', left: true }],
+      [{ t: 'บริษัทประกันภัย', v: N.co || '', w: 0.5, left: true }, { t: 'ประเภทเบี้ย', v: N.plan ? INSN_PLAN[N.plan] : '', left: true }],
+      [{ t: sums.length > 1 ? 'ปีที่ 1  ทุนประกัน' : 'ทุนประกัน', v: M0(sums[0]), w: 0.3 }, { t: 'บาท   เบี้ยประกัน', v: M2(prems[0]), w: 0.22 }, { t: 'บาท' }],
+      ...sums.slice(1).map((v, i) => [{ t: `ปีที่ ${i + 2}  ทุนประกัน`, v: M0(v), w: 0.3 }, { t: 'บาท   เบี้ยประกัน', v: M2(prems[i + 1]), w: 0.22 }, { t: 'บาท' }]),
+      [{ t: 'ประเภท' }, { box: N.kind === 'ระบุชื่อ', t: 'ระบุชื่อ' }, { box: N.kind === 'ไม่ระบุชื่อ', t: 'ไม่ระบุชื่อ' }, { box: N.kind === 'รถประจำตำแหน่ง', t: 'รถประจำตำแหน่ง' }],
+      [{ t: 'ออกใบเสร็จในนาม', v: by1 === 'Honda แถม' ? 'HONDA' : '', w: 0.22, left: true }, ...(N.plan === 1 || !N.plan ? [{ t: '(ลูกค้า: กรมธรรม์ / ผู้จำหน่าย: ใบรับรองฯ)' }] : [])],
       [{ t: 'เงื่อนไขปีที่ 1' }, { box: by1 === 'ลูกค้าซื้อ', t: 'ลูกค้าซื้อเอง' }, { box: by1 === 'AT แถม', t: 'บริษัทแถม' }, { box: by1 === 'Honda แถม', t: 'เบี้ยแคมเปญ HONDA' }],
       [{ t: 'ลูกค้าชำระเพิ่ม', v: '', w: 0.3 }, { t: 'บาท   หมายเหตุ', v: x.d.ins1_kind || x.r.insurance_kind || '', left: true }],
       [{ t: 'ปีที่ 2', v: yr(d.ins2_by, d.ins2_kind), w: 0.36, left: true }, { t: 'ปีที่ 3', v: yr(d.ins3_by, d.ins3_kind), left: true }]

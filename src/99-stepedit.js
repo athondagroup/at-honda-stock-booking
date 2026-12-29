@@ -50,7 +50,7 @@ Object.assign(ACTIONS, {
       booked: { receipt_no: r.receipt_no || '', deposit: r.deposit || '' },
       fin: { company: (f.fin && f.fin.company) || r.finance || '', dsp: !!r.dsp, date: (f.fin && f.fin.date) || '' },
       down: { rows: payItems(a).map(x => ({ method: x.method || 'cash', receipt_no: x.receipt_no || '', amount: x.amount ?? '', date: x.date || '', bank: x.bank || '', cheque_no: x.cheque_no || '', fee: x.fee || '', _src: x })) },
-      delivered: { date: (f.delivered && f.delivered.date) || a.flow.deliveredDate || '', plate: (f.delivered && f.delivered.plate) || '', insurer: (f.delivered && f.delivered.insurer) || '' }
+      delivered: { date: (f.delivered && f.delivered.date) || a.flow.deliveredDate || '', plate: (f.delivered && f.delivered.plate) || '', insurer: (f.delivered && f.delivered.insurer) || (a.rec.insn && a.rec.insn.co) || '' }
     }[k];
     S.modal.se = { k, why: '', ...pre }; render();
   },
