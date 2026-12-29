@@ -82,7 +82,7 @@ function rptMoneyCheck(r, a, D, pr) {
   const web = Number(d.margin_honda) || 0, hasPay = r.hasPay && r.pay;
   if (d.sales_camp_id && d.sales_camp_id !== d.campaign_id) { out.push(T('warn', 'เซลล์เลือกต่างจากแอดมิน (ใช้ตามแอดมิน)')); tone = 'warn'; }
   const co = opts.find(y => y.value === d.campaign_id), sup = co ? Number(co.sup) || 0 : null;
-  const mh = d.margin_honda, exp = mh !== undefined && mh !== null && mh !== '' ? web : (sup ?? web);
+  const exp = sup ?? web;   // 29/12: what Honda pays by = the campaign table (the sale terms when the table has none)
   if (hasPay) {
     if (Math.abs(r.pay - web) < 1) out.push(T('good', 'ตรงเว็บ'));
     else if (!(exp > 0)) { out.push(T('bad', `ไม่ควรได้ แต่ Honda จ่าย ${money(r.pay)}`)); tone = 'bad'; }   // 29/12
