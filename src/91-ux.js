@@ -56,21 +56,38 @@ function datafixItems(D) {
   const upl = [...S.uploads.values()].filter(u => inBr(u));
   const outStock = upl.filter(u => u.src === 'stock').reduce((n, u) => n + (u.out || []).filter(o => outOpen(u, o)).length, 0);
   const outBk = upl.filter(u => u.src === 'booking').reduce((n, u) => n + (u.out || []).filter(o => typeof bkOutPending === 'function' ? bkOutPending(o, u.br) : o.flag && !o.res).length, 0);
+  // 29/12: each row also carries its cars / bookings, so a tap shows them by frame number at once (no scrolling a summary page)
+  const carIt = c => ({ act: 'car-open', vin: c.vin, t: c.vin, sub: `${c.model || ''} ${gradeShort(c.model, c.grade) || c.grade || ''} ${c.color || ''} · ${c.br || ''}${c.cust ? ' · ' + c.cust : ''}` });
+  const atIt = a => ({ act: 'at-open', id: a.id, t: atVin(a) || a.no || a.cust, sub: `${a.cust} · ${a.model || ''} ${gradeShort(a.model, a.grade) || ''} ${a.color || ''} · ${a.br} · ${a.sales || ''} · จอง ${fmtD(a.date)}` });
+  const outIt = (u, o) => ({ act: 'car-open', vin: o.vin, t: o.vin, sub: `${String(o.spec || '').split('|').join(' ')} · ${u.br}${o.cust ? ' · ' + o.cust : ''} · หายจากไฟล์ ${fmtD(String(u.at || '').slice(0, 10))}` });
+  const outBkIt = (u, o) => { const a = o.id ? D.at.find(x => x.id === o.id) : null; return a ? atIt(a) : { t: o.no || o.vin || '–', sub: `${o.cust || ''} · ${String(o.spec || o.model || '').split('|').join(' ')} · ${u.br} · หายจากไฟล์ ${fmtD(String(u.at || '').slice(0, 10))}` }; };
+  const L = {
+    noprod: () => [...D.cars.values()].filter(c => inBr(c) && !c.prod).map(carIt),
+    noids: () => at.filter(a => a.active && !a.match).map(atIt),
+    noat: () => D.idsOnly.filter(b => inBr(b)).map(b => ({ t: b.no, sub: `${b.cust || ''} · ${b.model || ''} ${gradeShort(b.model, b.grade) || ''} ${b.color || ''} · ${b.br} · ${b.sales || ''}` })),
+    confirm: () => at.filter(a => a.matchAsk || a.ownerCheck === 'pending' || a.ownerCheck === 'disputed').map(atIt),
+    outbk: () => upl.filter(u => u.src === 'booking').flatMap(u => (u.out || []).filter(o => typeof bkOutPending === 'function' ? bkOutPending(o, u.br) : o.flag && !o.res).map(o => outBkIt(u, o))),
+    cxids: () => at.filter(a => a.cancelled && a.idsLeft).map(atIt),
+    norc: () => at.filter(a => a.active && !a.rec.receipt_no && !a.rec.imported).map(atIt),
+    outst: () => upl.filter(u => u.src === 'stock').flatMap(u => (u.out || []).filter(o => outOpen(u, o)).map(o => outIt(u, o))),
+    idsask: () => D.locks.filter(l => l.idsAsk && ['pending', 'approved', 'allocated'].includes(l.status) && inBr({ br: l.car_br })).map(l => ({ act: l.vin ? 'car-open' : null, vin: l.vin, t: l.vin || l.ref || '–', sub: `ล็อก ${ltTextOf(l) || ''} · ${l.car_br || ''}` })),
+    recv: () => D.receipts.filter(r => r.status === 'pending' && inBr(r)).flatMap(r => (r.cars || []).map(c => ({ act: null, t: c.vin, sub: `${c.model || ''} ${c.grade || ''} ${c.color || ''} · ${r.br} · ใบรับ ${r.doc_no || ''}` })))
+  };
   return [
     ['ไฟล์ IDS', [
       ['DL (ใบกำกับ/ส่งมอบ) ไม่ได้อัปเดต', f.stale.map(r => r.b).join(', ') || 0, 'bad', { act: 'go', view: 'upload' }],
-      ['รถยังไม่มีวันผลิต', [...D.cars.values()].filter(c => inBr(c) && !c.prod).length, 'warn', { act: 'noprod', on: '1' }]]],
+      ['รถยังไม่มีวันผลิต', [...D.cars.values()].filter(c => inBr(c) && !c.prod).length, 'warn', { act: 'noprod', on: '1' }, L.noprod]]],
     ['ใบจอง', [
-      ['ฟอร์ม AT ยังไม่อยู่ใน IDS', at.filter(a => a.active && !a.match).length, 'bad', { act: 'book-filter', st: 'noids' }],
-      ['มีใน IDS แต่ไม่มีฟอร์ม AT', D.idsOnly.filter(b => inBr(b)).length, 'bad', { act: 'book-filter', st: 'noat' }],
-      ['รอยืนยันการจับคู่ / รุ่นไม่ตรง / เจ้าของเคส', at.filter(a => a.matchAsk || a.ownerCheck === 'pending' || a.ownerCheck === 'disputed').length, 'warn', { act: 'book-filter', st: 'confirm' }],
-      ['หายจาก IDS ต้องตรวจ', outBk, 'warn', { act: 'go', view: 'upload' }],
-      ['ยกเลิกในเว็บแล้ว แต่ IDS ยังมีใบจอง (ให้ยกเลิกใน IDS)', at.filter(a => a.cancelled && a.idsLeft).length, 'warn', { act: 'book-filter', st: 'cxids' }],
-      ['ใบจองยังไม่มีเลขที่ใบเสร็จมัดจำ', at.filter(a => a.active && !a.rec.receipt_no && !a.rec.imported).length, 'neutral', { act: 'go', view: 'flow', sub: 'booked' }]]],
+      ['ฟอร์ม AT ยังไม่อยู่ใน IDS', at.filter(a => a.active && !a.match).length, 'bad', { act: 'book-filter', st: 'noids' }, L.noids],
+      ['มีใน IDS แต่ไม่มีฟอร์ม AT', D.idsOnly.filter(b => inBr(b)).length, 'bad', { act: 'book-filter', st: 'noat' }, L.noat],
+      ['รอยืนยันการจับคู่ / รุ่นไม่ตรง / เจ้าของเคส', at.filter(a => a.matchAsk || a.ownerCheck === 'pending' || a.ownerCheck === 'disputed').length, 'warn', { act: 'book-filter', st: 'confirm' }, L.confirm],
+      ['หายจาก IDS ต้องตรวจ', outBk, 'warn', { act: 'go', view: 'upload' }, L.outbk],
+      ['ยกเลิกในเว็บแล้ว แต่ IDS ยังมีใบจอง (ให้ยกเลิกใน IDS)', at.filter(a => a.cancelled && a.idsLeft).length, 'warn', { act: 'book-filter', st: 'cxids' }, L.cxids],
+      ['ใบจองยังไม่มีเลขที่ใบเสร็จมัดจำ', at.filter(a => a.active && !a.rec.receipt_no && !a.rec.imported).length, 'neutral', { act: 'go', view: 'flow', sub: 'booked' }, L.norc]]],
     ['รถและล็อก', [
-      ['รถออกจากสต็อก ไม่รู้ว่าไปไหน', outStock, 'bad', { act: 'out-go' }],
-      ['IDS จัดสรรรถที่มีล็อก ชื่อไม่ตรง', D.locks.filter(l => l.idsAsk && ['pending', 'approved', 'allocated'].includes(l.status) && inBr({ br: l.car_br })).length, 'warn', { act: 'go', view: 'lock', sub: 'active' }],
-      ['รับรถเข้ารอยืนยัน', D.receipts.filter(r => r.status === 'pending' && inBr(r)).length, 'neutral', { act: 'go', view: 'receive' }]]]
+      ['รถออกจากสต็อก ไม่รู้ว่าไปไหน', outStock, 'bad', { act: 'out-go' }, L.outst],
+      ['IDS จัดสรรรถที่มีล็อก ชื่อไม่ตรง', D.locks.filter(l => l.idsAsk && ['pending', 'approved', 'allocated'].includes(l.status) && inBr({ br: l.car_br })).length, 'warn', { act: 'go', view: 'lock', sub: 'active' }, L.idsask],
+      ['รับรถเข้ารอยืนยัน', D.receipts.filter(r => r.status === 'pending' && inBr(r)).length, 'neutral', { act: 'go', view: 'receive' }, L.recv]]]
   ];
 }
 function viewDatafix(D) {
@@ -80,9 +97,18 @@ function viewDatafix(D) {
   return `${pageHead('ข้อมูลผิด / ขาด / ต้องจับคู่', 'รวมทุกเรื่องที่เคยกระจายอยู่หลายหน้าไว้ที่เดียว กดหัวข้อเพื่อเปิดรายการพร้อมปุ่มแก้')}
   ${brSeg()}${dataFreshBox(D)}
   <div class="grid md:grid-cols-3 gap-4">${secs.map(([h, rows]) => `<section class="bg-surface border border-line rounded-lg p-3"><h2 class="font-head font-semibold mb-1">${h}</h2>
-    ${rows.map(([t, n, tone, a]) => `<button class="w-full flex items-center justify-between gap-2 py-3 border-t border-line text-left text-sm" ${btnAttrs(a)}><span>${t}</span>${n && n !== 0 ? chip(String(n), tone) : '<span class="text-xs text-muted">ไม่มี</span>'}</button>`).join('')}</section>`).join('')}</div>
+    ${rows.map(([t, n, tone, a, list]) => { const has = n && n !== 0, open = has && list && S.filters.dfOpen === t;
+      return `<button class="w-full flex items-center justify-between gap-2 py-3 border-t border-line text-left text-sm" ${has && list ? `data-act="df-toggle" data-t="${esc(t)}" aria-expanded="${open}"` : btnAttrs(a)}><span>${has && list ? (open ? '▾ ' : '▸ ') : ''}${t}</span>${has ? chip(String(n), tone) : '<span class="text-xs text-muted">ไม่มี</span>'}</button>${open ? dfList(list(), a) : ''}`; }).join('')}</section>`).join('')}</div>
   <p class="text-xs text-muted mt-3">${total ? `มี ${total} หัวข้อที่ต้องดู` : 'ไม่มีอะไรค้าง'} · นับตามสาขาที่เลือกด้านบน</p>`;
 }
+// 29/12: the cars / bookings behind a row, each opens its own window; the old page stays one tap away
+function dfList(items, a) {
+  const at = x => x.act === 'car-open' ? `data-act="car-open" data-vin="${esc(x.vin)}"` : x.act === 'at-open' ? `data-act="at-open" data-id="${esc(x.id)}"` : '';
+  const btnAttrs = Object.entries(a).map(([k, v]) => k === 'act' ? `data-act="${esc(v)}"` : `data-${k}="${esc(v)}"`).join(' ');
+  return `<div class="pb-2"><div class="max-h-96 overflow-auto divide-y divide-line rounded-lg border border-line">${items.slice(0, 200).map(x => `<${x.act ? 'button' : 'div'} class="w-full text-left px-3 py-2 ${x.act ? 'hover:bg-[var(--surface-2)]' : ''}" ${at(x)}><div class="code text-sm ${x.act ? 'underline' : ''}">${esc(x.t || '–')}</div><div class="text-xs text-muted">${esc(String(x.sub || '').replace(/\s+/g, ' ').trim())}</div></${x.act ? 'button' : 'div'}>`).join('')}</div>
+    <div class="flex justify-between items-center mt-1 text-xs"><span class="text-muted">${items.length > 200 ? `แสดง 200 จาก ${items.length}` : `${items.length} รายการ`} · กดเลขเพื่อเปิด</span><button class="underline" ${btnAttrs}>ไปหน้าแก้ทั้งหมด →</button></div></div>`;
+}
+Object.assign(ACTIONS, { 'df-toggle'(el) { S.filters.dfOpen = S.filters.dfOpen === el.dataset.t ? null : el.dataset.t; render(); } });
 // ---- booking list helpers
 // how much open work a row has: things to fix first, then next steps, then waiting
 function bkWorkRank(r, D) {
