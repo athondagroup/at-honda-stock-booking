@@ -82,10 +82,20 @@ function rptMoneyCheck(r, a, D, pr) {
   const web = Number(d.margin_honda) || 0, hasPay = r.hasPay && r.pay;
   if (d.sales_camp_id && d.sales_camp_id !== d.campaign_id) { out.push(T('warn', 'เซลล์เลือกต่างจากแอดมิน (ใช้ตามแอดมิน)')); tone = 'warn'; }
   const co = opts.find(y => y.value === d.campaign_id), sup = co ? Number(co.sup) || 0 : null;
+  const mh = d.margin_honda, exp = mh !== undefined && mh !== null && mh !== '' ? web : (sup ?? web);
   if (hasPay) {
-    if (Math.abs(r.pay - web) < 1) out.push(T('good', 'ตรงเว็บ')); else { out.push(T('bad', 'เว็บ ' + money(web))); tone = 'bad'; }
+    if (Math.abs(r.pay - web) < 1) out.push(T('good', 'ตรงเว็บ'));
+    else if (!(exp > 0)) { out.push(T('bad', `ไม่ควรได้ แต่ Honda จ่าย ${money(r.pay)}`)); tone = 'bad'; }   // 29/12
+    else { out.push(T('bad', 'เว็บ ' + money(web))); tone = 'bad'; }
     if (sup !== null && Math.abs(r.pay - sup) >= 1) { out.push(T('warn', 'ตารางแคมเปญ ' + money(sup))); if (tone === 'good') tone = 'warn'; }
-  } else out.push(T('muted', 'ยังไม่มีไฟล์เงิน'));
+  } else {
+    // 29/12: say which: the payout file of the month is in and this car is not paid, or the file is not in yet, or no money to get
+    const pa = rptPayAll(), p = pa[r.vin], months = new Set(Object.values(pa).map(x => x && x.per ? fmtM(x.per) : '').filter(Boolean)), mo = r.rep || '';
+    if (p && Number(p.amt)) out.push(T(Math.abs(Number(p.amt) - exp) < 1 ? 'good' : 'warn', `Honda จ่าย ${money(Number(p.amt))} ในไฟล์เงิน ${fmtM(p.per)}`));
+    else if (!(exp > 0)) out.push(T('muted', 'ทางเลือกนี้ไม่มีเงิน'));
+    else if (mo && months.has(mo)) { out.push(T('bad', `ยังไม่จ่าย ${money(exp)} · ไฟล์เงิน ${mo} ไม่มีคันนี้`)); tone = 'bad'; }
+    else out.push(T('muted', `ควรได้ ${money(exp)} · รอไฟล์เงิน${mo ? ' ' + mo : ''}`));
+  }
   if (r.opt && campFeats(d.campaign) !== campFeats(r.opt)) { out.push(T('warn', 'เว็บไม่ตรงไฟล์ เลือกเอง')); out.push(rptDraftBox(a, r, opts, pr)); if (tone === 'good') tone = 'warn'; }
   return { html: out.join(' '), tone };
 }

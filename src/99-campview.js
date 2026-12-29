@@ -31,7 +31,42 @@ function ccData(D) {
   // in Honda's file for the period but not among the web's invoices of the period: no invoice in the web at all, or invoiced on another date
   const extra = fileRows.filter(r => !inv.has(r.vin)).map(r => { const a = at.get(r.vin), w = D.invByVin.get(r.vin), wd = w && w.idate ? String(w.idate).slice(0, 10) : '';
     return { vin: r.vin, br: r.br, row: r, a, inv: null, webInv: wd, extra: true, delivered: false, adv: false, src: '', cust: a ? a.cust : (w && w.cust) || '', money: rptMoneyCheck(r, a, D, false) }; });
+  ccMoneyAll(list, D);
   return { from, to, months, fileRows, list, extra, invBy: D.invByVin, rows: list.map(x => x.row) };
+}
+// 29/12: Honda's money against the option the admin chose, per car. "should get" = the Honda money the admin put in the sale terms
+// (margin_honda), else the campaign table's money for the chosen option. "paid" = the option baht in Honda's payout files for the
+// VIN (any month). A payout file is "in" for a month when any VIN of that month is in the payout files.
+const CC_MONEY = { mok: ['จ่ายแล้ว ยอดตรง', 'good'], mdiff: ['จ่ายแล้ว ยอดไม่ตรง', 'bad'], munpaid: ['ควรได้ แต่ยังไม่จ่าย', 'bad'], mwait: ['ควรได้ · รอไฟล์เงินเดือนนั้น', 'warn'],
+  mextra: ['ไม่ควรได้ แต่ Honda จ่าย', 'bad'], mnone: ['ไม่มีเงินทั้งคู่ (ปกติ)', 'muted'], mnosel: ['ยังไม่เลือกแคมเปญ · เทียบไม่ได้', 'warn'] };
+function ccMoneyAll(list, D) {
+  const pays = rptPayAll(), payMonths = new Set(Object.values(pays).map(p => p && p.per ? fmtM(p.per) : '').filter(Boolean));
+  for (const x of list) {
+    if (x.re) { x.mk = ''; continue; }   // money belongs to an older month's file
+    const a = x.a, d = a && a.rec && a.rec.deal, p = pays[x.vin], paid = p ? Number(p.amt) || 0 : 0, payPer = p && p.per ? fmtM(p.per) : '';
+    const real = !!(d && d.at && d.campaign_id && !['pending', 'none'].includes(d.campaign_id)), nouse = !!(d && d.at && d.campaign_id === 'none');
+    let exp = null, expFrom = '';
+    if (real) {
+      const mh = d.margin_honda;
+      if (mh !== undefined && mh !== null && mh !== '') { exp = Number(mh) || 0; expFrom = 'เงิน Honda ในเงื่อนไขขาย'; }
+      else { let sup = null; try { const co = campOptions(termsCtxAt(a, D)).opts.find(y => y.value === d.campaign_id); sup = co ? Number(co.sup) || 0 : null; } catch (e) { /* no table */ } exp = sup ?? 0; expFrom = 'ตารางแคมเปญ'; }
+    } else if (nouse) { exp = 0; expFrom = 'ไม่ใช้แคมเปญ'; }
+    const month = (x.row && x.row.rep) || fmtM(String((x.inv && x.inv.idate) || '').slice(0, 7)), fileIn = payMonths.has(month);
+    const k = exp === null ? (paid ? 'mextra' : 'mnosel') : paid ? (exp > 0 ? (Math.abs(paid - exp) < 1 ? 'mok' : 'mdiff') : 'mextra') : exp > 0 ? (fileIn ? 'munpaid' : 'mwait') : 'mnone';
+    x.mk = k; x.mExp = exp; x.mPaid = paid; x.mFrom = expFrom; x.mMonth = month; x.mPayPer = payPer; x.mFileIn = fileIn;
+    x.mNote = `ทางเลือก: ${(d && d.campaign) || (nouse ? 'ไม่ใช้แคมเปญ' : '–')} · ควรได้ ${exp === null ? '–' : money(exp)}${expFrom ? ` (${expFrom})` : ''} · Honda จ่าย ${paid ? money(paid) + (payPer ? ` (ไฟล์เงิน ${payPer})` : '') : '–'}`
+      + (k === 'mdiff' ? ` · ต่าง ${paid - exp > 0 ? '+' : ''}${money(paid - exp)}` : k === 'munpaid' ? ` · ไฟล์เงิน ${month} ไม่มีคันนี้` : k === 'mwait' ? ` · ยังไม่ได้นำเข้าไฟล์เงิน ${month}` : '');
+  }
+}
+function ccMoneyBox(C) {
+  const L = C.list.filter(x => x.mk), n = k => L.filter(x => x.mk === k).length, sum = (f, ks) => L.filter(x => !ks || ks.includes(x.mk)).reduce((t, x) => t + (f(x) || 0), 0);
+  const exp = sum(x => x.mExp), paid = sum(x => x.mPaid), unpaid = sum(x => x.mExp, ['munpaid']), wait = sum(x => x.mExp, ['mwait']), diff = sum(x => x.mPaid - x.mExp, ['mdiff']), extra = sum(x => x.mPaid, ['mextra']);
+  const row = k => `<tr><td>${chip(CC_MONEY[k][0], CC_MONEY[k][1])}</td><td class="text-right">${ccNum(n(k), k)}</td></tr>`;
+  return `<div class="grid sm:grid-cols-2 gap-4"><table class="tbl text-sm"><tbody>${Object.keys(CC_MONEY).map(row).join('')}</tbody></table>
+    <table class="tbl text-sm"><tbody><tr><td>ควรได้รวม (ตามที่แอดมินเลือก)</td><td class="text-right num">${money(exp)}</td></tr><tr><td>Honda จ่ายแล้ว (ทางเลือก)</td><td class="text-right num">${money(paid)}</td></tr>
+      <tr><td>ยังไม่จ่าย (ไฟล์เงินมาแล้ว)</td><td class="text-right num" ${unpaid ? 'style="color:var(--bad)"' : ''}>${money(unpaid)}</td></tr><tr><td>รอไฟล์เงิน</td><td class="text-right num">${money(wait)}</td></tr>
+      <tr><td>จ่ายต่างจากที่ควรได้ (+ เกิน / − ขาด)</td><td class="text-right num" ${diff ? 'style="color:var(--bad)"' : ''}>${diff > 0 ? '+' : ''}${money(diff)}</td></tr><tr><td>จ่ายมาแต่ไม่ควรได้</td><td class="text-right num" ${extra ? 'style="color:var(--bad)"' : ''}>${money(extra)}</td></tr></tbody></table></div>
+    <p class="text-xs text-muted mt-2">ควรได้ = เงิน Honda ที่แอดมินใส่ในเงื่อนไขขาย ถ้าไม่ได้ใส่ใช้ตามตารางแคมเปญ · จ่ายแล้ว = เงินทางเลือกในไฟล์เงิน Honda (ไม่รวมแคมเปญพิเศษ) · กดตัวเลขเพื่อดูเลขตัวถัง</p>`;
 }
 // a web invoice that Honda's file of its own month does not have (27/10 rules):
 //  - older month has the VIN (report history) -> re-issued invoice: same customer = Advance with customer waiting for delivery; new customer = was an Advance with no customer, now sold
@@ -108,7 +143,8 @@ function ccDrillItems(C, k) {
     spnone: ['เคสพิเศษ · ยังไม่ใส่เลขจดหมาย', L.filter(x => x.sp === 'wait').map(x => fromX(x, ccSpNote(x)))],
     none: ['ยังไม่เลือกแคมเปญ', L.filter(x => x.nochoose).map(x => fromX(x, ''))],
     advdone: ['Advance ที่ส่งมอบแล้ว', L.filter(x => x.delivered && x.row.hasDir && (rptKinds(x.row) === 'adv' || x.row.toDel)).map(x => fromX(x, 'ไฟล์เคยเป็น Allocated'))],
-    advnot: ['Advance ที่ยังไม่ส่งมอบ', L.filter(x => x.adv).map(x => fromX(x, ''))]
+    advnot: ['Advance ที่ยังไม่ส่งมอบ', L.filter(x => x.adv).map(x => fromX(x, ''))],
+    ...Object.fromEntries(Object.keys(CC_MONEY).map(m => [m, ['เงิน Honda: ' + CC_MONEY[m][0], L.filter(x => x.mk === m).map(x => fromX(x, x.mNote))]]))
   };
   return T[k] || null;
 }
@@ -164,6 +200,7 @@ function viewCampSum(D) {
     ${C.list.some(x => x.sp) ? box('เคสพิเศษ · ทำจดหมาย', `<div class="flex gap-3"><div><div class="text-xs text-muted">ทั้งหมด</div><div class="num text-3xl font-semibold">${ccNum(C.list.filter(x => x.sp).length, 'sp')}</div></div><div><div class="text-xs text-muted">ยังไม่ใส่เลขจดหมาย</div><div class="num text-3xl font-semibold">${ccNum(C.list.filter(x => x.sp === 'wait').length, 'spnone')}</div></div></div><div class="text-xs text-muted mt-1">ไฟล์ Honda อาจยังเป็นรอเลือกแคมเปญ · ดูแคมเปญที่เลือกจริงและเลขจดหมายรายคัน</div>`) : ''}
     ${box('3. Advance', `<div class="flex gap-3"><div><div class="text-xs text-muted">ส่งมอบแล้ว</div><div class="num text-3xl font-semibold">${ccNum(advDone, 'advdone')}</div></div><div><div class="text-xs text-muted">ยังไม่ส่งมอบ</div><div class="num text-3xl font-semibold">${ccNum(nAdv, 'advnot')}</div></div></div><div class="text-xs text-muted mt-1">Advance = ออกใบกำกับแล้วแต่ยังไม่ส่งมอบ (ไฟล์ Honda เรียก ALLOCATED)</div>`)}
   </div>
+  ${box('เงิน Honda เทียบกับทางเลือกที่แอดมินเลือก', ccMoneyBox(C), 'rpt-money')}<div class="mb-4"></div>
   ${ccDrillPanel(C)}
   <section class="mb-6">${rptCharts(rows, D)}${rptStatusNote(rows, D)}</section>
   <section class="mb-6" id="rpt-model" style="scroll-margin-top:72px"><h3 class="font-head font-semibold">5. เงินรางวัลแยกรุ่น</h3><p class="text-xs text-muted mb-2">กดที่รุ่นเพื่อดูแต่ละคัน · กราฟด้านบน (4) แยกสาขา</p>${rptModelTable(rows, D, false)}</section>
