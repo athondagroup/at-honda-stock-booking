@@ -95,7 +95,8 @@ function spModal(m, D) {
           <div class="field min-w-0"><label for="sp-instype">ประเภทประกัน</label><select id="sp-instype" data-modal="d.insType"><option value="">เลือก</option>${SP_INS_TYPES.map(t => `<option ${d.insType === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
           ${f('sp-insco', 'บริษัทประกัน', 'insCo', '', '')}
           ${f('sp-ins', 'ประกันหมดอายุ', 'ins', 'date', '', true)}</div>`}</div>
-      ${f('sp-cond', 'สภาพรถ / อุปกรณ์ติดรถ / ของแถม', 'cond', '', 'placeholder="เช่น ฟิล์ม พรมปู กรอบป้าย ใช้งานมาแล้ว..."')}</div>` : ''}
+      ${f('sp-cond', 'สภาพรถ / อุปกรณ์ติดรถ / ของแถม', 'cond', '', 'placeholder="เช่น ฟิล์ม พรมปู กรอบป้าย ใช้งานมาแล้ว..."')}
+      ${typeof commSpFields === 'function' && S.role.role === 'exec' ? commSpFields(d, 'd.', true) : ''}</div>` : ''}
     <div class="grid sm:grid-cols-3 gap-3">
       ${f('sp-invno', 'เลขที่ใบกำกับ', 'invNo', '', '')}
       ${f('sp-invd', 'วันที่ออกใบกำกับ', 'invDate', 'date', '')}
@@ -124,6 +125,7 @@ Object.assign(ACTIONS, {
       invNo: sys.invNo || '', invDate: sys.invDate || '', delivDate: sys.delivDate || '', br: c.br || (inv && inv.br) || BRS[0]
     };
     if (el.dataset.sell) d.sellable = el.dataset.sell === 'true';
+    if (typeof commSpToForm === 'function') Object.assign(d, commSpToForm((S.vehicles.get(vin) || {}).comm_sp));
     for (const k of ['invNo', 'invDate', 'delivDate']) if (sys[k]) d[k] = sys[k];
     S.modal = { kind: 'special', vin, edit: !!sp, d, sys, undoAsk: false }; render();
   },
@@ -159,12 +161,16 @@ Object.assign(ACTIONS, {
       note: (d.note || '').trim() || null, invNo: String(d.invNo || '').trim() || null, invDate: d.invDate || null, delivDate: d.delivDate || null, br: d.br,
       ...actor(), hist: [...((prev && prev.hist) || []), { act, note: (d.note || '').trim() || null, price: d.sellable === true ? Number(d.price) : null, ...actor() }]
     };
-    if (await write('vehicles', m.vin, { ...cur, special: sp })) { S.modal = { kind: 'car', vin: m.vin }; toast(act); render(); }
+    // 2/1/70: the executive keys the car's commission rule in the same form (ค่าคอมพิเศษรายคัน)
+    let cspNext = cur.comm_sp;
+    if (d.sellable === true && S.role.role === 'exec' && typeof commSpFromForm === 'function') { const r = commSpFromForm(d, true); if (r && r.err) { toast(r.err, 'bad'); return; } cspNext = r ? commSpStamp(r, cur.comm_sp) : null; }
+    if (await write('vehicles', m.vin, { ...cur, special: sp, comm_sp: cspNext || null })) { S.modal = { kind: 'car', vin: m.vin }; toast(act); render(); }
   }
 });
 
 // the "รถพิเศษ" tab of สต็อก: kept apart from the normal stock (not counted in the spec table / free cars)
-function spView(D) {
+function spView(D) { return spViewBase(D) + (typeof commSpList === 'function' ? commSpList(D) : ''); }
+function spViewBase(D) {
   const L = (D.spCars || []).filter(inBr), p = perms();
   const n = k => L.filter(c => k === 'y' ? c.special.sellable === true : k === 'n' ? c.special.sellable === false : c.special.sellable == null).length;
   const head = k => `<th>${k}</th>`;

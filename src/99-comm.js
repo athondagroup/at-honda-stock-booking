@@ -80,6 +80,8 @@ function termsMonths(x) {
 function termsMonthUse(rows, M) { if (rows.some(r => r.month === M)) return M; const ms = [...new Set(rows.map(r => r.month))].sort(); return ms.filter(m => m <= M).pop() || ms.pop() || null; }
 // → { opts: [{value, month, name, sup, group, ok, why}], warns: [] }
 function campOptions(x) {
+  // 2/1/70: a car set "นอกแคมเปญเท่านั้น" (ค่าคอมพิเศษรายคัน) offers only the standard rate, no Honda campaign
+  if (commSpNoCamp(x)) return { opts: [{ value: 'none', name: 'ไม่ใช้แคมเปญ Honda (ดอกเบี้ยมาตรฐาน / นอกตาราง)', sup: 0, group: '', ok: true }], warns: ['รถคันนี้ใช้ได้เฉพาะดอกเบี้ยนอกแคมเปญ (ห้ามแคมเปญ Honda และสิทธิพิเศษ) · ตั้งโดยผู้บริหาร'] };
   const keys = campKeysFor(x), out = [], warns = [];
   let all = campRows().filter(r => keys.includes(r.key));
   // CR-V HuNT has its own table from November; the months before use the CR-V table
@@ -143,7 +145,7 @@ function privFor(x, month) {
 // what the picked campaign rules out (its name says "ไม่ร่วม Gen to Gen / Local Native")
 function privBlocked(camp) { const n = String(camp && camp.name || ''); const m = n.match(/ไม่ร่วม([^)]*)/); const t = m ? m[1] : ''; return { gtg: /Gen to Gen/i.test(t), ln: /Local Native/i.test(t) }; }
 function privDefault(x, o, camp) {
-  const pr = privFor(x, /^\d{4}-\d{2}\|/.test(o.campaign_id || '') ? o.campaign_id.slice(0, 7) : null), bl = privBlocked(camp);
+  const pr = privFor(x, /^\d{4}-\d{2}\|/.test(o.campaign_id || '') ? o.campaign_id.slice(0, 7) : null), bl = commSpNoCamp(x) ? { gtg: true, ln: true, nc: true } : privBlocked(camp);
   const gtg = !bl.gtg && pr.gtg ? (o.priv_gtg === '1' ? num(pr.gtg.a1) : o.priv_gtg === '2' ? num(pr.gtg.a2) : 0) : 0;
   const ln = !bl.ln && pr.ln && o.priv_ln === 'cash' ? num(pr.ln.a1) : 0;
   const td = pr.td && o.priv_td === '1' ? num(pr.td.a1) : 0;
@@ -189,7 +191,10 @@ function termEmpty(v) { return v === '' || v === null || v === undefined; }
 // fills the worked-out values (amount financed, default margins, total) without writing them into the draft
 function termsFill(x, v, paint) {
   x = termsSp(x, v);
-  const o = { ...v }, { opts } = campOptions(x), camp = opts.find(y => y.value === o.campaign_id), st = marginStdFor(x, o.campaign_id);
+  const o = { ...v };
+  // 2/1/70: นอกแคมเปญเท่านั้น: campaign fixed to "none", no Honda privileges, no Honda money
+  if (commSpNoCamp(x)) { o.campaign_id = 'none'; o.priv_gtg = ''; o.priv_ln = ''; o.priv_td = ''; o.priv_hk = ''; o.priv_custom = []; o.margin_priv = 0; o.margin_honda = 0; o.camp_special = false; }
+  const { opts } = campOptions(x), camp = opts.find(y => y.value === o.campaign_id), st = marginStdFor(x, o.campaign_id);
   // ค่าประกันคุ้มครองสินเชื่อ (10/11): taken out of the down payment, it raises the amount financed (finance letter: ดาวน์สุทธิ = ดาวน์ − ประกัน, ยอดจัด = ราคา − ดาวน์สุทธิ)
   const insOff = !x.cash && o.ins_credit_by === 'down' ? num(o.ins_credit) : 0;
   o.down_net = x.cash || termEmpty(o.down) ? null : num(o.down) - insOff;
@@ -226,8 +231,8 @@ function termsFields(x, v, f) {
   const RO = (label, val, note) => `<div class="field"><label>${label}</label><div class="num p-2 rounded-lg border border-line">${val ? money(val) : '–'}</div>${note ? `<span class="text-xs text-muted">${note}</span>` : ''}</div>`;
   const g = pv.pr.gtg, ln = pv.pr.ln;
   const privBox = `<div class="mt-3 pt-3 border-t border-line"><div class="font-medium text-sm mb-2">สิทธิพิเศษ Honda</div><div class="grid sm:grid-cols-2 gap-3">
-    ${S2('priv_gtg', 'Gen to Gen', [['', 'ไม่ใช้'], ...(g && !pv.bl.gtg ? [['1', `รถฮอนด้าเดิม 1 คัน · ${money(g.a1)}`], ['2', `2 คันขึ้นไป · ${money(g.a2)}`]] : [['x', pv.bl.gtg ? 'แคมเปญที่เลือกไม่ร่วม Gen to Gen' : pv.pr.miss ? `ไม่มีตารางสิทธิ์เดือน ${fmtM(pv.pr.req)} · ใส่ยอดเองในช่อง 4` : 'รุ่นนี้ไม่ร่วม Gen to Gen', true]])])}
-    ${S2('priv_ln', 'Local Native', [['', 'ไม่ใช้'], ...(ln && !pv.bl.ln ? [['cash', `รับเงิน · ${money(ln.a1)}`], ['care', 'รับ Ultimate Care (ไม่เข้า Margin)']] : [['x', pv.bl.ln ? 'แคมเปญที่เลือกไม่ร่วม Local Native' : pv.pr.miss ? `ไม่มีตารางสิทธิ์เดือน ${fmtM(pv.pr.req)} · ใส่ยอดเองในช่อง 4` : 'รุ่นนี้ไม่ร่วม Local Native', true]])])}
+    ${S2('priv_gtg', 'Gen to Gen', [['', 'ไม่ใช้'], ...(g && !pv.bl.gtg ? [['1', `รถฮอนด้าเดิม 1 คัน · ${money(g.a1)}`], ['2', `2 คันขึ้นไป · ${money(g.a2)}`]] : [['x', pv.bl.nc ? 'รถคันนี้ใช้ไม่ได้ (นอกแคมเปญเท่านั้น)' : pv.bl.gtg ? 'แคมเปญที่เลือกไม่ร่วม Gen to Gen' : pv.pr.miss ? `ไม่มีตารางสิทธิ์เดือน ${fmtM(pv.pr.req)} · ใส่ยอดเองในช่อง 4` : 'รุ่นนี้ไม่ร่วม Gen to Gen', true]])])}
+    ${S2('priv_ln', 'Local Native', [['', 'ไม่ใช้'], ...(ln && !pv.bl.ln ? [['cash', `รับเงิน · ${money(ln.a1)}`], ['care', 'รับ Ultimate Care (ไม่เข้า Margin)']] : [['x', pv.bl.nc ? 'รถคันนี้ใช้ไม่ได้ (นอกแคมเปญเท่านั้น)' : pv.bl.ln ? 'แคมเปญที่เลือกไม่ร่วม Local Native' : pv.pr.miss ? `ไม่มีตารางสิทธิ์เดือน ${fmtM(pv.pr.req)} · ใส่ยอดเองในช่อง 4` : 'รุ่นนี้ไม่ร่วม Local Native', true]])])}
     ${pv.pr.td ? S2('priv_td', 'e:N2 Test Drive', [['', 'ไม่ใช้'], ['1', `ทดลองขับ + จอง 1–30 พ.ย. + รับรถภายใน 31 ธ.ค. · ${money(pv.pr.td.a1)}`]]) : ''}
     ${N('priv_hk', 'ฮอนด้าเคียงข้างคุณ (บาท)', 'step="1000" placeholder="25,000–70,000"')}
     <div class="sm:col-span-2">${privCustom(o).map((y, i) => `<div class="flex gap-2 items-end mb-2"><div class="field grow"><label for="${f.idp}-pc${i}l">ชื่อสิทธิพิเศษ / แคมเปญ</label><input id="${f.idp}-pc${i}l" ${f.attr}="${f.pre}.priv_custom.${i}.l" value="${esc(y.l ?? '')}" ${dis} autocomplete="off"></div>
@@ -259,13 +264,13 @@ function termsFields(x, v, f) {
   const WHO = [['', 'ไม่มี'], ['AT แถม', 'AT แถม'], ['Honda แถม', 'Honda แถม'], ['ลูกค้าซื้อ', 'ลูกค้าซื้อ']], WHO_REG = [['ลูกค้าซื้อ', 'ลูกค้าชำระ'], ['AT แถม', 'AT แถม'], ['ลูกค้าจดเอง', 'ลูกค้าจดเอง']], REG_TYPES = [['บุคคลธรรมดา', 'บุคคลธรรมดา'], ['นิติบุคคล', 'นิติบุคคล']];
   const insBox = `<div class="mt-3 p-3 rounded-lg border border-line"><div class="font-medium text-sm mb-2">ประกันภัยและทะเบียน (ไปขึ้นในใบสั่งแต่งรถ)</div><div class="grid grid-cols-2 gap-3">
     ${f.noIns1 ? '' : S2('ins1_by', 'ประกันภัยชั้น 1 + พ.ร.บ. ปีที่ 1', WHO) + S2('ins1_kind', 'บริษัทประกัน ปีที่ 1', INS_KINDS)}${S2('ins2_by', 'ประกันภัยชั้น 1 + พ.ร.บ. ปีที่ 2', WHO)}${S2('ins2_kind', 'บริษัทประกัน ปีที่ 2', INS_KINDS)}${S2('ins3_by', 'ประกันภัยชั้น 1 + พ.ร.บ. ปีที่ 3', WHO)}${S2('ins3_kind', 'บริษัทประกัน ปีที่ 3', INS_KINDS)}${S2('reg_by', 'ค่าจดทะเบียน', WHO_REG)}${S2('reg_type', 'ค่าจดทะเบียนของ', REG_TYPES)}</div></div>`;
-  return `<div class="grid sm:grid-cols-3 gap-3 tf-grid">${price}${fin}${f.adm ? campAdminBox(f, o, v, sel, opts) : sel}</div>
+  return `<div class="grid sm:grid-cols-3 gap-3 tf-grid">${price}${fin}${commSpNoCamp(x) ? `<div class="field sm:col-span-3"><label>แคมเปญ Honda</label><div class="p-2 rounded-lg border" style="border-color:var(--warn);background:var(--warn-soft)">🔒 ไม่ใช้แคมเปญ Honda (ดอกเบี้ยมาตรฐาน / นอกตาราง)<div class="text-xs text-muted">รถคันนี้ใช้ได้เฉพาะดอกเบี้ยนอกแคมเปญ · ห้ามแคมเปญ Honda และสิทธิพิเศษ Gen to Gen / Local Native / Loyalty · ตั้งโดยผู้บริหาร (ค่าคอมพิเศษรายคัน)</div></div></div>` : f.adm ? campAdminBox(f, o, v, sel, opts) : sel}</div>
     ${insBox}
     <div class="mt-3 p-3 rounded-lg border border-line" style="background:var(--surface)"><div class="font-medium text-sm mb-2">Margin (แก้ตัวเลขได้)</div>
       <div class="grid sm:grid-cols-3 gap-3">${N('margin_car', `1. Margin รถ ${st.sp && st.amt ? '(ค่าคอมพิเศษรายคัน)' : st.amt ? '(บาทคงที่)' : Math.round(st.pct * 100) + '%'}`)}${step}${x.cash ? (st.stepCash ? `<div class="field"><label>AT on top ซื้อสด (Step ช่อง 1)</label><div class="num py-2">${money(st.stepCash)}</div></div>` : '') : N('margin_at', '2. AT แคมเปญ (บาท)')}${N('margin_honda', `${x.cash ? '2' : '3'}. Honda แคมเปญ (บาท)`)}</div>
       <div class="text-xs text-muted mt-1">Margin รถ คิดจากราคารถจริง ไม่รวมค่าสี ไม่รวมบวก/ลดราคารถ ${base ? `${money(base)} บาท${f.paint ? ` (ค่าสี ${money(f.paint)})` : ''}` : '(ใส่ราคารถก่อน)'} · ตาราง Margin เดือน ${fmtM(st.month)}${x.cash ? ' · ซื้อสดไม่มี Step AT' : ''}</div>
       ${st.warn ? `<div class="text-xs" style="color:var(--warn)">${esc(st.warn)}</div>` : ''}
-      ${privBox}
+      ${commSpNoCamp(x) ? '<div class="mt-3 pt-3 border-t border-line text-sm"><b>สิทธิพิเศษ Honda</b> · <span style="color:var(--bad)">รถคันนี้ใช้ไม่ได้ (นอกแคมเปญเท่านั้น)</span></div>' : privBox}
       <div class="mt-3 pt-3 border-t border-line"><div class="font-medium text-sm mb-2">${x.cash ? '4' : '5'}. ลูกค้าชำระเพิ่ม <span class="text-xs text-muted font-normal">(รวมใน Margin)</span></div>
         ${o.extra_pay.map((y, i) => `<div class="flex gap-2 items-end mb-2"><div class="field grow"><label for="${f.idp}-xp${i}l">รายการ</label>${xpVat(y) ? `<div class="p-2 rounded-lg border border-line" style="background:var(--surface-2)">VAT <span class="text-xs text-muted">(ไม่มีเว้นว่างได้)</span></div>` : `<input id="${f.idp}-xp${i}l" ${f.attr}="${f.pre}.extra_pay.${i}.l" value="${esc((y && y.l) || '')}" placeholder="เช่น ฟิล์มเกรดสูงกว่าแพ็กเกจ" autocomplete="off" ${dis}>`}</div>
           <div class="field w-36"><label for="${f.idp}-xp${i}v">มูลค่า (บาท)</label><input id="${f.idp}-xp${i}v" type="number" min="0" step="1" inputmode="decimal" ${f.attr}="${f.pre}.extra_pay.${i}.v" value="${esc((y && y.v) ?? '')}" ${dis}></div>
