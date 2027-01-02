@@ -53,7 +53,7 @@ function csModal(m, D) {
   <p class="text-sm mb-4"><span class="code font-medium">${esc(m.vin)}</span> ${c.spec ? specLabel(c.spec) : ''}</p>
   <div class="flex flex-col gap-4">
     <div class="field"><label>คิดค่าคอมแบบ</label><div class="flex flex-wrap gap-2">${B(false, 'Step ปกติ (ช่อง 1 / ช่อง 2)')}${B(true, 'STEP STOCK')}</div>
-      <p class="text-xs text-muted mt-1">${st ? 'STOCK: นับ STEP / Bonus ตามปกติ · ได้ 50% ของคงเหลือ สูงสุด 3,000 · Fn ตาม % ที่ใส่ (ไฟแนนซ์)' : 'ช่อง 1 ได้ Fn 20% · ช่อง 2 ได้ 20% ของคงเหลือ สูงสุด 2,000 · ซื้อสดคิดเป็นช่อง 1'}</p></div>
+      <p class="text-xs text-muted mt-1">${st ? 'STOCK: นับ STEP / Bonus ตามปกติ · ได้ 50% ของคงเหลือ สูงสุด 3,000 · Fn ตาม % ที่ใส่ (ไฟแนนซ์)' : 'ช่อง 1: 20 / 25 / 30% ของคงเหลือรวมช่อง 1 (1–3 / 4–8 / 9 คันขึ้นไป) + Fn 20% · ช่อง 2: 20% ของคงเหลือ สูงสุด 2,000 · ซื้อสดคิดเป็นช่อง 1 (ไม่มี Fn)'}</p></div>
     <div><b class="text-sm">Margin ของรถ (บาท)</b><div class="grid sm:grid-cols-2 gap-3 mt-1">${N('mg_fin', 'ไฟแนนซ์', 'เว้นว่าง = ตามตาราง')}${N('mg_cash', 'ซื้อสด', 'เว้นว่าง = ตามตาราง')}</div>
       <p class="text-xs text-muted mt-1">ใส่ตัวเลข = ใช้ยอดนี้แทน 3% และไม่บวกเงิน Step เพิ่ม</p></div>
     <div><b class="text-sm">Ontop (บาท)</b><div class="grid sm:grid-cols-3 gap-3 mt-1">${st ? N('ot_s1', 'ไฟแนนซ์') : N('ot_s1', 'ไฟแนนซ์ ช่อง 1') + N('ot_s2', 'ไฟแนนซ์ ช่อง 2')}${N('ot_cash', 'ซื้อสด')}${st ? N('fs', 'Fn % (ไฟแนนซ์)') : ''}</div></div>
