@@ -52,7 +52,7 @@ function spDetail(c, D, edit) {
       ${sell ? row('ราคาเต็ม', sp.fullPrice != null ? `<span class="num">${fmtN(sp.fullPrice)}</span> บาท` : '') : ''}
       ${sell ? row('ราคาตั้งขาย', `<b class="num">${fmtN(sp.price)}</b> บาท`) : ''}
       ${sell ? row('ยอดจัด มือ 2', sp.finMax != null ? `<span class="num">${fmtN(sp.finMax)}</span> บาท` : '') : ''}
-      ${sell ? row('Margin แคมเปญ', sp.margin != null ? `<span class="num">${fmtN(sp.margin)}</span> บาท` : '') : ''}
+      ${sell && (sp.marginFin != null || sp.marginCash != null) ? row('Margin', `ไฟแนนซ์ <b class="num">${sp.marginFin != null ? fmtN(sp.marginFin) : '–'}</b> · ซื้อสด <b class="num">${sp.marginCash != null ? fmtN(sp.marginCash) : '–'}</b> บาท`) : sell ? row('Margin แคมเปญ', sp.margin != null ? `<span class="num">${fmtN(sp.margin)}</span> บาท <span class="text-xs text-muted">(ค่าเดิม ช่องเดียว · ยังไม่ใช้คิดค่าคอม)</span>` : '') : ''}
       ${sell ? row('เลขไมล์', sp.km !== '' && sp.km != null ? `<span class="num">${fmtN(sp.km)}</span> กม.` : '') : ''}
       ${sell ? row('ประกันภัย', sp.insNone ? chip('ยังไม่แจ้งประกัน', 'warn') : [sp.insType, sp.insCo].filter(Boolean).map(esc).join(' · ')) : ''}
       ${sell && !sp.insNone ? row('ประกันหมดอายุ', sp.ins ? `${fmtD(sp.ins)} ${spInsChip(sp.ins)}` : '') : ''}
@@ -84,7 +84,8 @@ function spModal(m, D) {
         ${f('sp-full', 'ราคาเต็ม (บาท)', 'fullPrice', 'number', 'inputmode="numeric" min="0" step="1000"')}
         ${f('sp-price', 'ราคาตั้งขาย (บาท)', 'price', 'number', 'inputmode="numeric" min="0" step="1000"', true)}
         ${f('sp-fin', 'ยอดจัด มือ 2 (บาท)', 'finMax', 'number', 'inputmode="numeric" min="0" step="1000"')}
-        ${f('sp-mg', 'Margin แคมเปญ (บาท)', 'margin', 'number', 'inputmode="numeric" step="1000"')}
+        ${f('sp-mgf', 'Margin ไฟแนนซ์ (บาท)', 'marginFin', 'number', 'inputmode="numeric" step="1000"')}
+        ${f('sp-mgc', 'Margin ซื้อสด (บาท)', 'marginCash', 'number', 'inputmode="numeric" step="1000"')}
         ${f('sp-km', 'เลขไมล์ (กม.)', 'km', 'number', 'inputmode="numeric" min="0"', true)}
         ${f('sp-plate', 'ทะเบียน (ถ้ามี)', 'plate', '', '')}
         ${f('sp-tax', 'วันหมดอายุป้ายภาษี', 'taxExp', 'date', '')}</div>
@@ -151,7 +152,9 @@ Object.assign(ACTIONS, {
       ins: d.sellable === true && !d.insNone ? d.ins : null, insNone: d.sellable === true && !!d.insNone,
       insType: d.sellable === true && !d.insNone ? d.insType || null : null, insCo: d.sellable === true && !d.insNone ? (d.insCo || '').trim() || null : null,
       fullPrice: d.sellable === true && d.fullPrice !== '' && d.fullPrice != null ? Number(d.fullPrice) : null, finMax: d.sellable === true && d.finMax !== '' && d.finMax != null ? Number(d.finMax) : null,
-      margin: d.sellable === true && d.margin !== '' && d.margin != null ? Number(d.margin) : null, taxExp: d.sellable === true ? d.taxExp || null : null,
+      margin: d.sellable === true && d.margin !== '' && d.margin != null ? Number(d.margin) : null,
+      // 2/1/70: Margin แยกไฟแนนซ์ / ซื้อสด · ใช้คิดค่าคอมของคันนี้ (เงื่อนไขการขาย) แทนตาราง Margin มาตรฐาน
+      marginFin: d.sellable === true && d.marginFin !== '' && d.marginFin != null ? Number(d.marginFin) : null, marginCash: d.sellable === true && d.marginCash !== '' && d.marginCash != null ? Number(d.marginCash) : null, taxExp: d.sellable === true ? d.taxExp || null : null,
       plate: d.sellable === true ? (d.plate || '').trim() || null : null, cond: d.sellable === true ? (d.cond || '').trim() || null : null,
       note: (d.note || '').trim() || null, invNo: String(d.invNo || '').trim() || null, invDate: d.invDate || null, delivDate: d.delivDate || null, br: d.br,
       ...actor(), hist: [...((prev && prev.hist) || []), { act, note: (d.note || '').trim() || null, price: d.sellable === true ? Number(d.price) : null, ...actor() }]

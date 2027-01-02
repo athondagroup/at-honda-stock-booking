@@ -115,6 +115,12 @@ function marginStdFor(x, campValue) {
   const inM = rows.filter(y => y.month === use), r = inM.find(y => y.colors && cc && String(y.colors).split(/[,/ ]+/).includes(cc)) || inM.find(y => !y.colors);
   // Margin รถ เป็น % ของราคา หรือเป็นบาทคงที่ (amt) · ซื้อสดได้ on top ช่อง 1 (stepCash) อัตโนมัติ
   const st = r ? { pct: x.cash ? num(r.cash) : num(r.fin), amt: x.cash ? num(r.cashAmt) : num(r.finAmt), step1: x.cash ? 0 : num(r.step1), step2: x.cash ? 0 : num(r.step2), stepCash: x.cash ? num(r.stepCash) : 0 } : { pct: 0.03, amt: 0, step1: 0, step2: 0, stepCash: 0 };
+  // 2/1/70: ค่าคอมพิเศษรายคัน · Margin บาทคงที่ของคันนี้ (ไฟแนนซ์ / ซื้อสด) · ช่อง STOCK ไม่มีเงิน AT Step
+  const cs = x.vin && typeof commSp === 'function' ? commSp(x.vin) : null;
+  if (cs) { const mg = x.cash ? cs.mgCash : cs.mgFin;
+    if (mg != null) { st.amt = mg; st.pct = 0; }
+    if (cs.ch === 'stock') { st.step1 = 0; st.step2 = 0; st.stepCash = 0; }
+    if (mg != null || cs.ch === 'stock') return { ...st, month: use, sp: cs, warn: '' }; }
   return { ...st, month: use, warn: !r ? 'ยังไม่มี Margin มาตรฐานของรุ่นนี้ ใช้ 3%' : use !== M ? `ยังไม่มี Margin มาตรฐานเดือน ${fmtM(M)} · ใช้ของเดือน ${fmtM(use)}` : '' };
 }
 // Honda special privileges that pay money (Margin part 4): Gen to Gen (1 car / 2+ cars), Local Native (money or
@@ -256,7 +262,7 @@ function termsFields(x, v, f) {
   return `<div class="grid sm:grid-cols-3 gap-3 tf-grid">${price}${fin}${f.adm ? campAdminBox(f, o, v, sel, opts) : sel}</div>
     ${insBox}
     <div class="mt-3 p-3 rounded-lg border border-line" style="background:var(--surface)"><div class="font-medium text-sm mb-2">Margin (แก้ตัวเลขได้)</div>
-      <div class="grid sm:grid-cols-3 gap-3">${N('margin_car', `1. Margin รถ ${st.amt ? '(บาทคงที่)' : Math.round(st.pct * 100) + '%'}`)}${step}${x.cash ? (st.stepCash ? `<div class="field"><label>AT on top ซื้อสด (Step ช่อง 1)</label><div class="num py-2">${money(st.stepCash)}</div></div>` : '') : N('margin_at', '2. AT แคมเปญ (บาท)')}${N('margin_honda', `${x.cash ? '2' : '3'}. Honda แคมเปญ (บาท)`)}</div>
+      <div class="grid sm:grid-cols-3 gap-3">${N('margin_car', `1. Margin รถ ${st.sp && st.amt ? '(ค่าคอมพิเศษรายคัน)' : st.amt ? '(บาทคงที่)' : Math.round(st.pct * 100) + '%'}`)}${step}${x.cash ? (st.stepCash ? `<div class="field"><label>AT on top ซื้อสด (Step ช่อง 1)</label><div class="num py-2">${money(st.stepCash)}</div></div>` : '') : N('margin_at', '2. AT แคมเปญ (บาท)')}${N('margin_honda', `${x.cash ? '2' : '3'}. Honda แคมเปญ (บาท)`)}</div>
       <div class="text-xs text-muted mt-1">Margin รถ คิดจากราคารถจริง ไม่รวมค่าสี ไม่รวมบวก/ลดราคารถ ${base ? `${money(base)} บาท${f.paint ? ` (ค่าสี ${money(f.paint)})` : ''}` : '(ใส่ราคารถก่อน)'} · ตาราง Margin เดือน ${fmtM(st.month)}${x.cash ? ' · ซื้อสดไม่มี Step AT' : ''}</div>
       ${st.warn ? `<div class="text-xs" style="color:var(--warn)">${esc(st.warn)}</div>` : ''}
       ${privBox}
@@ -317,7 +323,7 @@ function termsCtxAt(a, D) {
   const fl = a.rec.flow || {}, car = vin && D && typeof carAny === 'function' ? carAny(vin, D) : null;
   // 9/12: a price typed at the old tier (ราคาช่วงแนะนำ / ราคาเดิม) of this car: the margin is worked out on that tier, not on the current list
   const op = a.model && a.grade ? priceOf(a.model, a.grade, a.color, (car && car.year) || a.rec.list_price_year || null, true) : null, mold = op && op.isOld && op.price ? { price: op.price, base: op.price - (op.exact && op.extra > 0 && op.extra < op.price ? op.extra : 0) } : null;
-  return { year: (car && car.year) || a.rec.list_price_year || a.rec.price_year || null, finCo: (fl.fin && fl.fin.company) || a.rec.finance || '', dsp: S.modal && S.modal.fin_dsp !== undefined && S.modal.fin_dsp !== null ? !!S.modal.fin_dsp : !!a.rec.dsp, model: a.model, grade: a.grade, color: a.color, cash: isCash(a.rec), bookDate: a.date || a.rec.booking_date || null, inv: inv || null, adv: !!adv, mbase: web && web.base > 0 ? web.base : null, mold, special: !!(a.rec.deal && a.rec.deal.camp_special) };
+  return { vin: vin || null, year: (car && car.year) || a.rec.list_price_year || a.rec.price_year || null, finCo: (fl.fin && fl.fin.company) || a.rec.finance || '', dsp: S.modal && S.modal.fin_dsp !== undefined && S.modal.fin_dsp !== null ? !!S.modal.fin_dsp : !!a.rec.dsp, model: a.model, grade: a.grade, color: a.color, cash: isCash(a.rec), bookDate: a.date || a.rec.booking_date || null, inv: inv || null, adv: !!adv, mbase: web && web.base > 0 ? web.base : null, mold, special: !!(a.rec.deal && a.rec.deal.camp_special) };
 }
 // ---- the booking form: the same fields, price from the price list and the discount from the booking's own field
 function bookTermsCtx(d) { return { year: d.price_year || null, finCo: d.finance || '', dsp: !!d.dsp, model: d.model, grade: d.grade, color: d.color, cash: d.purchase === 'ซื้อสด', bookDate: d.booking_date || todayISO(), inv: null, adv: false }; }
