@@ -151,9 +151,10 @@ function claimFn(a) {
   const d = (a.rec && a.rec.deal) || {}; if (!d.at || isCash(a.rec)) return null;
   const r = Number(d.rate), t = parseInt(d.term, 10), p = d.fn_pct === undefined || d.fn_pct === null || d.fn_pct === '' ? 8 : Number(d.fn_pct);
   const fa = fnSalesBase(d); if (!(fa > 0 && r > 0 && t > 0 && p > 0)) return 0;
-  return d.at_step === '1' ? Math.round(fa * r / 100 * Math.min(t / 12, 5) * p / 100 * 100 / 107 * 0.2 * 100) / 100 : 0;
+  const cs = csFor(a), sh = cs && cs.stock ? num(cs.fs) / 100 : d.at_step === '1' ? 0.2 : 0;
+  return Math.round(fa * r / 100 * Math.min(t / 12, 5) * p / 100 * 100 / 107 * sh * 100) / 100;
 }
-const claimFnTxt = a => { const v = claimFn(a); return v === null ? '<span class="text-muted">ซื้อสด</span>' : (a.rec.deal || {}).at_step === '1' ? money2(v) : '<span class="text-muted" title="ไม่ใช่ Step ช่อง 1">0</span>'; };
+const claimFnTxt = a => { const v = claimFn(a); return v === null ? '<span class="text-muted">ซื้อสด</span>' : v > 0 || (a.rec.deal || {}).at_step === '1' ? money2(v) : '<span class="text-muted" title="ไม่ใช่ Step ช่อง 1">0</span>'; };
 // 12/12: the seller's accessory commission of a car as on the round sheet (Honda genuine paid in full 5%, others 20% of what is left, Ultimate Care 10%)
 function claimAcc(a) { return typeof crAcc === 'function' ? crAcc(a).reduce((n, it) => n + CommCalc.accCom(it).com, 0) : 0; }
 const claimAccTxt = a => { const its = typeof crAcc === 'function' ? crAcc(a) : []; return its.length ? `<span title="${esc(its.map(it => CommCalc.accCom(it).note).join(' · '))}">${money2(Math.round(claimAcc(a) * 100) / 100)}</span>` : '0'; };

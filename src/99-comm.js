@@ -101,6 +101,7 @@ function campOptions(x) {
       }
       // 11/12: a case approved by letter (admin / manager / executive) may use an option out of its dates
       const sp = !ok && !!x.special; if (sp) ok = true;
+      if (x.csp && x.csp.no_camp) { ok = false; why = 'รถคันนี้ห้ามใช้แคมเปญ Honda'; }
       out.push({ value: r.month + '|' + r.id, month: r.month, name: r.name, sup: num(r.sup), ins: campInsYears(r), grade: r.grade || '', gname: r.group || '', group: `แคมเปญ ${fmtM(r.month)} (${by}) · ${r.group}`, ok, why, sp, deliver_by: r.deliver_by });
     });
   });
@@ -115,6 +116,9 @@ function marginStdFor(x, campValue) {
   const inM = rows.filter(y => y.month === use), r = inM.find(y => y.colors && cc && String(y.colors).split(/[,/ ]+/).includes(cc)) || inM.find(y => !y.colors);
   // Margin รถ เป็น % ของราคา หรือเป็นบาทคงที่ (amt) · ซื้อสดได้ on top ช่อง 1 (stepCash) อัตโนมัติ
   const st = r ? { pct: x.cash ? num(r.cash) : num(r.fin), amt: x.cash ? num(r.cashAmt) : num(r.finAmt), step1: x.cash ? 0 : num(r.step1), step2: x.cash ? 0 : num(r.step2), stepCash: x.cash ? num(r.stepCash) : 0 } : { pct: 0.03, amt: 0, step1: 0, step2: 0, stepCash: 0 };
+  // 2/1/2570: a car with its own fixed margin (เงื่อนไขค่าคอมพิเศษ): that amount, no Step money on top
+  const sm = csMargin(x.csp, x.cash);
+  if (sm !== null) return { pct: 0, amt: sm, step1: 0, step2: 0, stepCash: 0, month: use, warn: '', sp: true };
   return { ...st, month: use, warn: !r ? 'ยังไม่มี Margin มาตรฐานของรุ่นนี้ ใช้ 3%' : use !== M ? `ยังไม่มี Margin มาตรฐานเดือน ${fmtM(M)} · ใช้ของเดือน ${fmtM(use)}` : '' };
 }
 // Honda special privileges that pay money (Margin part 4): Gen to Gen (1 car / 2+ cars), Local Native (money or
@@ -137,7 +141,7 @@ function privFor(x, month) {
 // what the picked campaign rules out (its name says "ไม่ร่วม Gen to Gen / Local Native")
 function privBlocked(camp) { const n = String(camp && camp.name || ''); const m = n.match(/ไม่ร่วม([^)]*)/); const t = m ? m[1] : ''; return { gtg: /Gen to Gen/i.test(t), ln: /Local Native/i.test(t) }; }
 function privDefault(x, o, camp) {
-  const pr = privFor(x, /^\d{4}-\d{2}\|/.test(o.campaign_id || '') ? o.campaign_id.slice(0, 7) : null), bl = privBlocked(camp);
+  const pr = privFor(x, /^\d{4}-\d{2}\|/.test(o.campaign_id || '') ? o.campaign_id.slice(0, 7) : null), bl = x.csp && x.csp.no_camp ? { gtg: true, ln: true } : privBlocked(camp);
   const gtg = !bl.gtg && pr.gtg ? (o.priv_gtg === '1' ? num(pr.gtg.a1) : o.priv_gtg === '2' ? num(pr.gtg.a2) : 0) : 0;
   const ln = !bl.ln && pr.ln && o.priv_ln === 'cash' ? num(pr.ln.a1) : 0;
   const td = pr.td && o.priv_td === '1' ? num(pr.td.a1) : 0;
@@ -175,7 +179,7 @@ function fnDefault(x, o) { return /HLTC/i.test(o.fin_co || x.finCo || '') && x.d
 // payment (it raises ยอดจัด for the finance company); e.g. เสาร์วภา 578,674 − 9,424 = 569,250 → share 575
 const fnSalesBase = o => num(o && o.fin_amount) - (o && o.ins_credit_by === 'down' ? num(o.ins_credit) : 0);
 const fnSales = o => fnAmount({ ...o, fin_amount: fnSalesBase(o) }, 5);
-const fnShareText = (o) => { const v = fnSales(o); return `เซลล์ (สูงสุด 5 ปี) ${money(v)} บาท · แบ่ง 20% = ${money(Math.round(v * 0.2))} บาท${o && o.at_step === '1' ? '' : ' (ไม่ใช่ Step ช่อง 1)'}`; };
+const fnShareText = (o) => { const v = fnSales(o); return `เซลล์ (สูงสุด 5 ปี) ${money(v)} บาท · แบ่ง ${o && o.sp_fs ? o.sp_fs : 20}% = ${money(Math.round(v * (o && o.sp_fs ? o.sp_fs / 100 : 0.2)))} บาท${o && (o.at_step === '1' || o.sp_fs) ? '' : ' (ไม่ใช่ Step ช่อง 1)'}`; };
 function fnAmount(o, maxY = 6) { const r = Number(o.rate), t = parseInt(o.term, 10), p = Number(o.fn_pct); return o.fin_amount && r > 0 && t > 0 && p > 0 ? Math.round(o.fin_amount * r / 100 * Math.min(t / 12, maxY) * p / 100 * 100 / 107) : 0; }
 function commFinAmount(c) { const n = num(c.price) - num(c.discount) - num(c.down); return num(c.price) && n > 0 ? n : null; }
 const INS_KINDS = [['', 'ไม่ระบุ'], ...INSURERS.map(x => [x, x])];
@@ -193,6 +197,7 @@ function termsFill(x, v, paint) {
   const def = { margin_car: st.amt ? st.amt : base ? Math.round(base * st.pct) : 0, margin_at: o.at_step === '1' ? st.step1 : o.at_step === '2' ? st.step2 : 0, margin_honda: camp && camp.ok ? camp.sup : 0, margin_priv: pv.amt };
   ['margin_car', 'margin_at', 'margin_honda', 'margin_priv'].forEach(k => { if (termEmpty(o[k])) o[k] = def[k]; });
   if (x.cash) { o.margin_at = st.stepCash || 0; o.at_step = ''; }
+  o.sp_fs = x.csp && x.csp.stock && !x.cash ? num(x.csp.fs) || null : null; if (x.csp && x.csp.stock) o.at_step = '';
   if (!x.cash) { o.fn_def = fnDefault(x, o); if (termEmpty(o.fn_pct)) o.fn_pct = o.fn_def; o.fn_amt = fnAmount(o); }
   // insurance / registration defaults (30/11): year 1 (and 2) by the campaign option, registration paid by the customer
   const ci = campIns(camp, o.campaign_id);
@@ -248,16 +253,16 @@ function termsFields(x, v, f) {
     ${(() => { const can = !f.ro && !isSales(); if (!can && !o.camp_special) return ''; return `<div class="field sm:col-span-3"><label class="tf-chk"><input type="checkbox" ${f.attr}="${f.pre}.camp_special" ${o.camp_special ? 'checked' : ''} ${can ? '' : 'disabled'}> <b>เคสพิเศษ: ได้รับอนุมัติให้ใช้แคมเปญย้อนหลัง (มีจดหมายขออนุมัติ)</b></label>${can ? '' : '<span class="text-xs text-muted">แอดมิน ผู้จัดการ หรือผู้บริหารเป็นคนตั้ง</span>'}
       ${o.camp_special ? `<label for="${f.idp}-cl" class="mt-1">จดหมายแคมเปญเลขที่ <span class="text-muted">(ยังไม่มี เว้นว่างไว้ก่อนได้)</span></label><input id="${f.idp}-cl" ${f.attr}="${f.pre}.camp_letter" value="${esc(o.camp_letter ?? '')}" ${can ? '' : 'disabled'} autocomplete="off" placeholder="เช่น จดหมายเลขที่ … · Honda อนุมัติวันที่ …"><span class="text-xs text-muted">แคมเปญที่เลยกำหนดเลือกได้ · ขึ้นว่า "อนุมัติพิเศษ" ในเงื่อนไขการขายและใบอนุมัติการขาย</span>` : ''}</div>`; })()}
     ${o.campaign_id === 'other' ? `<div class="field sm:col-span-3"><label for="${f.idp}-ct">ชื่อแคมเปญ</label><input id="${f.idp}-ct" ${f.attr}="${f.pre}.campaign_text" value="${esc(o.campaign_text ?? '')}" ${dis} autocomplete="off"></div>` : ''}`;
-  const step = x.cash ? '' : `<div class="field"><label for="${f.idp}-step">AT แคมเปญ (ช่อง Step)</label><select id="${f.idp}-step" ${f.attr}="${f.pre}.at_step" ${dis}>
+  const step = x.cash ? '' : x.csp && x.csp.stock ? '<div class="field"><label>AT แคมเปญ (ช่อง Step)</label><div class="py-2 font-medium">STEP STOCK (ตามเงื่อนไขพิเศษของรถ)</div></div>' : `<div class="field"><label for="${f.idp}-step">AT แคมเปญ (ช่อง Step)</label><select id="${f.idp}-step" ${f.attr}="${f.pre}.at_step" ${dis}>
     <option value="" ${!o.at_step ? 'selected' : ''}>ไม่มี</option><option value="1" ${o.at_step === '1' ? 'selected' : ''}>Step ช่อง 1 · +${money(st.step1)}</option><option value="2" ${o.at_step === '2' ? 'selected' : ''}>Step ช่อง 2 · +${money(st.step2)}</option></select></div>`;
   const WHO = [['', 'ไม่มี'], ['AT แถม', 'AT แถม'], ['Honda แถม', 'Honda แถม'], ['ลูกค้าซื้อ', 'ลูกค้าซื้อ']], WHO_REG = [['ลูกค้าซื้อ', 'ลูกค้าชำระ'], ['AT แถม', 'AT แถม'], ['ลูกค้าจดเอง', 'ลูกค้าจดเอง']], REG_TYPES = [['บุคคลธรรมดา', 'บุคคลธรรมดา'], ['นิติบุคคล', 'นิติบุคคล']];
   const insBox = `<div class="mt-3 p-3 rounded-lg border border-line"><div class="font-medium text-sm mb-2">ประกันภัยและทะเบียน (ไปขึ้นในใบสั่งแต่งรถ)</div><div class="grid grid-cols-2 gap-3">
     ${f.noIns1 ? '' : S2('ins1_by', 'ประกันภัยชั้น 1 + พ.ร.บ. ปีที่ 1', WHO) + S2('ins1_kind', 'บริษัทประกัน ปีที่ 1', INS_KINDS)}${S2('ins2_by', 'ประกันภัยชั้น 1 + พ.ร.บ. ปีที่ 2', WHO)}${S2('ins2_kind', 'บริษัทประกัน ปีที่ 2', INS_KINDS)}${S2('ins3_by', 'ประกันภัยชั้น 1 + พ.ร.บ. ปีที่ 3', WHO)}${S2('ins3_kind', 'บริษัทประกัน ปีที่ 3', INS_KINDS)}${S2('reg_by', 'ค่าจดทะเบียน', WHO_REG)}${S2('reg_type', 'ค่าจดทะเบียนของ', REG_TYPES)}</div></div>`;
-  return `<div class="grid sm:grid-cols-3 gap-3 tf-grid">${price}${fin}${f.adm ? campAdminBox(f, o, v, sel, opts) : sel}</div>
+  return `${csTermsNote(x)}<div class="grid sm:grid-cols-3 gap-3 tf-grid">${price}${fin}${f.adm ? campAdminBox(f, o, v, sel, opts) : sel}</div>
     ${insBox}
     <div class="mt-3 p-3 rounded-lg border border-line" style="background:var(--surface)"><div class="font-medium text-sm mb-2">Margin (แก้ตัวเลขได้)</div>
       <div class="grid sm:grid-cols-3 gap-3">${N('margin_car', `1. Margin รถ ${st.amt ? '(บาทคงที่)' : Math.round(st.pct * 100) + '%'}`)}${step}${x.cash ? (st.stepCash ? `<div class="field"><label>AT on top ซื้อสด (Step ช่อง 1)</label><div class="num py-2">${money(st.stepCash)}</div></div>` : '') : N('margin_at', '2. AT แคมเปญ (บาท)')}${N('margin_honda', `${x.cash ? '2' : '3'}. Honda แคมเปญ (บาท)`)}</div>
-      <div class="text-xs text-muted mt-1">Margin รถ คิดจากราคารถจริง ไม่รวมค่าสี ไม่รวมบวก/ลดราคารถ ${base ? `${money(base)} บาท${f.paint ? ` (ค่าสี ${money(f.paint)})` : ''}` : '(ใส่ราคารถก่อน)'} · ตาราง Margin เดือน ${fmtM(st.month)}${x.cash ? ' · ซื้อสดไม่มี Step AT' : ''}</div>
+      <div class="text-xs text-muted mt-1">${st.sp ? `ใช้ Margin ที่ตั้งไว้ของรถคันนี้ (${x.cash ? 'ซื้อสด' : 'ไฟแนนซ์'} ${money(st.amt)} บาท) ไม่บวกเงิน Step` : `Margin รถ คิดจากราคารถจริง ไม่รวมค่าสี ไม่รวมบวก/ลดราคารถ ${base ? `${money(base)} บาท${f.paint ? ` (ค่าสี ${money(f.paint)})` : ''}` : '(ใส่ราคารถก่อน)'} · ตาราง Margin เดือน ${fmtM(st.month)}${x.cash ? ' · ซื้อสดไม่มี Step AT' : ''}`}</div>
       ${st.warn ? `<div class="text-xs" style="color:var(--warn)">${esc(st.warn)}</div>` : ''}
       ${privBox}
       <div class="mt-3 pt-3 border-t border-line"><div class="font-medium text-sm mb-2">${x.cash ? '4' : '5'}. ลูกค้าชำระเพิ่ม <span class="text-xs text-muted font-normal">(รวมใน Margin)</span></div>
@@ -272,14 +277,14 @@ function termsFields(x, v, f) {
 // what is saved: numbers, the campaign's text and month, the margin parts and total
 function termsRecord(x, v, paint) {
   x = termsSp(x, v);
-  const { o, camp, pv } = termsFill(x, v, paint), n = k => termEmpty(o[k]) ? null : num(o[k]);
+  const { o, camp, pv, st } = termsFill(x, v, paint), n = k => termEmpty(o[k]) ? null : num(o[k]);
   return { price: n('price'), disc: n('disc'), down: x.cash ? null : n('down'), down_disc: x.cash ? null : n('down_disc'), fin_amount: x.cash ? null : o.fin_amount,
     fin_co: x.cash ? null : (o.fin_co || null), ins_credit: x.cash ? null : n('ins_credit'), ins_credit_by: x.cash || !num(o.ins_credit) ? null : (o.ins_credit_by || null), down_net: x.cash ? null : o.down_net,
     rate: x.cash || termEmpty(o.rate) ? null : Number(o.rate), fn_pct: x.cash || termEmpty(o.fn_pct) ? null : Number(o.fn_pct), fn_amt: x.cash ? null : o.fn_amt || 0, term: x.cash || termEmpty(o.term) ? null : parseInt(o.term, 10), adv_inst: !x.cash && !!o.adv_inst, inst_real: x.cash ? null : n('inst_real'), bal_real: x.cash || !x.dsp ? null : n('bal_real'), dsp: x.cash ? null : !!x.dsp || null,
     camp_special: !!o.camp_special || null, camp_letter: o.camp_special ? String(o.camp_letter || '').trim() || null : null,
     priv_custom: privCustom(o).filter(y => String(y.l || '').trim() || num(y.v)).map(y => ({ l: String(y.l || '').trim(), v: num(y.v) })),
     campaign_id: o.campaign_id || null, campaign: camp ? (camp.value === 'other' ? String(o.campaign_text || '').trim() || 'อื่น ๆ' : (camp.group ? camp.group + ' · ' : '') + camp.name + (camp.sp ? ` · อนุมัติพิเศษ${String(o.camp_letter || '').trim() ? ` (${String(o.camp_letter).trim()})` : ''}` : '')) : null, campaign_text: o.campaign_id === 'other' ? String(o.campaign_text || '').trim() : null,
-    camp_month: camp && camp.month ? camp.month : null, at_step: x.cash ? null : (o.at_step || null), margin_car: num(o.margin_car), margin_at: num(o.margin_at), margin_honda: num(o.margin_honda), margin: o.margin, paint: num(paint),
+    camp_month: camp && camp.month ? camp.month : null, at_step: x.cash ? null : (o.at_step || null), margin_car: num(o.margin_car), margin_at: num(o.margin_at), margin_honda: num(o.margin_honda), margin: o.margin, margin_sp: st.sp ? st.amt : null, sp_fs: o.sp_fs || null, paint: num(paint),
     priv_gtg: pv.bl.gtg ? null : (o.priv_gtg || null), priv_ln: pv.bl.ln ? null : (o.priv_ln || null), priv_td: o.priv_td && pv.pr.td ? o.priv_td : null, priv_hk: n('priv_hk'), margin_priv: num(o.margin_priv), privileges: privText({ ...o, priv_td: pv.pr.td ? o.priv_td : '' }) || null,
     extra_pay: o.extra_pay.filter(y => y && (num(y.v) || (String(y.l || '').trim() && !xpVat(y)))).map(y => ({ l: String(y.l || '').trim(), v: num(y.v) })), margin_extra: o.margin_extra, margin_add: o.margin_add,
     ins1_by: o.ins1_by || null, ins1_kind: o.ins1_kind || null, ins2_by: o.ins2_by || null, ins3_by: o.ins3_by || null, ins2_kind: o.ins2_kind || null, ins3_kind: o.ins3_kind || null, reg_by: o.reg_by || null, reg_type: o.reg_type || (o.reg_by ? 'บุคคลธรรมดา' : null) };
@@ -317,7 +322,7 @@ function termsCtxAt(a, D) {
   const fl = a.rec.flow || {}, car = vin && D && typeof carAny === 'function' ? carAny(vin, D) : null;
   // 9/12: a price typed at the old tier (ราคาช่วงแนะนำ / ราคาเดิม) of this car: the margin is worked out on that tier, not on the current list
   const op = a.model && a.grade ? priceOf(a.model, a.grade, a.color, (car && car.year) || a.rec.list_price_year || null, true) : null, mold = op && op.isOld && op.price ? { price: op.price, base: op.price - (op.exact && op.extra > 0 && op.extra < op.price ? op.extra : 0) } : null;
-  return { year: (car && car.year) || a.rec.list_price_year || a.rec.price_year || null, finCo: (fl.fin && fl.fin.company) || a.rec.finance || '', dsp: S.modal && S.modal.fin_dsp !== undefined && S.modal.fin_dsp !== null ? !!S.modal.fin_dsp : !!a.rec.dsp, model: a.model, grade: a.grade, color: a.color, cash: isCash(a.rec), bookDate: a.date || a.rec.booking_date || null, inv: inv || null, adv: !!adv, mbase: web && web.base > 0 ? web.base : null, mold, special: !!(a.rec.deal && a.rec.deal.camp_special) };
+  return { year: (car && car.year) || a.rec.list_price_year || a.rec.price_year || null, finCo: (fl.fin && fl.fin.company) || a.rec.finance || '', dsp: S.modal && S.modal.fin_dsp !== undefined && S.modal.fin_dsp !== null ? !!S.modal.fin_dsp : !!a.rec.dsp, model: a.model, grade: a.grade, color: a.color, cash: isCash(a.rec), bookDate: a.date || a.rec.booking_date || null, inv: inv || null, adv: !!adv, mbase: web && web.base > 0 ? web.base : null, mold, csp: csGet(vin), special: !!(a.rec.deal && a.rec.deal.camp_special) };
 }
 // ---- the booking form: the same fields, price from the price list and the discount from the booking's own field
 function bookTermsCtx(d) { return { year: d.price_year || null, finCo: d.finance || '', dsp: !!d.dsp, model: d.model, grade: d.grade, color: d.color, cash: d.purchase === 'ซื้อสด', bookDate: d.booking_date || todayISO(), inv: null, adv: false }; }
@@ -376,6 +381,8 @@ document.addEventListener('change', ev => {
   // a select redraws now; a typed number redraws after the focus has moved on (softRender keeps it there)
   if (m[2] === 'priv_hk') { tgt.margin_priv = ''; softRender(); return; }
   if (m[2] === 'camp_special') { render(); return; }
+  // a car with its own margins (ไฟแนนซ์ / ซื้อสด): the other payment type's amount comes in
+  if (m[2] === 'purchase_to') { const cs = m[1] === 'deal' && S.modal && csFor(atById(S.modal.id)); if (cs && (csMargin(cs, true) !== null || csMargin(cs, false) !== null)) { tgt.margin_car = ''; tgt.margin_at = ''; } }
   if (t.tagName === 'SELECT') render(); else if (m[1] === 'booking.deal') softRender();
 });
 

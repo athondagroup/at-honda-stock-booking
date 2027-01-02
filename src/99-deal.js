@@ -178,6 +178,9 @@ Object.assign(ACTIONS, {
       toast(`ราคาตามใบราคาเป็น ${money(web.price)} บาท (ที่บันทึกไว้ ${money(num(d.price))}) ใส่ราคาใหม่ให้แล้ว ตรวจแล้วกดบันทึก`, 'bad');
       dd.price = web.price; if (num(dd.margin_car) === oldAuto) dd.margin_car = '';
     }
+    // 2/1/2570: terms keyed before this car (with its own margin) was given to the booking: its margin is put in now
+    if (csGap(a)) { dd.margin_car = ''; dd.margin_at = ''; }
+    { const cs = csFor(a); if (cs && cs.stock) dd.at_step = ''; if (cs && cs.no_camp && !['', 'none', 'other', 'pending'].includes(dd.campaign_id || '')) { dd.campaign_id = 'none'; dd.margin_honda = ''; dd.margin_priv = ''; } }
     dd.purchase_to = isCash(r) ? 'ซื้อสด' : 'ไฟแนนซ์';
     if (d.at && !dealState(a).admin) { const p = dealComPick(d, a); if ((p.campaign_id || '') !== (dd.campaign_id || '') || COM_PRIV.some(k => String(p[k] ?? '') !== String(dd[k] ?? ''))) { dd.campaign_id = p.campaign_id || ''; COM_PRIV.forEach(k => { dd[k] = p[k] ?? ''; }); dd.margin_honda = ''; dd.margin_priv = ''; } }
     S.modal.dealMode = el.dataset.mode || 'first'; S.modal.dealWhy = ''; render();

@@ -51,7 +51,7 @@
         var yrs = Math.min(num(r.fnYears), 5), com = num(r.fnAmount) * num(r.fnRate) / 100 * yrs * pct / 100 * 100 / 107;
         fnAt = com * share;
         fnSrc = fmt(num(r.fnAmount)) + ' × ' + num(r.fnRate) + '% × ' + fmt(yrs) + ' ปี × ' + pct + '% × 100/107 = ' + fmt(com) + ' → AT ' + (share * 100) + '% = ' + fmt(fnAt);
-      } else if (ch === CH.ST && !(share > 0)) fnSrc = 'STOCK: ยังไม่ได้กรอก Fn % ของคันนี้ → 0';
+      } else if (ch === CH.ST && !(share > 0) && has(r.fnAmount)) fnSrc = 'STOCK: ยังไม่ได้กรอก Fn % ของคันนี้ → 0';
       var accList = (r.acc || []).map(accCom), insList = (r.ins || []).map(insCom);
       var accSum = accList.reduce(function (s, x) { return s + x.com; }, 0), insSum = insList.reduce(function (s, x) { return s + x.com; }, 0);
       cars.push({ idx: i + 1, name: r.name || '', channel: ch || '', o: o, p: p, pNote: pNote, ontop: num(r.ontop), fnAt: fnAt, fnSrc: fnSrc,
@@ -160,14 +160,14 @@ function crAcc(a) {
   }).filter(Boolean);
 }
 function crRow(a, D, run) {
-  const d = a.rec.deal || {}, s = saleSum(a, D), cash = isCash(a.rec), set = (run.cars || {})[a.id] || {};
-  const chK = set.mg ? 'MG' : cash ? 'S1' : set.ch === 'ST' ? 'ST' : CR_CH[d.at_step] || '', ch = chK ? CommCalc.CH[chK] : '';
-  const r = { name: a.cust || '', channel: ch, margin: s.margin === null ? '' : s.margin, foc: num(s.disc) + num(s.foc.v), acc: crAcc(a), ins: crIns(d).map(t => ({ type: t })), ontop: num(set.ontop), fnShare: chK === 'ST' ? num(set.fs) / 100 : 0 };
+  const d = a.rec.deal || {}, s = saleSum(a, D), cash = isCash(a.rec), set = csSet(a, (run.cars || {})[a.id] || {}, cash, d.at_step);
+  const chK = set.mg ? 'MG' : cash ? (set.ch === 'ST' && csFor(a) ? 'ST' : 'S1') : set.ch === 'ST' ? 'ST' : CR_CH[d.at_step] || '', ch = chK ? CommCalc.CH[chK] : '';
+  const r = { name: a.cust || '', channel: ch, margin: s.margin === null ? '' : s.margin, foc: num(s.disc) + num(s.foc.v), acc: crAcc(a), ins: crIns(d).map(t => ({ type: t })), ontop: num(set.ontop), fnShare: chK === 'ST' && !cash ? num(set.fs) / 100 : 0 };
   if (!cash && d.fin_amount && d.rate !== null && d.term) { r.fnAmount = fnSalesBase(d);   // 12/12: without the credit-protection insurance taken out of the down payment
  r.fnRate = d.rate; r.fnYears = num(d.term) / 12; r.fnPct = d.fn_pct ?? 8; }
   const warn = [];
   if (!chK) warn.push('ยังไม่ระบุช่อง STEP');
-  if (chK === 'ST' && !num(set.fs)) warn.push('STOCK: ยังไม่ใส่ Fn %');
+  if (chK === 'ST' && !cash && !num(set.fs)) warn.push('STOCK: ยังไม่ใส่ Fn %');
   return { a, r, chK, set, warn, cash };
 }
 // 12/12 (new flow, user): no per-car "send" any more. A car joins the round sheet by itself once its customer paid in full that month and
@@ -278,13 +278,13 @@ function crCarTable(c, D, edit, mgr) {   // mgr: the manager / executive checkin
   const dis = edit ? '' : 'disabled';
   const rows = c.xs.map((x, i) => { const rc = c.res.cars[i], s = saleSum(x.a, D), cl = claimOf(x.a) || {};
     const cur = x.set.mg ? (x.cash ? 'S1' : x.set.ch === 'ST' ? 'ST' : CR_CH[(x.a.rec.deal || {}).at_step] || '') : x.chK;
-    const chSel = !edit ? `<span class="text-sm nowrap">${x.set.mg ? 'เหมา' : esc(({ S1: 'ช่อง 1', S2: 'ช่อง 2', ST: 'STOCK' })[x.chK] || '—')}${x.cash ? ' <span class="text-xs text-muted">(ซื้อสด)</span>' : ''}${x.chK === 'ST' ? ` · Fn ${esc(x.set.fs ?? '—')}%` : ''}</span>`
-      : x.cash ? '<span class="text-sm">ช่อง 1 <span class="text-xs text-muted">(ซื้อสด)</span></span>'
+    const chSel = !edit ? `<span class="text-sm nowrap">${x.set.mg ? 'เหมา' : esc(({ S1: 'ช่อง 1', S2: 'ช่อง 2', ST: 'STOCK' })[x.chK] || '—')}${x.cash ? ' <span class="text-xs text-muted">(ซื้อสด)</span>' : ''}${x.chK === 'ST' && !x.cash ? ` · Fn ${esc(x.set.fs ?? '—')}%` : ''}</span>`
+      : x.cash ? '<span class="text-sm">' + (x.chK === 'ST' ? 'STOCK' : 'ช่อง 1') + ' <span class="text-xs text-muted">(ซื้อสด)</span></span>'
       : `<select data-crc="ch" data-id="${esc(x.a.id)}" ${dis || (x.set.mg ? 'disabled' : '')} class="p-1 rounded border border-line" style="background:var(--surface)"><option value="">—</option>${[['S1', 'ช่อง 1'], ['S2', 'ช่อง 2'], ['ST', 'STOCK']].map(([k, t]) => `<option value="${k}" ${cur === k ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
     const mgBox = !edit ? '' : `<label class="text-xs flex items-center gap-1 mt-1"><input type="checkbox" data-crc="mg" data-id="${esc(x.a.id)}" ${x.set.mg ? 'checked' : ''} ${dis}> เหมา</label>`;
     return `<tr class="border-t border-line align-top"><td class="py-2 pr-2">${i + 1}</td><td class="pr-2" style="min-width:11rem"><a class="underline" data-act="at-open" data-id="${esc(x.a.id)}">${esc(x.a.cust || '')}</a><div class="text-xs text-muted">${esc(crCarShort(x.a))}</div>${cl.status === 'ok' ? `<div class="text-xs" style="color:var(--good)">✓ อนุมัติ ${cl.ok_at ? fmtD(cl.ok_at) : ''}</div>` : `<div class="text-xs text-muted">ชำระครบ ${payFullDate(x.a) ? fmtD(payFullDate(x.a)) : '—'}</div>`}${cl.back_flag ? `<div class="text-xs" style="color:var(--bad)">มีปัญหา: ${esc(cl.back_why || '')}</div>` : ''}
       <div class="flex flex-wrap gap-1 mt-1">${edit && !mgr ? `<button class="btn btn-ghost btn-sm" data-act="dcom-open" data-id="${esc(x.a.id)}">แคมเปญ</button>` : ''}${mgr ? `<button class="btn btn-ghost btn-sm" data-act="dcom-open" data-mgr="1" data-id="${esc(x.a.id)}" title="แคมเปญ / สิทธิพิเศษที่ใช้คิดค่าคอมเซลล์ · ไม่กระทบบัญชี">แก้เงื่อนไขเซลล์</button><button class="btn btn-ghost btn-sm" data-act="rpt-terms" data-id="${esc(x.a.id)}" title="เงื่อนไขขายที่ส่งบัญชี · ไม่กระทบค่าคอมเซลล์">แก้เงื่อนไขส่งบัญชี</button>${s.com && !s.com.same ? `<button class="btn btn-ghost btn-sm" data-act="cl-com-acct" data-id="${esc(x.a.id)}">แก้ให้ตรงกับบัญชี</button>` : ''}` : ''}<button class="btn btn-ghost btn-sm" data-act="sale-app" data-id="${esc(x.a.id)}">ใบอนุมัติขาย</button></div>${x.warn.length ? `<div class="text-xs" style="color:var(--warn)">${x.warn.map(esc).join(' · ')}</div>` : ''}</td>
-      <td class="pr-2">${chSel}${mgBox}${x.chK === 'ST' && edit ? `<div class="mt-1"><input type="number" step="0.01" data-crc="fs" data-id="${esc(x.a.id)}" value="${esc(x.set.fs ?? '')}" ${dis} placeholder="Fn %" ${crInpS} style="background:var(--surface);width:5rem"></div>` : ''}</td>
+      <td class="pr-2">${chSel}${mgBox}${x.chK === 'ST' && !x.cash && edit ? `<div class="mt-1"><input type="number" step="0.01" data-crc="fs" data-id="${esc(x.a.id)}" value="${esc(x.set.fs ?? '')}" ${dis} placeholder="Fn %" ${crInpS} style="background:var(--surface);width:5rem"></div>` : ''}</td>
       <td class="text-right num">${crM(s.margin)}</td><td class="text-right num">${crM(num(s.disc) + num(s.foc.v))}</td><td class="text-right num" style="${rc.o < 0 ? 'color:var(--bad)' : ''}">${crM(rc.o)}</td><td class="text-right num">${typeof rc.p === 'number' ? crM(rc.p) : esc(rc.p)}</td>
       <td class="text-right num">${crM(rc.fnAt)}</td><td class="text-right num">${crM(rc.accSum)}</td><td class="text-right num">${crM(rc.insSum)}</td>
       <td class="text-right">${edit ? `<input type="number" data-crc="ontop" data-id="${esc(x.a.id)}" value="${esc(x.set.ontop ?? '')}" placeholder="0" ${crInpS} style="background:var(--surface);width:5.5rem">` : `<span class="num">${crM(x.set.ontop)}</span>`}</td></tr>

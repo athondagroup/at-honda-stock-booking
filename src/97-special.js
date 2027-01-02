@@ -52,7 +52,7 @@ function spDetail(c, D, edit) {
       ${sell ? row('ราคาเต็ม', sp.fullPrice != null ? `<span class="num">${fmtN(sp.fullPrice)}</span> บาท` : '') : ''}
       ${sell ? row('ราคาตั้งขาย', `<b class="num">${fmtN(sp.price)}</b> บาท`) : ''}
       ${sell ? row('ยอดจัด มือ 2', sp.finMax != null ? `<span class="num">${fmtN(sp.finMax)}</span> บาท` : '') : ''}
-      ${sell ? row('Margin แคมเปญ', sp.margin != null ? `<span class="num">${fmtN(sp.margin)}</span> บาท` : '') : ''}
+      ${sell && !csGet(c.vin) ? row('Margin แคมเปญ', sp.margin != null ? `<span class="num">${fmtN(sp.margin)}</span> บาท` : '') : ''}
       ${sell ? row('เลขไมล์', sp.km !== '' && sp.km != null ? `<span class="num">${fmtN(sp.km)}</span> กม.` : '') : ''}
       ${sell ? row('ประกันภัย', sp.insNone ? chip('ยังไม่แจ้งประกัน', 'warn') : [sp.insType, sp.insCo].filter(Boolean).map(esc).join(' · ')) : ''}
       ${sell && !sp.insNone ? row('ประกันหมดอายุ', sp.ins ? `${fmtD(sp.ins)} ${spInsChip(sp.ins)}` : '') : ''}
@@ -84,7 +84,7 @@ function spModal(m, D) {
         ${f('sp-full', 'ราคาเต็ม (บาท)', 'fullPrice', 'number', 'inputmode="numeric" min="0" step="1000"')}
         ${f('sp-price', 'ราคาตั้งขาย (บาท)', 'price', 'number', 'inputmode="numeric" min="0" step="1000"', true)}
         ${f('sp-fin', 'ยอดจัด มือ 2 (บาท)', 'finMax', 'number', 'inputmode="numeric" min="0" step="1000"')}
-        ${f('sp-mg', 'Margin แคมเปญ (บาท)', 'margin', 'number', 'inputmode="numeric" step="1000"')}
+        ${csGet(c.vin) ? '<div class="field min-w-0"><label>Margin ไฟแนนซ์ / ซื้อสด</label><p class="text-xs text-muted">แก้ที่ "เงื่อนไขค่าคอมพิเศษ" ในหน้ารถ (ผู้บริหาร)</p></div>' : f('sp-mg', 'Margin แคมเปญ (บาท)', 'margin', 'number', 'inputmode="numeric" step="1000"')}
         ${f('sp-km', 'เลขไมล์ (กม.)', 'km', 'number', 'inputmode="numeric" min="0"', true)}
         ${f('sp-plate', 'ทะเบียน (ถ้ามี)', 'plate', '', '')}
         ${f('sp-tax', 'วันหมดอายุป้ายภาษี', 'taxExp', 'date', '')}</div>

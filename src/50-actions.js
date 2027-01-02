@@ -7,6 +7,7 @@ function renderModal(D) {
   else if (m.kind === 'remove') body = removeModal(m, D);
   else if (m.kind === 'bkpick') body = qbkPickModal(m);
   else if (m.kind === 'special') body = spModal(m, D);
+  else if (m.kind === 'commsp') body = csModal(m, D);
   else if (m.kind === 'quota') body = quotaModal(m, D);
   else if (m.kind === 'rptedit') body = rptEditModal(m, D);
   else if (m.kind === 'campsp') body = campSpModal(m, D);

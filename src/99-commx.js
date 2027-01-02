@@ -10,7 +10,7 @@ function commGaps(a, D) {
   if (!payFullDate(a)) { const cmo = claimMonthOf(a, D); if (!(cmo && cmo.m < claimFrom())) g.push('ลูกค้ายังชำระไม่ครบ'); }
   if (!d.at) g.push('เงื่อนไขการขาย');
   // cash: always ช่อง 1 (Step ซื้อสด from the margin table), nothing to pick
-  else { if (!d.at_step && !isCash(a.rec)) g.push('ช่อง STEP'); if (!d.reg_by) g.push('ผู้จ่ายค่าจดทะเบียน'); }
+  else { if (!d.at_step && !isCash(a.rec) && !(csFor(a) && csFor(a).stock)) g.push('ช่อง STEP'); if (csGap(a)) g.push('Margin พิเศษของรถ (เปิดเงื่อนไขการขายแล้วบันทึกใหม่)'); if (!d.reg_by) g.push('ผู้จ่ายค่าจดทะเบียน'); }
   if (!(fl.po && fl.po.at)) g.push(fl.po_skip ? 'ใบสั่งแต่ง (ข้ามไว้) จึงยังคิดเหลือ/เกินไม่ได้' : 'ใบสั่งแต่ง จึงยังคิดเหลือ/เกินไม่ได้');
   if (!fl.delivered) g.push('บันทึกส่งมอบ');
   if (!String(a.rec.receipt_no || '').trim()) g.push('เลขใบเสร็จ');
